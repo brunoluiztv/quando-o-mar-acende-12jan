@@ -1,4 +1,4 @@
-# Guia de Personalização — *Maré de Quórum: 12 de Janeiro*
+# Guia de Personalização — *Quando o Mar Acende: 12 de Janeiro*
 
 O jogo já está **100% pronto, completo e jogável**, mas você pode personalizar facilmente qualquer fala, piada interna ou o texto da carta de aniversário sem risco de um agente sobrescrever suas edições.
 

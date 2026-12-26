@@ -35,20 +35,65 @@ console.log(`✓ Verified 432/432 combinatorial states: Bio=${counts.bio} (${((c
 const story = new Story(storyJson);
 const visitedKnots = new Set();
 const seenTags = new Set();
-const validSpeakers = new Set(['narrador', 'nathalia', 'soren', 'ezylryb', 'lapush', 'astra', 'warpaint', 'romeu', 'julieta', 'bruno', 'molly']);
+const validSpeakers = new Set([
+  'narrador', 'nathalia', 'soren', 'ezylryb', 'gylfie', 'rowlet',
+  'bella', 'edward', 'jacob', 'alice', 'charlie',
+  'astra', 'warpaint_emily', 'warpaint_jenny',
+  'romeu', 'julieta', 'mercuccio', 'bruno', 'molly',
+]);
+const portraitFiles = {
+  'nathalia:ironica': 'nathalia_ironica.webp',
+  'nathalia:derretida': 'nathalia_derretida.webp',
+  'nathalia:cientista': 'nathalia_cientista.webp',
+  'nathalia:emocionada': 'nathalia_emocionada.webp',
+  'bruno:sorrindo': 'bruno_sorrindo.webp',
+  'bruno:emocionado': 'bruno_emocionado.webp',
+  'bruno:susto_pulo': 'bruno_susto_pulo.webp',
+  'bruno:rindo': 'bruno_rindo.webp',
+  'bruno:desconfiado': 'bruno_desconfiado.webp',
+  'molly:curiosa': 'molly_curiosa.webp',
+  'molly:ronronando': 'molly_ronronando.webp',
+  'soren:solene': 'soren_solene.webp',
+  'soren:feliz': 'soren_feliz.webp',
+  'soren:sem_elmo': 'soren_sem_elmo.webp',
+  'ezylryb:sabio': 'ezylryb_sabio.webp',
+  'gylfie:estrelas': 'gylfie_estrelas.webp',
+  'rowlet:fofo': 'rowlet_fofo.webp',
+  'bella:ironica': 'bella_ironica.webp',
+  'edward:treaty': 'edward_treaty.webp',
+  'jacob:fogueira': 'jacob_fogueira.webp',
+  'alice:visao': 'alice_visao.webp',
+  'charlie:pai': 'charlie_pai.webp',
+  'julieta:afiada': 'julieta_afiada.webp',
+  'romeu:teatral': 'romeu_teatral.webp',
+  'mercuccio:sagaz': 'mercuccio_sagaz.webp',
+  'astra:poa': 'astra_poa.webp',
+  'warpaint_emily:emily': 'warpaint_emily.webp',
+  'warpaint_jenny:jenny': 'warpaint_jennylee.webp',
+};
 const validBgm = new Set(['praia_12jan', 'la_push_78bpm_dm', 'belle_epoque_warpaint', 'pier_quorum', 'mare_respiro']);
 
 function drain(s) {
   while (s.canContinue) {
     s.Continue();
+    let spk = '';
+    let expr = '';
     for (const tag of s.currentTags) {
       seenTags.add(tag);
       const [k, v] = tag.split(':');
-      if (k === 'speaker' && !validSpeakers.has(v)) {
-        throw new Error(`Unknown speaker tag: #speaker:${v}`);
+      if (k === 'speaker') {
+        spk = v;
+        if (!validSpeakers.has(v)) throw new Error(`Unknown speaker tag: #speaker:${v}`);
       }
+      if (k === 'expr') expr = v;
       if (k === 'bgm' && !validBgm.has(v)) {
         throw new Error(`Unknown bgm tag: #bgm:${v}`);
+      }
+    }
+    if (spk && spk !== 'narrador' && expr && expr !== 'none') {
+      const f = portraitFiles[`${spk}:${expr}`];
+      if (!f || !fs.existsSync(`public/assets/portraits/${f}`)) {
+        throw new Error(`Missing portrait for ${spk}:${expr}`);
       }
     }
   }

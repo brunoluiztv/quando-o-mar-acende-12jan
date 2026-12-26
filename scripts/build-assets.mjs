@@ -28,6 +28,31 @@ function nearestEndesga(r, g, b) {
   return best;
 }
 
+async function quantizeFileToWebp(srcPath, outPath) {
+  const { data, info } = await sharp(srcPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) {
+      data[i] = 0;
+      data[i + 1] = 0;
+      data[i + 2] = 0;
+      data[i + 3] = 0;
+    } else {
+      data[i + 3] = 255;
+      const key = `${data[i]},${data[i + 1]},${data[i + 2]}`;
+      if (!PALETTE_SET.has(key)) {
+        const [nr, ng, nb] = nearestEndesga(data[i], data[i + 1], data[i + 2]);
+        data[i] = nr;
+        data[i + 1] = ng;
+        data[i + 2] = nb;
+      }
+    }
+  }
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
+    .webp({ lossless: true, effort: 6 })
+    .toFile(outPath);
+}
+
 class PixelCanvas {
   constructor(w, h) {
     this.w = w;
@@ -47,9 +72,7 @@ class PixelCanvas {
   }
   rect(x, y, w, h, hex) {
     for (let dy = 0; dy < h; dy++) {
-      for (let dx = 0; dx < w; dx++) {
-        this.px(x + dx, y + dy, hex);
-      }
+      for (let dx = 0; dx < w; dx++) this.px(x + dx, y + dy, hex);
     }
   }
   ellipse(cx, cy, rx, ry, hex) {
@@ -75,447 +98,531 @@ class PixelCanvas {
       this.px(ix0, iy0, hex);
       if (ix0 === ix1 && iy0 === iy1) break;
       const e2 = 2 * err;
-      if (e2 >= dy) {
-        err += dy;
-        ix0 += sx;
-      }
-      if (e2 <= dx) {
-        err += dx;
-        iy0 += sy;
-      }
-    }
-  }
-  outline(outlineHex = '#181425') {
-    const copy = new Uint8Array(this.buf);
-    const [or, og, ob] = hexToRgb(outlineHex);
-    for (let y = 0; y < this.h; y++) {
-      for (let x = 0; x < this.w; x++) {
-        const i = (y * this.w + x) * 4;
-        if (copy[i + 3] > 0) continue;
-        let hasNeighbor = false;
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = x + dx;
-          const ny = y + dy;
-          if (nx >= 0 && ny >= 0 && nx < this.w && ny < this.h) {
-            if (copy[(ny * this.w + nx) * 4 + 3] > 0) {
-              hasNeighbor = true;
-              break;
-            }
-          }
-        }
-        if (hasNeighbor) {
-          this.buf[i] = or;
-          this.buf[i + 1] = og;
-          this.buf[i + 2] = ob;
-          this.buf[i + 3] = 255;
-        }
-      }
+      if (e2 >= dy) { err += dy; ix0 += sx; }
+      if (e2 <= dx) { err += dx; iy0 += sy; }
     }
   }
   async saveWebp(outPath) {
-    // Enforce Endesga 32 on every opaque pixel
     for (let i = 0; i < this.buf.length; i += 4) {
       if (this.buf[i + 3] < 128) {
-        this.buf[i] = 0;
-        this.buf[i + 1] = 0;
-        this.buf[i + 2] = 0;
-        this.buf[i + 3] = 0;
+        this.buf[i] = 0; this.buf[i + 1] = 0; this.buf[i + 2] = 0; this.buf[i + 3] = 0;
       } else {
         this.buf[i + 3] = 255;
         const key = `${this.buf[i]},${this.buf[i + 1]},${this.buf[i + 2]}`;
         if (!PALETTE_SET.has(key)) {
           const [nr, ng, nb] = nearestEndesga(this.buf[i], this.buf[i + 1], this.buf[i + 2]);
-          this.buf[i] = nr;
-          this.buf[i + 1] = ng;
-          this.buf[i + 2] = nb;
+          this.buf[i] = nr; this.buf[i + 1] = ng; this.buf[i + 2] = nb;
         }
       }
     }
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    await sharp(Buffer.from(this.buf), {
-      raw: { width: this.w, height: this.h, channels: 4 },
-    })
+    await sharp(Buffer.from(this.buf), { raw: { width: this.w, height: this.h, channels: 4 } })
       .webp({ lossless: true, effort: 6 })
       .toFile(outPath);
   }
 }
 
-function drawPortraitBase(c, bgTop, bgBot, accent) {
+function drawPortraitFrame(c, bgTop, bgMid, bgBot, borderAccent) {
   c.rect(0, 0, 64, 64, '#181425');
-  c.rect(2, 2, 60, 60, '#262b44');
-  for (let y = 4; y < 60; y++) {
-    c.rect(4, y, 56, 1, y < 34 ? bgTop : bgBot);
+  c.rect(1, 1, 62, 62, borderAccent);
+  c.rect(2, 2, 60, 60, '#181425');
+  for (let y = 3; y < 61; y++) {
+    const col = y < 22 ? bgTop : y < 42 ? bgMid : bgBot;
+    c.rect(3, y, 58, 1, col);
   }
-  // Corner Belle Époque filigree
-  for (const [cx, cy] of [[6, 6], [56, 6], [6, 56], [56, 56]]) {
-    c.rect(cx, cy, 2, 2, accent);
+  // Subtle dithered atmospheric stars/bokeh
+  for (let y = 5; y < 24; y += 5) {
+    for (let x = 6; x < 58; x += 9) {
+      if ((x + y) % 2 === 0) c.px(x, y, bgMid);
+    }
+  }
+  // Ornate corner rivets
+  for (const [cx, cy] of [[4, 4], [58, 4], [4, 58], [58, 58]]) {
+    c.rect(cx, cy, 2, 2, borderAccent);
   }
 }
 
-function drawHumanPortrait(c, opts) {
-  drawPortraitBase(c, opts.bgTop || '#262b44', opts.bgBot || '#181425', opts.accent || '#feae34');
-  // Hair back
-  c.ellipse(32, 26, 16, 17, opts.hairDark);
-  if (opts.curly) {
-    for (const [cx, cy] of [[18, 17], [24, 12], [32, 10], [40, 12], [46, 17], [16, 24], [48, 24]]) {
-      c.ellipse(cx, cy, 5, 5, opts.hairMain);
+function drawHumanPortrait(c, o) {
+  drawPortraitFrame(c, o.bgTop || '#262b44', o.bgMid || '#3a4466', o.bgBot || '#181425', o.accent || '#feae34');
+
+  // Back hair layer with multi-tone volume
+  if (o.hairStyle === 'curly') {
+    for (const [cx, cy, r] of [
+      [17, 17, 6], [24, 11, 6], [32, 9, 6], [40, 11, 6], [47, 17, 6],
+      [15, 25, 5], [49, 25, 5], [17, 32, 4], [47, 32, 4],
+    ]) {
+      c.ellipse(cx, cy, r, r, o.hairDark);
+      c.ellipse(cx - 1, cy - 1, r - 2, r - 2, o.hairMain);
+      c.px(cx - 2, cy - 2, o.hairHi || o.hairMain);
     }
+  } else if (o.hairStyle === 'straight_long') {
+    c.ellipse(32, 24, 16, 15, o.hairDark);
+    c.rect(16, 22, 7, 34, o.hairDark);
+    c.rect(41, 22, 7, 34, o.hairDark);
+    c.rect(17, 22, 5, 32, o.hairMain);
+    c.rect(42, 22, 5, 32, o.hairMain);
+    c.line(19, 24, 19, 50, o.hairHi || o.hairMain);
+    c.line(44, 24, 44, 50, o.hairHi || o.hairMain);
+  } else if (o.hairStyle === 'pixie') {
+    c.ellipse(32, 23, 14, 13, o.hairDark);
+    c.ellipse(32, 21, 13, 10, o.hairMain);
+    c.line(16, 22, 20, 16, o.hairMain);
+    c.line(48, 22, 44, 16, o.hairMain);
+  } else if (o.hairStyle === 'long_rugged') {
+    c.ellipse(32, 25, 16, 16, o.hairDark);
+    c.rect(16, 24, 6, 30, o.hairMain);
+    c.rect(42, 24, 6, 30, o.hairMain);
   } else {
-    c.ellipse(32, 28, 15, 18, opts.hairMain);
+    c.ellipse(32, 24, 15, 14, o.hairDark);
+    c.ellipse(32, 22, 13, 12, o.hairMain);
   }
-  // Shoulders / outfit
-  c.ellipse(32, 57, 20, 13, opts.outfit);
-  if (opts.catHoodie) {
-    // Red hoodie with cute black cat silhouette & yellow eyes on chest
-    c.rect(25, 48, 14, 12, '#a22633');
-    c.ellipse(32, 55, 4, 4, '#181425');
-    c.px(29, 51, '#181425'); c.px(35, 51, '#181425');
-    c.px(30, 55, '#fee761'); c.px(34, 55, '#fee761');
-    c.line(26, 46, 28, 53, '#ead4aa');
-    c.line(38, 46, 36, 53, '#ead4aa');
-  } else if (opts.linenTop) {
-    c.rect(24, 47, 16, 13, '#ead4aa');
-    c.rect(27, 48, 10, 11, '#c0cbdc');
-    c.px(29, 50, '#2ce8f5');
-  } else if (opts.periodCollar) {
-    c.rect(24, 47, 16, 13, opts.outfitDark || '#3a4466');
-    c.rect(27, 46, 10, 5, '#ead4aa');
+
+  // Shoulders & Outfit
+  c.ellipse(32, 58, 21, 13, o.outfitDark || '#181425');
+  c.ellipse(32, 57, 19, 11, o.outfit);
+  if (o.catHoodie) {
+    // Bruno's red hoodie with black cat graphic + white drawstrings
+    c.rect(24, 47, 16, 14, '#a22633');
+    c.rect(25, 48, 14, 13, '#e43b44');
+    c.ellipse(32, 56, 4, 4, '#181425');
+    c.px(29, 52, '#181425'); c.px(35, 52, '#181425');
+    c.px(30, 56, '#fee761'); c.px(34, 56, '#fee761');
+    c.line(26, 46, 27, 54, '#ffffff');
+    c.line(38, 46, 37, 54, '#ffffff');
+  } else if (o.nathaliaTop) {
+    // Casual indie summer top + strap of field satchel
+    c.rect(23, 47, 18, 14, '#ead4aa');
+    c.rect(27, 47, 10, 4, '#e8b796');
+    c.line(18, 48, 29, 60, '#733e39');
+    c.line(19, 48, 30, 60, '#b86f50');
+  } else if (o.flannel) {
+    c.rect(22, 47, 20, 14, '#a22633');
+    for (let x = 24; x <= 40; x += 4) c.line(x, 47, x, 60, '#181425');
+    for (let y = 50; y <= 58; y += 4) c.line(22, y, 42, y, '#181425');
+  } else if (o.period) {
+    c.rect(23, 47, 18, 14, o.outfit);
+    c.rect(27, 46, 10, 5, '#ffffff');
+    c.px(32, 50, '#feae34');
+  } else if (o.guitarStrap) {
+    c.line(20, 47, 36, 60, '#feae34');
+    c.line(21, 47, 37, 60, '#733e39');
   }
-  // Neck & Face
-  c.rect(28, 40, 8, 9, opts.skinShadow);
-  c.ellipse(32, 30, 11, 13, opts.skin);
-  // Hair bangs
-  if (opts.curly) {
-    for (const [cx, cy] of [[24, 18], [30, 17], [36, 17], [41, 19]]) {
-      c.ellipse(cx, cy, 4, 3, opts.hairMain);
+
+  // Neck + Jaw Shading
+  c.rect(28, 40, 8, 9, o.skinShadow);
+  c.ellipse(32, 31, 11, 13, o.skinShadow);
+  c.ellipse(32, 30, 10, 12, o.skin);
+  // Subtle nose & cheek highlight
+  c.px(32, 32, o.skinShadow);
+  c.px(31, 29, o.skinHi || '#ffffff');
+
+  // Front hair / bangs
+  if (o.hairStyle === 'straight_long') {
+    c.ellipse(32, 17, 12, 5, o.hairDark);
+    c.ellipse(32, 16, 11, 4, o.hairMain);
+    c.line(24, 15, 38, 15, o.hairHi || o.hairMain);
+    // Straight side locks framing face
+    c.rect(20, 18, 3, 18, o.hairMain);
+    c.rect(41, 18, 3, 18, o.hairMain);
+  } else if (o.hairStyle === 'curly') {
+    for (const [cx, cy] of [[23, 18], [29, 16], [35, 16], [41, 18]]) {
+      c.ellipse(cx, cy, 4, 3, o.hairMain);
+      c.px(cx - 1, cy - 1, o.hairHi || o.hairMain);
     }
+  } else if (o.hairStyle === 'pixie') {
+    c.ellipse(32, 17, 11, 4, o.hairMain);
+    c.line(26, 18, 22, 24, o.hairMain);
   } else {
-    c.ellipse(32, 18, 11, 5, opts.hairMain);
-    c.ellipse(22, 26, 3, 9, opts.hairMain);
-    c.ellipse(42, 26, 3, 9, opts.hairMain);
+    c.ellipse(32, 17, 11, 5, o.hairMain);
   }
-  // Full beard (Bruno)
-  if (opts.beard) {
-    c.ellipse(32, 38, 10, 7, opts.hairDark);
-    c.ellipse(32, 36, 9, 5, opts.hairMain);
-    c.ellipse(32, 34, 6, 3, opts.skin);
+
+  // Beard / Mustache
+  if (o.fullBeard) {
+    c.ellipse(32, 38, 10, 7, o.hairDark);
+    c.ellipse(32, 37, 9, 5, o.hairMain);
+    c.ellipse(32, 35, 6, 3, o.skin);
+  } else if (o.mustache) {
+    c.rect(27, 34, 10, 2, o.hairDark);
+    c.px(26, 35, o.hairDark); c.px(37, 35, o.hairDark);
   }
-  // Eyes
-  const blink = opts.expr === 'blink' || opts.expr === 'rindo';
-  if (blink) {
-    c.line(25, 29, 29, 29, '#181425');
-    c.line(35, 29, 39, 29, '#181425');
-  } else if (opts.expr === 'susto_pulo') {
-    c.rect(25, 26, 4, 5, '#ffffff');
-    c.rect(35, 26, 4, 5, '#ffffff');
-    c.rect(26, 28, 2, 2, '#181425');
-    c.rect(36, 28, 2, 2, '#181425');
+
+  // Expressive Eyes
+  const eyeY = 28;
+  if (o.expr === 'rindo' || o.expr === 'ronronando') {
+    c.line(25, eyeY, 29, eyeY - 1, '#181425');
+    c.line(35, eyeY - 1, 39, eyeY, '#181425');
+  } else if (o.expr === 'susto_pulo') {
+    c.rect(24, 25, 5, 5, '#ffffff');
+    c.rect(35, 25, 5, 5, '#ffffff');
+    c.rect(26, 27, 2, 2, '#181425');
+    c.rect(37, 27, 2, 2, '#181425');
   } else {
-    c.rect(26, 27, 3, 3, '#181425');
-    c.rect(36, 27, 3, 3, '#181425');
-    c.px(26, 27, '#ffffff');
-    c.px(36, 27, '#ffffff');
+    c.rect(25, eyeY - 1, 4, 3, '#ffffff');
+    c.rect(35, eyeY - 1, 4, 3, '#ffffff');
+    c.rect(26, eyeY - 1, 2, 3, o.eyeCol || '#181425');
+    c.rect(36, eyeY - 1, 2, 3, o.eyeCol || '#181425');
+    c.px(26, eyeY - 1, '#ffffff');
+    c.px(36, eyeY - 1, '#ffffff');
+    if (o.expr === 'derretida') {
+      c.px(27, eyeY + 1, '#fee761');
+      c.px(37, eyeY + 1, '#fee761');
+    }
   }
+
+  // Eyebrows
+  if (o.expr === 'desconfiado' || o.expr === 'ironica') {
+    c.line(24, 24, 29, 25, '#181425');
+    c.line(35, 24, 40, 23, '#181425');
+  } else {
+    c.line(25, 24, 29, 24, '#181425');
+    c.line(35, 24, 39, 24, '#181425');
+  }
+
   // Glasses (Bruno)
-  if (opts.glasses) {
-    c.rect(24, 25, 7, 6, '#181425');
-    c.rect(34, 25, 7, 6, '#181425');
-    c.rect(25, 26, 5, 4, opts.skin);
-    c.rect(35, 26, 5, 4, opts.skin);
-    if (blink) {
-      c.line(25, 28, 29, 28, '#181425');
-      c.line(35, 28, 39, 28, '#181425');
-    } else if (opts.expr === 'susto_pulo') {
-      c.rect(25, 26, 5, 4, '#ffffff');
-      c.rect(35, 26, 5, 4, '#ffffff');
-      c.rect(27, 27, 2, 2, '#181425');
-      c.rect(37, 27, 2, 2, '#181425');
+  if (o.glasses) {
+    c.rect(23, 25, 8, 6, '#181425');
+    c.rect(33, 25, 8, 6, '#181425');
+    c.rect(24, 26, 6, 4, o.skin);
+    c.rect(34, 26, 6, 4, o.skin);
+    if (o.expr === 'rindo') {
+      c.line(25, 28, 29, 27, '#181425');
+      c.line(35, 27, 39, 28, '#181425');
+    } else if (o.expr === 'susto_pulo') {
+      c.rect(24, 26, 6, 4, '#ffffff');
+      c.rect(34, 26, 6, 4, '#ffffff');
+      c.rect(26, 27, 2, 2, '#181425');
+      c.rect(36, 27, 2, 2, '#181425');
     } else {
-      c.rect(26, 27, 3, 3, '#181425');
-      c.rect(36, 27, 3, 3, '#181425');
+      c.rect(25, 27, 4, 2, '#ffffff');
+      c.rect(35, 27, 4, 2, '#ffffff');
+      c.rect(26, 27, 2, 2, '#181425');
+      c.rect(36, 27, 2, 2, '#181425');
       c.px(26, 27, '#ffffff');
       c.px(36, 27, '#ffffff');
     }
-    c.line(31, 27, 34, 27, '#181425');
+    c.line(31, 27, 33, 27, '#181425');
   }
-  // Mouth
-  if (opts.expr === 'susto_pulo') {
+
+  // Mouth & Blush
+  if (o.expr === 'susto_pulo') {
     c.ellipse(32, 37, 3, 3, '#181425');
-  } else if (opts.expr === 'rindo' || opts.expr === 'sorrindo' || opts.expr === 'emocionado') {
+  } else if (o.expr === 'rindo' || o.expr === 'sorrindo' || o.expr === 'emocionado' || o.expr === 'derretida') {
     c.line(29, 36, 35, 36, '#181425');
-    c.px(28, 35, '#181425');
-    c.px(36, 35, '#181425');
-    if (opts.expr === 'rindo') c.rect(30, 37, 4, 2, '#ffffff');
-  } else if (opts.expr === 'desconfiado') {
-    c.line(29, 36, 35, 36, '#181425');
-    c.line(24, 24, 29, 25, '#181425');
+    c.px(28, 35, '#181425'); c.px(36, 35, '#181425');
+    if (o.expr === 'rindo') c.rect(30, 37, 4, 2, '#ffffff');
+  } else if (o.expr === 'ironica') {
+    c.line(29, 36, 35, 35, '#181425');
   } else {
     c.line(29, 36, 34, 36, '#733e39');
   }
-  // Blush
-  if (opts.expr === 'emocionado' || opts.expr === 'afetuosa' || opts.expr === 'sorrindo') {
-    c.rect(23, 32, 3, 2, '#f6757a');
-    c.rect(38, 32, 3, 2, '#f6757a');
+
+  if (o.expr === 'derretida' || o.expr === 'emocionado' || o.expr === 'sorrindo') {
+    c.rect(22, 31, 3, 2, '#f6757a');
+    c.rect(39, 31, 3, 2, '#f6757a');
+  }
+
+  // Props (micropipette for cientista)
+  if (o.expr === 'cientista') {
+    c.line(48, 34, 48, 56, '#c0cbdc');
+    c.rect(46, 32, 4, 5, '#0099db');
+    c.px(48, 57, '#2ce8f5');
   }
 }
 
-function drawOwlPortrait(c, expr = 'solene', hasHelmet = true) {
-  drawPortraitBase(c, '#262b44', '#181425', '#fee761');
-  // Body & wings
-  c.ellipse(32, 48, 18, 16, '#b86f50');
-  c.ellipse(32, 50, 13, 14, '#ead4aa');
-  // Head
-  c.ellipse(32, 27, 15, 14, '#e4a672');
+function drawOwlPortrait(c, kind, expr) {
+  drawPortraitFrame(c, '#193c3e', '#262b44', '#181425', '#fee761');
+  if (kind === 'ezylryb') {
+    // Old ruffled Whiskered Screech Owl: gray-brown plumage, ear tufts, whiskers, battle scar
+    c.ellipse(32, 50, 17, 14, '#3a4466');
+    c.ellipse(32, 51, 12, 12, '#5a6988');
+    c.ellipse(32, 28, 14, 13, '#5a6988');
+    // Ear tufts
+    c.line(18, 22, 14, 11, '#3a4466');
+    c.line(19, 22, 16, 13, '#8b9bb4');
+    c.line(46, 22, 50, 11, '#3a4466');
+    c.line(45, 22, 48, 13, '#8b9bb4');
+    // Tarnished helmet with seal
+    c.ellipse(32, 17, 12, 6, '#8b9bb4');
+    c.rect(30, 12, 4, 4, '#feae34');
+    // Whiskers & scar
+    c.line(20, 32, 13, 31, '#c0cbdc');
+    c.line(20, 34, 14, 35, '#c0cbdc');
+    c.line(44, 32, 51, 31, '#c0cbdc');
+    c.line(44, 34, 50, 35, '#c0cbdc');
+    c.line(23, 23, 29, 31, '#a22633'); // scar across left eye
+    c.rect(25, 26, 3, 2, '#181425'); // closed scarred eye
+    c.ellipse(38, 27, 3, 3, '#fee761'); // sharp golden right eye
+    c.px(38, 27, '#181425');
+    c.rect(30, 31, 4, 3, '#b86f50');
+    return;
+  }
+  if (kind === 'gylfie') {
+    // Tiny cute Elf Owl
+    c.ellipse(32, 48, 13, 12, '#733e39');
+    c.ellipse(32, 50, 9, 10, '#ead4aa');
+    c.ellipse(32, 31, 12, 11, '#b86f50');
+    c.ellipse(26, 30, 4, 4, '#fee761');
+    c.ellipse(38, 30, 4, 4, '#fee761');
+    c.rect(25, 29, 2, 2, '#181425');
+    c.rect(37, 29, 2, 2, '#181425');
+    c.line(22, 25, 28, 26, '#ffffff');
+    c.line(36, 26, 42, 25, '#ffffff');
+    c.rect(31, 33, 2, 3, '#feae34');
+    return;
+  }
+  if (kind === 'rowlet') {
+    // Round Pokémon Rowlet with green leaf bow-tie
+    c.ellipse(32, 36, 17, 17, '#ead4aa');
+    c.ellipse(32, 43, 14, 11, '#ffffff');
+    c.ellipse(27, 30, 6, 6, '#ffffff');
+    c.ellipse(37, 30, 6, 6, '#ffffff');
+    c.rect(25, 29, 3, 3, '#181425');
+    c.rect(36, 29, 3, 3, '#181425');
+    c.px(25, 29, '#ffffff'); c.px(36, 29, '#ffffff');
+    c.rect(30, 32, 4, 3, '#f77622');
+    // Green leaf bow-tie
+    c.ellipse(27, 42, 5, 3, '#63c74d');
+    c.ellipse(37, 42, 5, 3, '#63c74d');
+    c.rect(31, 41, 2, 3, '#3e8948');
+    return;
+  }
+  // Soren (Tyto alba Barn Owl)
+  c.ellipse(32, 50, 18, 15, '#b86f50');
+  c.ellipse(32, 51, 13, 13, '#ffffff');
+  c.ellipse(32, 28, 15, 14, '#e4a672');
   // Heart-shaped Barn Owl facial disc
-  c.ellipse(27, 28, 7, 8, '#ffffff');
-  c.ellipse(37, 28, 7, 8, '#ffffff');
-  c.ellipse(32, 31, 6, 6, '#ead4aa');
-  // Helmet (Ga'Hoole)
-  if (hasHelmet) {
-    c.ellipse(32, 18, 15, 8, '#8b9bb4');
-    c.ellipse(32, 16, 13, 6, '#c0cbdc');
-    c.rect(30, 10, 4, 14, '#feae34');
-    c.rect(31, 10, 2, 14, '#fee761');
-    c.line(18, 22, 46, 22, '#feae34');
+  c.ellipse(27, 29, 7, 8, '#ffffff');
+  c.ellipse(37, 29, 7, 8, '#ffffff');
+  c.ellipse(32, 33, 5, 5, '#ead4aa');
+  if (expr !== 'sem_elmo') {
+    c.ellipse(32, 18, 14, 7, '#8b9bb4');
+    c.ellipse(32, 16, 12, 5, '#c0cbdc');
+    c.rect(30, 11, 4, 13, '#feae34');
+    c.rect(31, 11, 2, 13, '#fee761');
   }
-  // Eyes
-  if (expr === 'feliz_penas' || expr === 'afetuoso') {
-    c.line(24, 28, 28, 26, '#181425');
-    c.line(36, 26, 40, 28, '#181425');
+  if (expr === 'feliz' || expr === 'sem_elmo') {
+    c.line(24, 29, 28, 27, '#181425');
+    c.line(36, 27, 40, 29, '#181425');
   } else {
-    c.rect(25, 26, 4, 4, '#181425');
-    c.rect(35, 26, 4, 4, '#181425');
-    c.px(26, 27, '#fee761');
-    c.px(36, 27, '#fee761');
+    c.rect(25, 27, 4, 4, '#181425');
+    c.rect(35, 27, 4, 4, '#181425');
+    c.px(26, 28, '#fee761'); c.px(36, 28, '#fee761');
   }
-  // Beak
-  c.px(31, 31, '#f77622'); c.px(32, 31, '#f77622');
-  c.px(31, 32, '#feae34'); c.px(32, 32, '#feae34');
-  c.px(32, 33, '#b86f50');
-  if (expr === 'afetuoso') {
-    c.px(48, 16, '#f6757a'); c.px(50, 16, '#f6757a');
-    c.rect(48, 17, 3, 2, '#f6757a');
+  c.rect(31, 32, 2, 3, '#f77622');
+  if (expr === 'sem_elmo') {
+    c.px(48, 18, '#f6757a'); c.px(50, 18, '#f6757a');
+    c.rect(48, 19, 3, 2, '#f6757a');
   }
 }
 
-function drawMollyPortrait(c, expr = 'curiosa') {
-  drawPortraitBase(c, '#3a4466', '#181425', '#fee761');
-  // Ears
-  for (let i = 0; i < 8; i++) {
-    c.line(18, 24 - i, 26 - i, 24, '#181425');
-    c.line(46, 24 - i, 38 + i, 24, '#181425');
+function drawMollyPortrait(c, expr) {
+  drawPortraitFrame(c, '#262b44', '#3a4466', '#181425', '#fee761');
+  for (let i = 0; i < 9; i++) {
+    c.line(17, 25 - i, 26 - i, 25, '#181425');
+    c.line(47, 25 - i, 38 + i, 25, '#181425');
   }
   c.px(21, 21, '#b55088'); c.px(43, 21, '#b55088');
-  // Head & body
-  c.ellipse(32, 50, 14, 13, '#181425');
-  c.ellipse(32, 31, 14, 12, '#181425');
-  c.ellipse(32, 29, 12, 10, '#262b44');
-  // Bright yellow eyes!
+  c.ellipse(32, 51, 14, 13, '#181425');
+  c.ellipse(32, 32, 14, 12, '#181425');
+  c.ellipse(32, 29, 11, 9, '#262b44');
   if (expr === 'ronronando') {
-    c.line(24, 29, 28, 29, '#fee761');
-    c.line(36, 29, 40, 29, '#fee761');
+    c.line(23, 30, 28, 29, '#fee761');
+    c.line(36, 29, 41, 30, '#fee761');
   } else {
-    c.ellipse(26, 29, 3, 3, '#fee761');
-    c.ellipse(38, 29, 3, 3, '#fee761');
-    c.rect(26, 27, 1, 4, '#181425');
-    c.rect(38, 27, 1, 4, '#181425');
+    c.ellipse(26, 30, 4, 3, '#fee761');
+    c.ellipse(38, 30, 4, 3, '#fee761');
+    c.rect(26, 28, 1, 5, '#181425');
+    c.rect(38, 28, 1, 5, '#181425');
+    c.px(25, 29, '#ffffff'); c.px(37, 29, '#ffffff');
   }
-  // Tiny pink nose + whiskers
-  c.px(32, 33, '#f6757a');
-  c.line(14, 32, 22, 33, '#8b9bb4');
-  c.line(42, 33, 50, 32, '#8b9bb4');
-  // Red gift ribbon bow on collar
-  c.rect(28, 42, 8, 3, '#e43b44');
-  c.px(32, 43, '#fee761');
+  c.px(32, 34, '#f6757a');
+  c.line(13, 33, 21, 34, '#c0cbdc');
+  c.line(14, 36, 21, 36, '#8b9bb4');
+  c.line(43, 34, 51, 33, '#c0cbdc');
+  c.line(43, 36, 50, 36, '#8b9bb4');
+  c.rect(27, 43, 10, 3, '#e43b44');
+  c.rect(31, 43, 2, 3, '#fee761');
 }
 
 function drawCutscene1() {
   const c = new PixelCanvas(240, 160);
-  // Twilight La Push sky
-  for (let y = 0; y < 95; y++) {
-    const hex = y < 30 ? '#181425' : y < 60 ? '#262b44' : '#3a4466';
-    c.rect(0, y, 240, 1, hex);
+  for (let y = 0; y < 96; y++) {
+    c.rect(0, y, 240, 1, y < 28 ? '#181425' : y < 58 ? '#262b44' : '#3a4466');
   }
-  // Stars & moon glow
-  for (const [sx, sy] of [[30, 18], [75, 12], [140, 22], [190, 15], [215, 28]]) {
-    c.px(sx, sy, '#c0cbdc');
-  }
-  c.ellipse(185, 28, 12, 12, '#ead4aa');
-  c.ellipse(183, 27, 10, 10, '#ffffff');
-  // Sea stacks (La Push pillars)
-  c.rect(20, 48, 26, 48, '#262b44');
-  c.rect(24, 42, 16, 8, '#3a4466');
-  c.rect(52, 58, 18, 38, '#193c3e');
-  // Pine silhouettes on left
-  for (let t = 0; t < 5; t++) {
-    const tx = 10 + t * 18;
-    for (let h = 0; h < 42; h++) {
+  c.ellipse(190, 26, 13, 13, '#ead4aa');
+  c.ellipse(188, 25, 11, 11, '#ffffff');
+  for (const [sx, sy] of [[24, 15], [64, 22], [118, 12], [150, 24], [220, 18]]) c.px(sx, sy, '#c0cbdc');
+  // La Push Sea Stacks & layered pine silhouettes
+  c.rect(18, 44, 28, 52, '#262b44');
+  c.rect(48, 56, 20, 40, '#193c3e');
+  for (let t = 0; t < 6; t++) {
+    const tx = 8 + t * 16;
+    for (let h = 0; h < 44; h++) {
       const w = Math.floor(h / 4) + 1;
-      c.rect(tx - w, 54 + h, w * 2, 1, '#193c3e');
+      c.rect(tx - w, 52 + h, w * 2, 1, t % 2 === 0 ? '#193c3e' : '#265c42');
     }
   }
-  // Bioluminescent cyan ocean (#0099db + #2ce8f5)
-  c.rect(0, 94, 240, 28, '#124e89');
+  // Bioluminescent tide waves
+  c.rect(0, 94, 240, 30, '#124e89');
   for (let x = 0; x < 240; x += 6) {
-    c.rect(x, 102 + (x % 3), 4, 2, '#0099db');
-    c.rect(x + 2, 114 + ((x + 1) % 3), 5, 2, '#2ce8f5');
+    c.rect(x, 100 + (x % 3), 5, 2, '#0099db');
+    c.rect(x + 2, 112 + ((x + 1) % 3), 6, 2, '#2ce8f5');
   }
-  // Wet sand & glowing shoreline
-  c.rect(0, 120, 240, 40, '#3a4466');
-  c.rect(0, 120, 240, 3, '#2ce8f5');
-  // Driftwood log & Treaty Line sign
-  c.rect(145, 116, 52, 7, '#733e39');
-  c.rect(147, 117, 48, 2, '#b86f50');
+  c.rect(0, 122, 240, 38, '#3a4466');
+  c.rect(0, 122, 240, 3, '#2ce8f5');
+  // Driftwood & Treaty Line signpost
+  c.rect(144, 116, 54, 7, '#733e39');
   c.rect(16, 104, 4, 22, '#733e39');
-  c.rect(8, 96, 22, 10, '#ead4aa');
-  // Nathália standing on beach
-  c.rect(112, 106, 10, 18, '#ead4aa'); // linen top
+  c.rect(6, 94, 26, 11, '#ead4aa');
+  // Nathália (straight dark-brown hair) + Soren on driftwood
+  c.rect(112, 106, 10, 18, '#ead4aa');
   c.rect(113, 124, 3, 10, '#262b44');
   c.rect(118, 124, 3, 10, '#262b44');
-  c.ellipse(117, 100, 6, 6, '#3e2731'); // hair
-  c.rect(114, 98, 6, 5, '#e8b796'); // face
-  // Soren on driftwood
+  c.rect(112, 95, 10, 12, '#3e2731');
+  c.rect(114, 97, 6, 5, '#e8b796');
   c.ellipse(166, 108, 6, 8, '#e4a672');
   c.ellipse(166, 110, 4, 6, '#ffffff');
-  c.rect(162, 99, 8, 4, '#c0cbdc'); // helmet
-  c.px(164, 104, '#181425'); c.px(168, 104, '#181425');
+  c.rect(162, 99, 8, 4, '#c0cbdc');
   return c;
 }
 
 function drawCutscene2() {
   const c = new PixelCanvas(240, 160);
   c.rect(0, 0, 240, 160, '#181425');
-  c.rect(0, 80, 240, 40, '#124e89');
+  c.rect(0, 82, 240, 38, '#124e89');
   c.rect(0, 120, 240, 40, '#262b44');
-  // Stone Belle Époque balcony & wrought-iron arches
-  c.rect(28, 34, 184, 88, '#262b44');
-  c.rect(34, 40, 172, 76, '#181425');
-  for (let x = 36; x <= 200; x += 28) {
-    c.rect(x, 34, 6, 88, '#3a4466');
-    c.ellipse(x + 3, 44, 5, 5, '#feae34');
-    c.ellipse(x + 3, 44, 2, 2, '#fee761');
+  c.rect(24, 32, 192, 90, '#262b44');
+  c.rect(30, 38, 180, 78, '#181425');
+  for (let x = 34; x <= 204; x += 28) {
+    c.rect(x, 32, 6, 90, '#3a4466');
+    c.ellipse(x + 3, 42, 5, 5, '#feae34');
+    c.ellipse(x + 3, 42, 2, 2, '#fee761');
   }
-  // Velvet crimson drapery
-  c.rect(38, 40, 18, 34, '#68386c');
-  c.rect(184, 40, 18, 34, '#68386c');
-  // Balcony railing (Romeo & Juliet)
-  c.rect(60, 74, 120, 4, '#5a6988');
-  c.rect(86, 56, 8, 18, '#a22633'); // Romeo
-  c.ellipse(90, 52, 4, 4, '#e8b796');
-  c.rect(144, 56, 8, 18, '#f6757a'); // Juliet
-  c.ellipse(148, 52, 4, 4, '#e8b796');
-  // Stage below: Gramophone + Astra Centauri + Warpaint + Gecko with clapperboard
-  c.rect(72, 114, 96, 10, '#733e39');
-  c.rect(114, 104, 12, 10, '#feae34'); // gramophone horn
-  c.rect(82, 98, 6, 16, '#0099db'); // guitarist 1
-  c.rect(96, 98, 6, 16, '#b55088'); // guitarist 2
-  c.rect(136, 98, 6, 16, '#e43b44'); // bassist
-  // Tiny green gecko with clapperboard on stone wall
-  c.rect(42, 112, 6, 4, '#63c74d');
-  c.rect(48, 109, 5, 4, '#ffffff');
-  c.rect(48, 109, 5, 1, '#181425');
+  c.rect(36, 38, 18, 34, '#68386c');
+  c.rect(186, 38, 18, 34, '#68386c');
+  c.rect(58, 74, 124, 4, '#5a6988');
+  c.rect(86, 56, 8, 18, '#a22633'); c.ellipse(90, 52, 4, 4, '#e8b796');
+  c.rect(144, 56, 8, 18, '#b55088'); c.ellipse(148, 52, 4, 4, '#e8b796');
+  c.rect(70, 114, 100, 10, '#733e39');
+  c.rect(114, 103, 12, 11, '#feae34');
+  c.rect(80, 96, 7, 18, '#0099db');
+  c.rect(94, 96, 7, 18, '#a22633');
+  c.rect(136, 96, 7, 18, '#68386c');
+  c.rect(40, 112, 7, 4, '#63c74d');
+  c.rect(47, 108, 6, 5, '#ffffff');
+  c.rect(47, 108, 6, 1, '#181425');
   return c;
 }
 
 function drawCutscene3() {
   const c = new PixelCanvas(240, 160);
-  // Starlit sky & cyan bioluminescent sea
   c.rect(0, 0, 240, 92, '#181425');
-  for (let x = 10; x < 235; x += 19) {
+  for (let x = 10; x < 235; x += 17) {
     c.px(x, (x * 7) % 58 + 6, '#fee761');
-    c.px(x + 7, (x * 11) % 62 + 4, '#ffffff');
+    c.px(x + 6, (x * 11) % 62 + 4, '#ffffff');
   }
   c.rect(0, 92, 240, 32, '#124e89');
-  for (let x = 0; x < 240; x += 5) {
-    c.rect(x, 98 + (x % 4), 4, 2, '#2ce8f5');
-  }
-  // Wooden pier
-  c.rect(20, 116, 200, 44, '#733e39');
-  for (let x = 20; x < 220; x += 16) c.line(x, 116, x, 160, '#3e2731');
-  // Fairy lantern string
-  c.line(16, 28, 224, 28, '#5a6988');
+  for (let x = 0; x < 240; x += 5) c.rect(x, 98 + (x % 4), 4, 2, '#2ce8f5');
+  c.rect(18, 116, 204, 44, '#733e39');
+  for (let x = 18; x < 222; x += 16) c.line(x, 116, x, 160, '#3e2731');
+  c.line(16, 26, 224, 26, '#5a6988');
   for (let x = 24; x <= 216; x += 24) {
-    c.ellipse(x, 33, 3, 4, '#feae34');
-    c.px(x, 33, '#fee761');
+    c.ellipse(x, 31, 3, 4, '#feae34');
+    c.px(x, 31, '#fee761');
   }
-  // Silhouettes of "Futuros Amigos" holding warm lanterns along the pier edges
-  for (const fx of [28, 42, 56, 184, 198, 212]) {
+  for (const fx of [26, 40, 54, 186, 200, 214]) {
     c.rect(fx, 100, 6, 16, '#262b44');
     c.ellipse(fx + 3, 96, 3, 3, '#3a4466');
     c.ellipse(fx + 7, 105, 2, 3, '#fee761');
   }
-  // Wrapped birthday gift boxes!
-  const gifts = [
-    [68, 126, '#e43b44', '#fee761'],
-    [82, 130, '#0099db', '#ffffff'],
+  for (const [gx, gy, boxCol, ribCol] of [
+    [66, 126, '#e43b44', '#fee761'],
+    [80, 130, '#0099db', '#ffffff'],
     [152, 126, '#63c74d', '#fee761'],
     [168, 129, '#b55088', '#ead4aa'],
-  ];
-  for (const [gx, gy, boxCol, ribCol] of gifts) {
+  ]) {
     c.rect(gx, gy, 11, 10, boxCol);
     c.rect(gx + 5, gy, 2, 10, ribCol);
     c.rect(gx, gy + 4, 11, 2, ribCol);
   }
-  // Birthday cake table
   c.rect(112, 126, 16, 12, '#ead4aa');
   c.rect(115, 119, 10, 7, '#f6757a');
   c.px(117, 117, '#fee761'); c.px(120, 116, '#fee761'); c.px(123, 117, '#fee761');
-  // Bruno (curly hair, beard, glasses, red cat hoodie, black pants, red All Stars)
-  c.rect(96, 98, 10, 14, '#e43b44'); // red hoodie
-  c.rect(99, 103, 4, 4, '#181425'); // cat emblem
-  c.rect(97, 112, 3, 8, '#181425'); // black pants
+  // Bruno (curly hair, glasses, beard, red cat hoodie, black pants, red All Stars)
+  c.rect(96, 98, 10, 14, '#e43b44');
+  c.rect(99, 103, 4, 4, '#181425');
+  c.rect(97, 112, 3, 8, '#181425');
   c.rect(102, 112, 3, 8, '#181425');
-  c.rect(96, 120, 4, 2, '#e43b44'); c.px(99, 120, '#ffffff'); // red All Stars
+  c.rect(96, 120, 4, 2, '#e43b44'); c.px(99, 120, '#ffffff');
   c.rect(102, 120, 4, 2, '#e43b44'); c.px(105, 120, '#ffffff');
-  c.ellipse(101, 92, 5, 5, '#3e2731'); // curly hair + beard
+  c.ellipse(101, 92, 5, 5, '#3e2731');
   c.rect(98, 90, 6, 4, '#e8b796');
-  c.px(99, 91, '#181425'); c.px(102, 91, '#181425'); // glasses
-  // Molly (black cat with bright yellow eyes on gift box)
+  c.px(99, 91, '#181425'); c.px(102, 91, '#181425');
+  // Molly on gift
   c.rect(84, 123, 7, 6, '#181425');
   c.px(85, 121, '#181425'); c.px(89, 121, '#181425');
   c.px(86, 124, '#fee761'); c.px(89, 124, '#fee761');
-  // Soren perched on railing
   c.ellipse(138, 108, 5, 7, '#e4a672');
   c.ellipse(138, 110, 3, 5, '#ffffff');
   return c;
 }
 
-async function generateAll() {
-  // 1. Cutscenes (240x160)
+async function main() {
+  // 1. Export real hand-pixelled CC0 NinjaAdventure tilesets quantized strictly to Endesga 32
+  await quantizeFileToWebp('assets-raw/tmp/NinjaAdventure/content/map/tileset_floor.png', 'public/assets/sprites/tileset_floor.webp');
+  await quantizeFileToWebp('assets-raw/tmp/NinjaAdventure/content/map/tileset_animated.png', 'public/assets/sprites/tileset_animated.webp');
+  await quantizeFileToWebp('assets-raw/tmp/NinjaAdventure/content/map/tileset_village_abandoned.png', 'public/assets/sprites/tileset_props.webp');
+  await quantizeFileToWebp('assets-raw/tmp/NinjaAdventure/content/destroyable/grass.png', 'public/assets/sprites/prop_grass.webp');
+
+  // 2. Cutscenes (240x160)
   await drawCutscene1().saveWebp('public/assets/cutscenes/lapush_quorum.webp');
   await drawCutscene2().saveWebp('public/assets/cutscenes/belle_epoque.webp');
   await drawCutscene3().saveWebp('public/assets/cutscenes/pier_12jan.webp');
 
-  // 2. Portraits (64x64)
-  const portraits = [
-    ['nathalia_calma', (c) => drawHumanPortrait(c, { hairMain: '#3e2731', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#ead4aa', linenTop: true, expr: 'sorrindo' })],
-    ['nathalia_curiosa', (c) => drawHumanPortrait(c, { hairMain: '#3e2731', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#ead4aa', linenTop: true, expr: 'neutra' })],
-    ['bruno_sorrindo', (c) => drawHumanPortrait(c, { hairMain: '#3e2731', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#e43b44', catHoodie: true, curly: true, beard: true, glasses: true, expr: 'sorrindo' })],
-    ['bruno_emocionado', (c) => drawHumanPortrait(c, { hairMain: '#3e2731', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#e43b44', catHoodie: true, curly: true, beard: true, glasses: true, expr: 'emocionado' })],
-    ['bruno_susto_pulo', (c) => drawHumanPortrait(c, { hairMain: '#3e2731', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#e43b44', catHoodie: true, curly: true, beard: true, glasses: true, expr: 'susto_pulo' })],
-    ['bruno_rindo', (c) => drawHumanPortrait(c, { hairMain: '#3e2731', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#e43b44', catHoodie: true, curly: true, beard: true, glasses: true, expr: 'rindo' })],
-    ['bruno_desconfiado', (c) => drawHumanPortrait(c, { hairMain: '#3e2731', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#e43b44', catHoodie: true, curly: true, beard: true, glasses: true, expr: 'desconfiado' })],
+  // 3. Individual Shaded 64x64 Character Portraits
+  const pSpecs = [
+    ['nathalia_ironica', (c) => drawHumanPortrait(c, { hairStyle: 'straight_long', hairMain: '#3e2731', hairDark: '#181425', hairHi: '#733e39', skin: '#e8b796', skinShadow: '#c28569', outfit: '#ead4aa', nathaliaTop: true, expr: 'ironica' })],
+    ['nathalia_derretida', (c) => drawHumanPortrait(c, { hairStyle: 'straight_long', hairMain: '#3e2731', hairDark: '#181425', hairHi: '#733e39', skin: '#e8b796', skinShadow: '#c28569', outfit: '#ead4aa', nathaliaTop: true, expr: 'derretida' })],
+    ['nathalia_cientista', (c) => drawHumanPortrait(c, { hairStyle: 'straight_long', hairMain: '#3e2731', hairDark: '#181425', hairHi: '#733e39', skin: '#e8b796', skinShadow: '#c28569', outfit: '#ead4aa', nathaliaTop: true, expr: 'cientista' })],
+    ['nathalia_emocionada', (c) => drawHumanPortrait(c, { hairStyle: 'straight_long', hairMain: '#3e2731', hairDark: '#181425', hairHi: '#733e39', skin: '#e8b796', skinShadow: '#c28569', outfit: '#ead4aa', nathaliaTop: true, expr: 'emocionada' })],
+
+    ['bruno_sorrindo', (c) => drawHumanPortrait(c, { hairStyle: 'curly', hairMain: '#3e2731', hairDark: '#181425', hairHi: '#733e39', skin: '#e8b796', skinShadow: '#c28569', outfit: '#e43b44', catHoodie: true, fullBeard: true, glasses: true, expr: 'sorrindo' })],
+    ['bruno_emocionado', (c) => drawHumanPortrait(c, { hairStyle: 'curly', hairMain: '#3e2731', hairDark: '#181425', hairHi: '#733e39', skin: '#e8b796', skinShadow: '#c28569', outfit: '#e43b44', catHoodie: true, fullBeard: true, glasses: true, expr: 'emocionado' })],
+    ['bruno_susto_pulo', (c) => drawHumanPortrait(c, { hairStyle: 'curly', hairMain: '#3e2731', hairDark: '#181425', hairHi: '#733e39', skin: '#e8b796', skinShadow: '#c28569', outfit: '#e43b44', catHoodie: true, fullBeard: true, glasses: true, expr: 'susto_pulo' })],
+    ['bruno_rindo', (c) => drawHumanPortrait(c, { hairStyle: 'curly', hairMain: '#3e2731', hairDark: '#181425', hairHi: '#733e39', skin: '#e8b796', skinShadow: '#c28569', outfit: '#e43b44', catHoodie: true, fullBeard: true, glasses: true, expr: 'rindo' })],
+    ['bruno_desconfiado', (c) => drawHumanPortrait(c, { hairStyle: 'curly', hairMain: '#3e2731', hairDark: '#181425', hairHi: '#733e39', skin: '#e8b796', skinShadow: '#c28569', outfit: '#e43b44', catHoodie: true, fullBeard: true, glasses: true, expr: 'desconfiado' })],
+
     ['molly_curiosa', (c) => drawMollyPortrait(c, 'curiosa')],
     ['molly_ronronando', (c) => drawMollyPortrait(c, 'ronronando')],
-    ['soren_solene', (c) => drawOwlPortrait(c, 'solene', true)],
-    ['soren_feliz', (c) => drawOwlPortrait(c, 'feliz_penas', true)],
-    ['soren_afetuoso', (c) => drawOwlPortrait(c, 'afetuoso', false)],
-    ['soren_juiz', (c) => drawOwlPortrait(c, 'juiz', true)],
-    ['ezylryb_sabio', (c) => drawOwlPortrait(c, 'solene', false)],
-    ['romeu_dramatico', (c) => drawHumanPortrait(c, { hairMain: '#733e39', hairDark: '#3e2731', skin: '#e8b796', skinShadow: '#c28569', outfit: '#a22633', periodCollar: true, expr: 'emocionado' })],
-    ['julieta_sonhadora', (c) => drawHumanPortrait(c, { hairMain: '#3e2731', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#b55088', periodCollar: true, expr: 'sorrindo' })],
-    ['astra_banda', (c) => drawHumanPortrait(c, { hairMain: '#181425', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#0099db', expr: 'sorrindo', accent: '#2ce8f5' })],
-    ['warpaint_banda', (c) => drawHumanPortrait(c, { hairMain: '#b86f50', hairDark: '#733e39', skin: '#e8b796', skinShadow: '#c28569', outfit: '#68386c', expr: 'emocionado', accent: '#b55088' })],
-    ['lapush_turma', (c) => drawHumanPortrait(c, { hairMain: '#3e2731', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#265c42', expr: 'sorrindo', bgTop: '#3a4466', accent: '#c0cbdc' })],
+
+    ['soren_solene', (c) => drawOwlPortrait(c, 'soren', 'solene')],
+    ['soren_feliz', (c) => drawOwlPortrait(c, 'soren', 'feliz')],
+    ['soren_sem_elmo', (c) => drawOwlPortrait(c, 'soren', 'sem_elmo')],
+    ['ezylryb_sabio', (c) => drawOwlPortrait(c, 'ezylryb', 'sabio')],
+    ['gylfie_estrelas', (c) => drawOwlPortrait(c, 'gylfie', 'estrelas')],
+    ['rowlet_fofo', (c) => drawOwlPortrait(c, 'rowlet', 'fofo')],
+
+    ['bella_ironica', (c) => drawHumanPortrait(c, { hairStyle: 'straight_long', hairMain: '#3e2731', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#265c42', expr: 'ironica', bgTop: '#3a4466', accent: '#c0cbdc' })],
+    ['edward_treaty', (c) => drawHumanPortrait(c, { hairMain: '#b86f50', hairDark: '#733e39', skin: '#ffffff', skinShadow: '#c0cbdc', outfit: '#3a4466', expr: 'sorrindo', bgTop: '#262b44', accent: '#c0cbdc' })],
+    ['jacob_fogueira', (c) => drawHumanPortrait(c, { hairStyle: 'long_rugged', hairMain: '#181425', hairDark: '#181425', skin: '#e4a672', skinShadow: '#b86f50', outfit: '#733e39', expr: 'sorrindo', bgTop: '#3a4466', accent: '#f77622' })],
+    ['alice_visao', (c) => drawHumanPortrait(c, { hairStyle: 'pixie', hairMain: '#181425', hairDark: '#181425', skin: '#ffffff', skinShadow: '#c0cbdc', outfit: '#b55088', expr: 'sorrindo', bgTop: '#262b44', accent: '#feae34' })],
+    ['charlie_pai', (c) => drawHumanPortrait(c, { hairMain: '#3e2731', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#a22633', flannel: true, mustache: true, expr: 'sorrindo', bgTop: '#193c3e', accent: '#c0cbdc' })],
+
+    ['julieta_afiada', (c) => drawHumanPortrait(c, { hairStyle: 'straight_long', hairMain: '#733e39', hairDark: '#3e2731', skin: '#e8b796', skinShadow: '#c28569', outfit: '#b55088', period: true, expr: 'ironica', bgTop: '#68386c', accent: '#feae34' })],
+    ['romeu_teatral', (c) => drawHumanPortrait(c, { hairMain: '#3e2731', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#a22633', period: true, expr: 'emocionado', bgTop: '#68386c', accent: '#feae34' })],
+    ['mercuccio_sagaz', (c) => drawHumanPortrait(c, { hairMain: '#b86f50', hairDark: '#733e39', skin: '#e8b796', skinShadow: '#c28569', outfit: '#feae34', period: true, expr: 'rindo', bgTop: '#3a4466', accent: '#fee761' })],
+    ['astra_poa', (c) => drawHumanPortrait(c, { hairStyle: 'curly', hairMain: '#181425', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#0099db', guitarStrap: true, expr: 'sorrindo', bgTop: '#124e89', accent: '#2ce8f5' })],
+    ['warpaint_emily', (c) => drawHumanPortrait(c, { hairStyle: 'straight_long', hairMain: '#b86f50', hairDark: '#733e39', skin: '#e8b796', skinShadow: '#c28569', outfit: '#68386c', guitarStrap: true, expr: 'emocionado', bgTop: '#262b44', accent: '#b55088' })],
+    ['warpaint_jennylee', (c) => drawHumanPortrait(c, { hairStyle: 'straight_long', hairMain: '#181425', hairDark: '#181425', skin: '#e8b796', skinShadow: '#c28569', outfit: '#262b44', guitarStrap: true, expr: 'sorrindo', bgTop: '#181425', accent: '#2ce8f5' })],
   ];
 
-  for (const [name, fn] of portraits) {
+  for (const [name, fn] of pSpecs) {
     const pc = new PixelCanvas(64, 64);
     fn(pc);
     await pc.saveWebp(`public/assets/portraits/${name}.webp`);
   }
 
-  // 3. Battle sprites (96x96)
+  // 4. Battle sprites (96x96)
   const sorenBattle = new PixelCanvas(96, 96);
   sorenBattle.ellipse(48, 56, 22, 26, '#e4a672');
   sorenBattle.ellipse(48, 58, 15, 22, '#ffffff');
@@ -530,25 +637,15 @@ async function generateAll() {
   sorenBattle.rect(52, 27, 4, 4, '#181425');
   sorenBattle.px(41, 28, '#fee761'); sorenBattle.px(53, 28, '#fee761');
   sorenBattle.rect(46, 32, 4, 3, '#f77622');
-  sorenBattle.rect(38, 80, 6, 6, '#8b9bb4');
-  sorenBattle.rect(52, 80, 6, 6, '#8b9bb4');
-  sorenBattle.outline('#181425');
   await sorenBattle.saveWebp('public/assets/sprites/battle_soren.webp');
 
   const balconyBattle = new PixelCanvas(96, 96);
   balconyBattle.rect(12, 66, 72, 6, '#5a6988');
   balconyBattle.rect(16, 72, 64, 16, '#3a4466');
-  // Romeo
   balconyBattle.rect(26, 40, 14, 26, '#a22633');
-  balconyBattle.rect(29, 40, 8, 5, '#ead4aa');
   balconyBattle.ellipse(33, 30, 8, 9, '#e8b796');
-  balconyBattle.ellipse(33, 24, 9, 5, '#733e39');
-  // Juliet
   balconyBattle.rect(56, 40, 14, 26, '#b55088');
-  balconyBattle.rect(59, 40, 8, 5, '#ead4aa');
   balconyBattle.ellipse(63, 30, 8, 9, '#e8b796');
-  balconyBattle.ellipse(63, 24, 9, 6, '#3e2731');
-  balconyBattle.outline('#181425');
   await balconyBattle.saveWebp('public/assets/sprites/battle_balcony.webp');
 
   const cakeBattle = new PixelCanvas(96, 96);
@@ -561,38 +658,15 @@ async function generateAll() {
     cakeBattle.rect(cx, 24, 3, 12, '#feae34');
     cakeBattle.ellipse(cx + 1, 20, 2, 3, '#fee761');
   }
-  // Cute Undertale boss eyes on cake
   cakeBattle.rect(38, 44, 4, 4, '#181425');
   cakeBattle.rect(54, 44, 4, 4, '#181425');
   cakeBattle.line(44, 50, 52, 50, '#181425');
-  cakeBattle.outline('#181425');
   await cakeBattle.saveWebp('public/assets/sprites/battle_cake.webp');
 
-  // 4. PWA Icons (192x192 & 512x512)
-  const iconBase = new PixelCanvas(64, 64);
-  iconBase.rect(0, 0, 64, 64, '#181425');
-  iconBase.rect(4, 4, 56, 56, '#262b44');
-  iconBase.rect(4, 40, 56, 20, '#124e89');
-  iconBase.rect(4, 42, 56, 4, '#2ce8f5');
-  iconBase.ellipse(32, 28, 14, 14, '#e43b44');
-  iconBase.ellipse(32, 28, 10, 10, '#a22633');
-  iconBase.rect(26, 22, 12, 12, '#fee761');
-  iconBase.rect(28, 24, 8, 8, '#a22633');
-  const iconBuf = Buffer.from(iconBase.buf);
-  fs.mkdirSync('public/icons', { recursive: true });
-  await sharp(iconBuf, { raw: { width: 64, height: 64, channels: 4 } })
-    .resize(192, 192, { kernel: 'nearest' })
-    .png()
-    .toFile('public/icons/icon-192.png');
-  await sharp(iconBuf, { raw: { width: 64, height: 64, channels: 4 } })
-    .resize(512, 512, { kernel: 'nearest' })
-    .png()
-    .toFile('public/icons/icon-512.png');
-
-  console.log('✓ Generated Endesga 32 cutscenes, portraits, battle sprites, and PWA icons');
+  console.log(`✓ Built CC0 quantized tilesets + ${pSpecs.length} individual shaded 64x64 portraits`);
 }
 
-generateAll().catch((err) => {
+main().catch((err) => {
   console.error(err);
   process.exit(1);
 });

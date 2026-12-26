@@ -14,7 +14,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png', 'assets/**/*'],
       manifest: {
-        name: 'Maré de Quórum — 12 de Janeiro',
+        name: 'Quando o Mar Acende — 12 de Janeiro',
         short_name: '12 de Jan',
         description: 'Presente de aniversário jogável de 12 de janeiro para Nathália.',
         theme_color: '#181425',

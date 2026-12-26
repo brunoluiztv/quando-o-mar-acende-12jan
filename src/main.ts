@@ -3,7 +3,7 @@ import './styles/envelope.css';
 import { ENDESGA32 } from './engine/palette';
 import { audioManager } from './audio/audioManager';
 import { InkRunner, StoryLine } from './story/inkRunner';
-import { ZONES, renderTilemap, MapObject } from './overworld/tilemap';
+import { ZONES, renderTilemap, renderAmbientOverlay, MapObject } from './overworld/tilemap';
 import { Follower } from './overworld/follower';
 import { drawOverworldCharacter } from './overworld/sprites';
 import { DialogueBox } from './ui/dialogueBox';
@@ -30,6 +30,8 @@ const follower = new Follower();
 let currentZoneId = 'zona1';
 let playerX = 112;
 let playerY = 176;
+let playerDir: 'down' | 'up' | 'left' | 'right' = 'down';
+let playerMoving = false;
 let twilightTint = false;
 let activeCutsceneImg: HTMLImageElement | null = null;
 const openedGifts = new Set<string>();
@@ -202,6 +204,8 @@ function interactNearest(): void {
   }
   if (closest?.props.knot) {
     startKnot(closest.props.knot);
+  } else if (currentZoneId === 'zona4' && runner.getVar<boolean>('festa_liberada')) {
+    startKnot('festa_livre_hub');
   }
 }
 
@@ -339,6 +343,12 @@ function loop(now: number): void {
     battle.update(dt, Boolean(runner.getVar('bioprocess_solve')));
   } else if (!dialogue.isOpen()) {
     const speed = (dt / 1000) * 68;
+    playerMoving = Math.abs(vx) > 0.1 || Math.abs(vy) > 0.1;
+    if (Math.abs(vx) > Math.abs(vy)) {
+      playerDir = vx < 0 ? 'left' : 'right';
+    } else if (Math.abs(vy) > 0.1) {
+      playerDir = vy < 0 ? 'up' : 'down';
+    }
     playerX = Math.max(8, Math.min(216, playerX + vx * speed));
     playerY = Math.max(8, Math.min(296, playerY + vy * speed));
     follower.update(playerX, playerY);
@@ -366,23 +376,40 @@ function loop(now: number): void {
     const bioLit = Boolean(runner.getVar('bioprocess_solve')) || currentZoneId === 'zona4';
     renderTilemap(ctx, zone, camY, now, bioLit);
 
+    // Y-sorted renderables for genuine 2.5D RPG depth
+    const renderList: Array<{ y: number; draw: () => void }> = [];
+    let giftIdx = 0;
     for (const obj of zone.objects) {
       if (obj.type === 'spawn' || obj.type === 'portal' || obj.type === 'trigger') continue;
-      const spriteKind = obj.type === 'gift' ? 'gift' : obj.type === 'save_point' ? 'save_point' : obj.props.sprite || 'prop';
-      drawOverworldCharacter(
-        ctx,
-        spriteKind,
-        obj.x,
-        obj.y - camY,
-        now,
-        openedGifts.has(obj.props.knot || ''),
-      );
+      const spriteKind = obj.type === 'gift' ? 'gift' : obj.type === 'save_point' ? 'save_point' : obj.props.sprite || obj.name;
+      const gIdx = obj.type === 'gift' ? giftIdx++ : 0;
+      const isNear = !dialogue.isOpen() && Math.hypot(obj.x - playerX, obj.y - playerY) < 30;
+      renderList.push({
+        y: obj.y,
+        draw: () =>
+          drawOverworldCharacter(ctx, spriteKind, obj.x, obj.y - camY, now, {
+            opened: openedGifts.has(obj.props.knot || ''),
+            giftIndex: gIdx,
+            near: isNear,
+          }),
+      });
     }
 
     if (follower.active) {
-      drawOverworldCharacter(ctx, 'soren', follower.x, follower.y - camY, now);
+      renderList.push({
+        y: follower.y,
+        draw: () => drawOverworldCharacter(ctx, 'soren', follower.x, follower.y - camY, now, { moving: playerMoving }),
+      });
     }
-    drawOverworldCharacter(ctx, 'nathalia', playerX, playerY - camY, now);
+    renderList.push({
+      y: playerY,
+      draw: () => drawOverworldCharacter(ctx, 'nathalia', playerX, playerY - camY, now, { moving: playerMoving, dir: playerDir }),
+    });
+
+    renderList.sort((a, b) => a.y - b.y);
+    for (const item of renderList) item.draw();
+
+    renderAmbientOverlay(ctx, zone, now, bioLit);
 
     if (activeCutsceneImg && activeCutsceneImg.complete) {
       ctx.drawImage(activeCutsceneImg, 0, 12, 240, 160);

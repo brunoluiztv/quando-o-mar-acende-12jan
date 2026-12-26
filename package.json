@@ -1,8 +1,8 @@
 {
-  "name": "mare-de-quorum-12jan",
-  "version": "1.0.0",
+  "name": "quando-o-mar-acende-12jan",
+  "version": "2.0.0",
   "private": true,
-  "description": "Maré de Quórum — 12 de Janeiro: Micro-RPG mobile offline estilo Undertale para Nathália",
+  "description": "Quando o Mar Acende — 12 de Janeiro: Micro-RPG mobile offline estilo Undertale para Nathália",
   "type": "module",
   "scripts": {
     "dev": "vite",

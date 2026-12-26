@@ -1,11 +1,11 @@
 ---
 name: asset-pack
-description: Quantizes sprites and cutscenes strictly to the Endesga 32 palette, exports lossless WebP, and audits bundle budget under 3.5 MB.
+description: Curates hand-drawn CC0 pixel-art packs (NinjaAdventure), customizes sprites and 64x64 shaded portraits pixel-by-pixel, quantizes strictly to Endesga 32, exports lossless WebP, and audits bundle budget under 3.5 MB.
 ---
 
 # Asset Pack Skill
 
-1. Place raw sprites or generated references under `assets-raw/`.
-2. Run `node scripts/build-assets.mjs` to snap to pixel grid, quantize to `assets-raw/palettes/endesga-32.json`, and output lossless `.webp` into `public/assets/`.
-3. Verify 0 off-palette pixels with `node scripts/optimize-media.mjs --check`.
-4. Check final build size with `node scripts/check-budget.mjs` (< 3.500 KB).
+1. Clone or stage hand-drawn CC0 1.0 indie packs (e.g., `pixel-boy/NinjaAdventure`) into `assets-raw/tmp/` (never commit raw temp packs).
+2. Run `node scripts/build-assets.mjs` to extract tilesets/characters, apply pixel-by-pixel customizations (3–4 tone shading, distinct hair/outfits/species), quantize strictly to `assets-raw/palettes/endesga-32.json`, and export lossless `.webp` atlases/portraits into `public/assets/`.
+3. Verify `0` off-palette pixels with `node scripts/optimize-media.mjs --check`.
+4. Audit close-ups of every zone, sprite, and individual portrait in `/browser` (`390x844`) and confirm `node scripts/check-budget.mjs` stays below `3,500 KB`.

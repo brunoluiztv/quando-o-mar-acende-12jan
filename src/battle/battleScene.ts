@@ -96,7 +96,7 @@ export class BattleScene {
     if (!this.active) return;
     this.timerMs += dtMs;
 
-    if (Math.random() < 0.08) {
+    if (Math.random() < 0.085) {
       const side = Math.random() < 0.5 ? this.box.x : this.box.x + this.box.w;
       const vx = side === this.box.x ? 0.85 : -0.85;
       const heal = bioluminescent || this.hp <= 4 || Math.random() < 0.25;
@@ -119,7 +119,6 @@ export class BattleScene {
           this.hp = Math.min(this.maxHp, this.hp + 2);
           audioManager.playSfx('quorum_chime');
         } else {
-          // Birthday mercy floor: never drops below 1/20
           this.hp = Math.max(1, this.hp - 1);
         }
         this.projectiles.splice(i, 1);
@@ -140,13 +139,11 @@ export class BattleScene {
       ctx.drawImage(this.spriteImg, 72, 24, 96, 96);
     }
 
-    // 78 BPM pulse ring around battle box
     const beat = Math.sin((this.timerMs / 1000) * ((78 / 60) * Math.PI * 2));
     ctx.strokeStyle = beat > 0.6 ? ENDESGA32.cyanGlow : ENDESGA32.white;
     ctx.lineWidth = 2;
     ctx.strokeRect(this.box.x, this.box.y, this.box.w, this.box.h);
 
-    // HP Bar
     ctx.fillStyle = ENDESGA32.white;
     ctx.font = '8px PixelUI, monospace';
     ctx.fillText(`NATHÁLIA  HP ${this.hp}/${this.maxHp}`, 40, 156);
@@ -155,13 +152,34 @@ export class BattleScene {
     ctx.fillStyle = ENDESGA32.gold;
     ctx.fillRect(156, 149, Math.round((this.hp / this.maxHp) * 44), 7);
 
-    // Projectiles
+    // Detailed pixel-art projectiles (no generic squares!)
     for (const p of this.projectiles) {
+      const px = Math.round(p.x);
+      const py = Math.round(p.y);
       ctx.fillStyle = p.color;
-      ctx.fillRect(Math.round(p.x - 2), Math.round(p.y - 2), 5, 5);
+      if (p.heal) {
+        // Bioluminescent healing droplet
+        ctx.fillRect(px - 1, py - 3, 2, 2);
+        ctx.fillRect(px - 2, py - 1, 4, 3);
+        ctx.fillStyle = ENDESGA32.white;
+        ctx.fillRect(px - 1, py, 1, 1);
+      } else if (this.kind === 'soren') {
+        // Golden owl feather
+        ctx.fillRect(px - 3, py - 1, 6, 2);
+        ctx.fillStyle = ENDESGA32.white;
+        ctx.fillRect(px - 4, py, 2, 1);
+      } else if (this.kind === 'balcony') {
+        // Rose petal / musical note
+        ctx.fillRect(px - 2, py - 2, 4, 3);
+        ctx.fillRect(px + 1, py - 4, 1, 4);
+      } else {
+        // Candle spark
+        ctx.fillRect(px - 1, py - 3, 2, 5);
+        ctx.fillStyle = ENDESGA32.gold;
+        ctx.fillRect(px, py - 2, 1, 2);
+      }
     }
 
-    // Red SOUL heart (#E43B44)
     const sx = Math.round(this.soulX);
     const sy = Math.round(this.soulY);
     ctx.fillStyle = ENDESGA32.soulRed;

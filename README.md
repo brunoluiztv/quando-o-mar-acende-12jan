@@ -1,4 +1,4 @@
-# Maré de Quórum — 12 de Janeiro
+# Quando o Mar Acende — 12 de Janeiro
 
 Presente de aniversário interativo, 100% offline (PWA Cache-First, ~1.06 MB) em estilo *Undertale* mobile-first, criado para **Nathália** (12/01).
 

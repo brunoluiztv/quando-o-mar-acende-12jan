@@ -10,9 +10,13 @@ function resolveStoryFile(filename) {
 const inkText = fs.readFileSync(resolveStoryFile('main.ink'), 'utf8');
 const cartaText = fs.readFileSync(resolveStoryFile('carta-12-jan.json'), 'utf8');
 
-const combined = inkText + '\n' + cartaText;
+const combined = inkText + '\n' + cartaText + '\n' + fs.readFileSync('index.html', 'utf8');
 if (/veteran[ao]/i.test(combined)) {
-  console.error('ERROR: Prohibited term "veterana/veterano" found in story or letter!');
+  console.error('ERROR: Prohibited term "veterana/veterano" found!');
+  process.exit(1);
+}
+if (/mar[eé]\s+de\s+qu[oó]rum/i.test(combined)) {
+  console.error('ERROR: Prohibited artificial term "maré de quórum" found!');
   process.exit(1);
 }
 if (/destinazione\s+proxima/i.test(combined)) {
