@@ -1,0 +1,189 @@
+import { playVoiceBlip } from '../audio/voices';
+import { StoryChoice, StoryLine } from '../story/inkRunner';
+
+const SPEAKER_NAMES: Record<string, string> = {
+  narrador: 'Narrador',
+  nathalia: 'Nathália',
+  soren: 'Soren (Ga\'Hoole)',
+  ezylryb: 'Ezylryb',
+  lapush: 'Turma de La Push',
+  astra: 'Astra Centauri',
+  warpaint: 'Warpaint',
+  romeu: 'Romeu',
+  julieta: 'Julieta',
+  bruno: 'Bruno',
+  molly: 'Molly 🐾',
+};
+
+const PORTRAIT_MAP: Record<string, string> = {
+  'nathalia:calma': 'assets/portraits/nathalia_calma.webp',
+  'nathalia:curiosa': 'assets/portraits/nathalia_curiosa.webp',
+  'bruno:sorrindo': 'assets/portraits/bruno_sorrindo.webp',
+  'bruno:emocionado': 'assets/portraits/bruno_emocionado.webp',
+  'bruno:susto_pulo': 'assets/portraits/bruno_susto_pulo.webp',
+  'bruno:rindo': 'assets/portraits/bruno_rindo.webp',
+  'bruno:desconfiado': 'assets/portraits/bruno_desconfiado.webp',
+  'molly:curiosa': 'assets/portraits/molly_curiosa.webp',
+  'molly:ronronando': 'assets/portraits/molly_ronronando.webp',
+  'soren:solene': 'assets/portraits/soren_solene.webp',
+  'soren:feliz': 'assets/portraits/soren_feliz.webp',
+  'soren:afetuoso': 'assets/portraits/soren_afetuoso.webp',
+  'soren:juiz': 'assets/portraits/soren_juiz.webp',
+  'ezylryb:sabio': 'assets/portraits/ezylryb_sabio.webp',
+  'romeu:dramatico': 'assets/portraits/romeu_dramatico.webp',
+  'julieta:sonhadora': 'assets/portraits/julieta_sonhadora.webp',
+  'astra:banda': 'assets/portraits/astra_banda.webp',
+  'warpaint:banda': 'assets/portraits/warpaint_banda.webp',
+  'lapush:turma': 'assets/portraits/lapush_turma.webp',
+};
+
+interface TextSegment {
+  text: string;
+  cls: string;
+}
+
+function parseSegments(raw: string): TextSegment[] {
+  const re = /<(shake|wave|calm|gold|cyan)>(.*?)<\/\1>/g;
+  const out: TextSegment[] = [];
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(raw)) !== null) {
+    if (match.index > last) {
+      out.push({ text: raw.slice(last, match.index), cls: '' });
+    }
+    out.push({ text: match[2], cls: `fx-${match[1]}` });
+    last = re.lastIndex;
+  }
+  if (last < raw.length) {
+    out.push({ text: raw.slice(last), cls: '' });
+  }
+  return out;
+}
+
+export class DialogueBox {
+  private overlay = document.getElementById('dialogue-overlay')!;
+  private portraitEl = document.getElementById('dlg-portrait') as HTMLImageElement;
+  private speakerEl = document.getElementById('dlg-speaker')!;
+  private textEl = document.getElementById('dlg-text')!;
+  private choicesEl = document.getElementById('dlg-choices')!;
+
+  private segments: TextSegment[] = [];
+  private totalVisibleChars = 0;
+  private revealedChars = 0;
+  private timer: number | null = null;
+  private currentVoice = 'narrador';
+  private onAdvanceCallback: (() => void) | null = null;
+
+  constructor() {
+    this.overlay.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('.choice-btn')) return;
+      this.handleTap();
+    });
+  }
+
+  public isOpen(): boolean {
+    return !this.overlay.classList.contains('hidden');
+  }
+
+  public showLine(line: StoryLine, onAdvance: () => void): void {
+    this.onAdvanceCallback = onAdvance;
+    this.choicesEl.innerHTML = '';
+    this.overlay.classList.remove('hidden');
+
+    this.speakerEl.textContent = SPEAKER_NAMES[line.speaker] || line.speaker;
+    this.currentVoice = line.voice || line.speaker;
+
+    const pKey = `${line.speaker}:${line.expr}`;
+    const portraitSrc = PORTRAIT_MAP[pKey];
+    this.portraitEl.classList.remove('jolt', 'bounce');
+    if (portraitSrc) {
+      this.portraitEl.src = portraitSrc;
+      this.portraitEl.classList.remove('hidden');
+      if (line.fx === 'portrait_jolt') this.portraitEl.classList.add('jolt');
+      if (line.fx === 'portrait_bounce' || line.expr === 'rindo') this.portraitEl.classList.add('bounce');
+    } else {
+      this.portraitEl.classList.add('hidden');
+    }
+
+    const displayText = line.speaker === 'narrador' && !line.text.startsWith('*') ? `* ${line.text}` : line.text;
+    this.segments = parseSegments(displayText);
+    this.totalVisibleChars = this.segments.reduce((acc, s) => acc + s.text.length, 0);
+    this.revealedChars = 0;
+
+    if (this.timer) window.clearInterval(this.timer);
+    this.renderPartial();
+
+    this.timer = window.setInterval(() => {
+      if (this.revealedChars >= this.totalVisibleChars) {
+        if (this.timer) window.clearInterval(this.timer);
+        this.timer = null;
+        return;
+      }
+      this.revealedChars++;
+      if (this.revealedChars % 2 === 1) {
+        playVoiceBlip(this.currentVoice);
+      }
+      this.renderPartial();
+    }, 24);
+  }
+
+  public showChoices(choices: StoryChoice[], onPick: (idx: number) => void): void {
+    this.choicesEl.innerHTML = '';
+    for (const c of choices) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'choice-btn';
+      btn.textContent = `♥ ${c.text}`;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onPick(c.index);
+      });
+      this.choicesEl.appendChild(btn);
+    }
+  }
+
+  public handleTap(): void {
+    if (!this.isOpen()) return;
+    if (this.revealedChars < this.totalVisibleChars) {
+      this.revealedChars = this.totalVisibleChars;
+      if (this.timer) {
+        window.clearInterval(this.timer);
+        this.timer = null;
+      }
+      this.renderPartial();
+      return;
+    }
+    if (this.choicesEl.children.length === 0 && this.onAdvanceCallback) {
+      const cb = this.onAdvanceCallback;
+      this.onAdvanceCallback = null;
+      cb();
+    }
+  }
+
+  public hide(): void {
+    if (this.timer) {
+      window.clearInterval(this.timer);
+      this.timer = null;
+    }
+    this.overlay.classList.add('hidden');
+    this.choicesEl.innerHTML = '';
+  }
+
+  private renderPartial(): void {
+    let remaining = this.revealedChars;
+    this.textEl.innerHTML = '';
+    for (const seg of this.segments) {
+      if (remaining <= 0) break;
+      const slice = seg.text.slice(0, remaining);
+      remaining -= slice.length;
+      if (seg.cls) {
+        const span = document.createElement('span');
+        span.className = seg.cls;
+        span.textContent = slice;
+        this.textEl.appendChild(span);
+      } else {
+        this.textEl.appendChild(document.createTextNode(slice));
+      }
+    }
+  }
+}

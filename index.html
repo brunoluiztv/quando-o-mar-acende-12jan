@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#181425" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <title>Maré de Quórum — 12 de Janeiro</title>
+  </head>
+  <body>
+    <main id="app-root">
+      <!-- Title Screen -->
+      <section id="title-screen" class="screen active" aria-label="Tela de Início">
+        <div class="title-card">
+          <div class="title-badge">12 DE JANEIRO • EDIÇÃO OFFLINE</div>
+          <h1>Maré de Quórum</h1>
+          <p class="title-sub">Um presente jogável para Nathália</p>
+          <div class="title-offline-pill" id="pwa-status-badge">Preparando modo offline...</div>
+          <div class="title-actions">
+            <button id="btn-start-game" class="btn-primary" type="button">
+              Toque para Iniciar
+            </button>
+            <button id="btn-open-album" class="btn-secondary hidden" type="button">
+              Álbum da Costa / Rever Cartão 12/01
+            </button>
+          </div>
+          <p class="title-hint">
+            Dica na praia: jogue com fone ou som ligado; o áudio funciona mesmo com o silencioso do iPhone ativo.
+          </p>
+        </div>
+      </section>
+
+      <!-- Game Stage (touch-action: none confined strictly here) -->
+      <section id="game-stage" class="screen" aria-label="Palco do Jogo">
+        <header id="hud-bar">
+          <span id="hud-zone">Praia — 12/01</span>
+          <div class="hud-buttons">
+            <button id="btn-biopedex" class="hud-btn" type="button" aria-label="Abrir Mochila e Biopédex">
+              Biopédex
+            </button>
+            <button id="btn-quick-card" class="hud-btn hidden" type="button" aria-label="Rever Cartão 12/01">
+              Carta 12/01
+            </button>
+          </div>
+        </header>
+
+        <div id="canvas-wrap">
+          <canvas id="game-canvas" width="240" height="426"></canvas>
+          <div id="dialogue-overlay" class="hidden" aria-live="polite">
+            <div class="dialogue-box">
+              <img id="dlg-portrait" class="dlg-portrait hidden" alt="" />
+              <div class="dlg-body">
+                <div id="dlg-speaker" class="dlg-speaker"></div>
+                <p id="dlg-text" class="dlg-text"></p>
+              </div>
+            </div>
+            <div id="dlg-choices" class="dlg-choices"></div>
+          </div>
+
+          <div id="battle-ui" class="hidden">
+            <div id="battle-menu" class="battle-menu">
+              <button data-act="FIGHT" class="b-btn b-fight" type="button">FIGHT</button>
+              <button data-act="ACT" class="b-btn b-act" type="button">ACT</button>
+              <button data-act="ITEM" class="b-btn b-item" type="button">ITEM</button>
+              <button data-act="MERCY" class="b-btn b-mercy" type="button">MERCY</button>
+            </div>
+            <div id="battle-trackpad" class="battle-trackpad">
+              <span>Arraste aqui para mover a ALMA</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile One-Handed Overworld Controls -->
+        <div id="touch-controls">
+          <div id="joystick-zone" aria-label="Joystick Virtual">
+            <div id="joystick-knob"></div>
+          </div>
+          <div class="action-buttons">
+            <button id="btn-action" class="touch-action-btn" type="button">Interagir</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- CSS 3D Envelope & Digital Calligraphic Belle Époque Card -->
+      <section id="envelope-overlay" class="screen" aria-label="Cartão de Aniversário">
+        <div class="envelope-stage">
+          <div id="envelope-3d" class="envelope-3d">
+            <div class="env-back"></div>
+            <div class="env-flap"></div>
+            <div class="env-front"></div>
+            <button id="wax-seal-btn" class="wax-seal" type="button" aria-label="Quebrar selo de cera N • 12/01">
+              <span>N • 12/01</span>
+              <small>Toque para abrir</small>
+            </button>
+          </div>
+
+          <div id="card-viewport" class="card-viewport hidden">
+            <div id="panzoom-container" class="panzoom-container">
+              <div id="card-3d" class="card-3d">
+                <article class="card-face card-front">
+                  <div class="belle-border">
+                    <div class="card-crest" id="card-crest"></div>
+                    <h2 id="card-title"></h2>
+                    <p class="card-subtitle" id="card-subtitle"></p>
+                    <div class="card-filigree" aria-hidden="true">✦ 🦉 • 🍾 • ✨ ✦</div>
+                    <div class="card-badge" id="card-badge"></div>
+                  </div>
+                </article>
+                <article class="card-face card-back">
+                  <div class="belle-border">
+                    <p class="letter-salutation" id="letter-salutation"></p>
+                    <div class="letter-paragraphs" id="letter-paragraphs"></div>
+                    <p class="letter-closing" id="letter-closing"></p>
+                    <p class="letter-signature" id="letter-signature"></p>
+                    <p class="letter-ps" id="letter-ps"></p>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <div id="card-toolbar" class="card-toolbar hidden">
+            <button id="btn-flip-card" class="tool-btn" type="button">Virar Frente/Verso</button>
+            <button id="btn-reset-zoom" class="tool-btn" type="button">Reset Zoom</button>
+            <button id="btn-sun-mode" class="tool-btn tool-sun" type="button">Modo Sol (AAA)</button>
+            <button id="btn-enter-party" class="tool-btn tool-party" type="button">
+              Ir para a Festa Livre & Presentes
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Biopédex Modal -->
+      <dialog id="biopedex-dialog" class="modal-dark">
+        <div class="modal-head">
+          <h2>Biopédex & Mochila — Reg. 12/01</h2>
+          <button id="btn-close-biopedex" class="modal-close" type="button">Fechar</button>
+        </div>
+        <div id="biopedex-content" class="modal-body"></div>
+      </dialog>
+
+      <!-- Modo Sol AAA High-Contrast Reading Modal (#000000 on #FFFFFF = 21:1) -->
+      <dialog id="sun-mode-dialog" class="modal-sun">
+        <div class="sun-head">
+          <h2>Leitura Sob o Sol — 12 de Janeiro</h2>
+          <button id="btn-close-sun" class="sun-close" type="button">Fechar</button>
+        </div>
+        <div id="sun-mode-content" class="sun-body"></div>
+      </dialog>
+
+      <!-- Landscape Orientation Hint -->
+      <div id="landscape-warning" class="landscape-warning hidden">
+        <p>Gire o celular para a posição vertical (retrato) para jogar confortavelmente com uma mão.</p>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

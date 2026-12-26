@@ -1,0 +1,62 @@
+{
+  "compressionlevel": -1,
+  "height": 20,
+  "infinite": false,
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "tiledversion": "1.11.0",
+  "tileheight": 16,
+  "tilewidth": 16,
+  "type": "map",
+  "version": "1.10",
+  "width": 15,
+  "properties": [
+    { "name": "zoneId", "type": "string", "value": "zona3" },
+    { "name": "title", "type": "string", "value": "Sacada Belle Époque & Palco" },
+    { "name": "bgm", "type": "string", "value": "belle_epoque_warpaint" },
+    { "name": "ambient", "type": "string", "value": "lanterns" }
+  ],
+  "layers": [
+    {
+      "id": 1,
+      "name": "ground",
+      "type": "tilelayer",
+      "width": 15,
+      "height": 20,
+      "data": [
+        8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,
+        8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,
+        8,8,9,9,9,9,9,9,9,9,9,9,9,8,8,
+        8,8,9,9,9,9,9,9,9,9,9,9,9,8,8,
+        9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,
+        9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,
+        9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,
+        9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,
+        9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,
+        9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,
+        9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,
+        9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,
+        9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,
+        8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,
+        8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,
+        8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,
+        8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,
+        8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,
+        8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,
+        8,8,8,8,8,8,8,8,8,8,8,8,8,8,8
+      ]
+    },
+    {
+      "id": 2,
+      "name": "objects",
+      "type": "objectgroup",
+      "objects": [
+        { "id": 1, "name": "spawn_start", "type": "spawn", "x": 112, "y": 240, "width": 16, "height": 16 },
+        { "id": 2, "name": "sacada_romeu_julieta", "type": "npc", "x": 112, "y": 80, "width": 16, "height": 24, "properties": [{ "name": "sprite", "value": "romeu_julieta" }, { "name": "knot", "value": "encontro_sacada" }] },
+        { "id": 3, "name": "lagartixa_claquete", "type": "prop", "x": 32, "y": 144, "width": 16, "height": 16, "properties": [{ "name": "knot", "value": "z3_lagartixa_gloria" }] },
+        { "id": 4, "name": "palco_bandas", "type": "npc", "x": 176, "y": 144, "width": 16, "height": 24, "properties": [{ "name": "sprite", "value": "bandas" }, { "name": "knot", "value": "z3_palco_bandas" }] },
+        { "id": 5, "name": "to_zona4", "type": "portal", "x": 104, "y": 16, "width": 32, "height": 16, "properties": [{ "name": "targetZone", "value": "zona4" }, { "name": "knot", "value": "zona4_entrada" }] }
+      ]
+    }
+  ]
+}
