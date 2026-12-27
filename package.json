@@ -1,6 +1,6 @@
 {
   "name": "quando-o-mar-acende-12jan",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "description": "Quando o Mar Acende — 12 de Janeiro: Micro-RPG mobile offline estilo Undertale para Nathália",
   "type": "module",
@@ -22,21 +22,15 @@
     "qa": "node scripts/test-story-guard.mjs && node scripts/compile-story.mjs && node scripts/validate-story-graph.mjs && node scripts/lint-dialogue.mjs && tsc --noEmit && vite build && node scripts/optimize-media.mjs --check && node scripts/check-budget.mjs"
   },
   "dependencies": {
-    "@panzoom/panzoom": "^4.6.0",
-    "inkjs": "^2.3.2"
+    "@panzoom/panzoom": "^4.6.2",
+    "inkjs": "^2.4.1"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0",
+    "@types/node": "^24.0.0",
     "sharp": "^0.33.5",
-    "typescript": "^5.7.2",
-    "vite": "^6.0.6",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
     "vite-plugin-pwa": "^0.21.2",
-    "vite-plugin-singlefile": "^2.0.3"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild",
-      "sharp"
-    ]
+    "vite-plugin-singlefile": "^2.3.4"
   }
 }
