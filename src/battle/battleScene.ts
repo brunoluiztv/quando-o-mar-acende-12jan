@@ -1,7 +1,7 @@
 import { ENDESGA32 } from '../engine/palette';
 import { audioManager } from '../audio/audioManager';
 
-export type BattleKind = 'twilight_owl' | 'quorum_tide' | 'verona_tragedy' | 'molly_gifts';
+export type BattleKind = 'twilight_owl' | 'quorum_tide' | 'lotr_council' | 'verona_tragedy' | 'molly_gifts';
 
 interface BattleAction {
   label: string;
@@ -111,6 +111,52 @@ const BOSSES: Record<BattleKind, BossConfig> = {
       },
     ],
     mercyLine: 'Toda a enseada acende em azul-ciano bioluminescente!',
+  },
+  lotr_council: {
+    title: 'GANDALF & A SOCIEDADE DO PÍER',
+    sprite: 'assets/sprites/boss_lotr_council.webp',
+    meterLabel: 'AMIZADE',
+    acts: [
+      {
+        label: "Dizer 'Mellon' (Amigo)",
+        gain: 40,
+        narration: 'Você pronuncia a palavra élfica diante da pedra!',
+        bossReply: 'Gandalf: "Um mago nunca se atrasa — e uma amiga muito menos!"',
+      },
+      {
+        label: 'Provar ensopado de batatas do Sam',
+        gain: 35,
+        narration: 'Ba-ta-tas cozidas, amassadas e num ensopado quente!',
+        bossReply: 'Sam: "Nada supera o sabor do Condado num 12/01!"',
+      },
+      {
+        label: 'Acender fogos de dragão com Gandalf',
+        gain: 40,
+        narration: 'Faíscas douradas e dragões sobem sobre as árvores!',
+        bossReply: 'Gandalf solta uma argola de fumaça em forma de navio!',
+      },
+    ],
+    items: [
+      {
+        label: 'Folhas de Athelas',
+        gain: 40,
+        narration: 'Aragorn sorri ao ver sua técnica de extração botânica.',
+        bossReply: 'Athelas libera aroma doce que renova toda a comitiva!',
+      },
+      {
+        label: 'Pão de Lembas',
+        gain: 35,
+        narration: 'Uma mordida já sustenta a viagem até Verona.',
+        bossReply: 'Legolas e Gimli concordam num raro empate de apetite!',
+      },
+      {
+        label: 'Fumaça de Old Toby (+5 HP)',
+        gain: 25,
+        narration: 'Um sopro aromático da melhor erva da Quarta Sul.',
+        bossReply: 'As argolas douradas dão +5 HP de pura calmaria!',
+      },
+    ],
+    mercyLine: 'Gandalf ergue o cajado em luz dourada: "O caminho de Valfenda ao Píer está aberto!"',
   },
   verona_tragedy: {
     title: 'ROTEIRO TRÁGICO DO ATO V',
@@ -462,6 +508,19 @@ export class BattleScene {
           sparkle: false,
           color: isHeal || this.syncPct >= 65 ? ENDESGA32.gold : ENDESGA32.blossom,
         });
+      } else if (this.kind === 'lotr_council') {
+        const isRing = Math.random() < 0.45;
+        const fromLeft = Math.random() < 0.5;
+        const fireworkHeal = isHeal || (this.syncPct >= 60 && Math.random() < 0.4);
+        this.projectiles.push({
+          x: isRing ? (fromLeft ? this.box.x + 4 : this.box.x + this.box.w - 4) : this.box.x + 14 + Math.random() * (this.box.w - 28),
+          y: isRing ? this.box.y + 14 + Math.random() * (this.box.h - 28) : this.box.y + 4,
+          vx: isRing ? (fromLeft ? 0.78 : -0.78) : (Math.random() - 0.5) * 0.85,
+          vy: isRing ? Math.sin(this.timerMs / 210) * 0.35 : 0.72 + Math.random() * 0.4,
+          heal: fireworkHeal,
+          sparkle: !isRing,
+          color: fireworkHeal ? ENDESGA32.cyanGlow : isRing ? ENDESGA32.sandLight : ENDESGA32.gold,
+        });
       } else if (this.kind === 'quorum_tide') {
         const fromLeft = Math.random() < 0.5;
         const canLight = Math.random() < 0.5;
@@ -595,6 +654,13 @@ export class BattleScene {
           ctx.fillRect(px - 2, py - 3, 4, 6);
           ctx.fillStyle = ENDESGA32.white;
           ctx.fillRect(px - 1, py - 1, 2, 2);
+        } else if (this.kind === 'lotr_council' && !p.sparkle) {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(px - 3, py - 3, 6, 6);
+        } else if (this.kind === 'lotr_council' && p.sparkle) {
+          ctx.fillRect(px - 1, py - 4, 2, 8);
+          ctx.fillRect(px - 4, py - 1, 8, 2);
         } else if (this.kind === 'twilight_owl') {
           ctx.fillRect(px - 2, py - 3, 3, 5);
           ctx.fillRect(px + 1, py - 4, 2, 3);

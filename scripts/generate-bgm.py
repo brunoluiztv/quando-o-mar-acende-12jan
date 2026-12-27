@@ -411,6 +411,132 @@ def make_warpaint_undertow_blue() -> tuple[array, array, dict]:
     }
 
 
+def add_tin_whistle(
+    left: array,
+    right: array,
+    start_s: float,
+    freq: float,
+    dur_s: float,
+    amp: float,
+    pan: float = 0.0,
+) -> None:
+    n_start = int(start_s * SR)
+    n_len = int(dur_s * SR)
+    total = len(left)
+    gl, gr = pan_gains(pan)
+    rng = random.Random(int(freq * 100) + n_start + 17)
+    phase = 0.0
+    breath_lp = 0.0
+    for i in range(n_len):
+        t = i / SR
+        vib = 1.0 + 0.0045 * math.sin(2.0 * math.pi * 5.2 * t) * min(1.0, t / 0.14)
+        phase += 2.0 * math.pi * freq * vib / SR
+        att = min(1.0, t / 0.045)
+        rel = min(1.0, max(0.0, (dur_s - t) / 0.07))
+        env = att * rel
+        tone = (
+            0.74 * math.sin(phase)
+            + 0.20 * math.sin(phase * 2.0)
+            + 0.06 * math.sin(phase * 3.0)
+        )
+        breath_lp = breath_lp * 0.78 + rng.uniform(-1.0, 1.0) * 0.22
+        val = (tone + breath_lp * 0.04) * env * amp
+        pos = (n_start + i) % total
+        left[pos] += val * gl
+        right[pos] += val * gr
+
+
+def add_bodhran(left: array, right: array, start_s: float, amp: float, accent: bool = False) -> None:
+    n_start = int(start_s * SR)
+    dur = 0.28 if accent else 0.20
+    n_len = int(dur * SR)
+    total = len(left)
+    phase = 0.0
+    base_f = 64.0 if accent else 82.0
+    for i in range(n_len):
+        t = i / SR
+        freq = base_f + (44.0 if accent else 32.0) * math.exp(-t * 22.0)
+        phase += 2.0 * math.pi * freq / SR
+        env = min(1.0, t / 0.008) * math.exp(-t * (10.5 if accent else 14.5))
+        val = math.tanh(math.sin(phase) * 1.35) * env * amp
+        pos = (n_start + i) % total
+        left[pos] += val * 0.96
+        right[pos] += val * 1.04
+
+
+def make_lotr_valfenda_caminhos() -> tuple[array, array, dict]:
+    # Warm pastoral flute/whistle, harp/lute arpeggios, bodhran drum & string pad in D Dorian / G Major (78 BPM)
+    beat = 60.0 / 78.0
+    bars = 16
+    dur = bars * 4 * beat
+    l, r = make_stereo_buf(dur)
+    # D Dorian -> G Major lift -> C Major -> A minor/D cadence
+    chords = [
+        [50, 57, 62, 65],  # Dm
+        [55, 59, 62, 67],  # G
+        [48, 55, 60, 64],  # C
+        [50, 57, 62, 69],  # Dsus/Dm9
+    ]
+    arp_pat = [0, 1, 2, 3, 2, 1, 2, 3]
+    # Lyrical whistle phrases (MIDI notes, duration in beats, start offset in beats)
+    whistle_phrase_a = [
+        (0.0, 74, 1.5), (1.5, 76, 0.5), (2.0, 77, 1.0), (3.0, 74, 1.0),
+        (4.0, 79, 1.5), (5.5, 77, 0.5), (6.0, 76, 1.0), (7.0, 74, 1.0),
+        (8.0, 72, 1.5), (9.5, 74, 0.5), (10.0, 76, 1.0), (11.0, 72, 1.0),
+        (12.0, 74, 2.5), (14.5, 72, 0.75), (15.25, 74, 0.75),
+    ]
+    whistle_phrase_b = [
+        (0.0, 74, 1.0), (1.0, 77, 1.0), (2.0, 81, 1.5), (3.5, 79, 0.5),
+        (4.0, 79, 1.5), (5.5, 76, 0.5), (6.0, 74, 1.5), (7.5, 72, 0.5),
+        (8.0, 76, 1.5), (9.5, 74, 0.5), (10.0, 72, 1.0), (11.0, 69, 1.0),
+        (12.0, 74, 3.0),
+    ]
+    for bar in range(bars):
+        ch = chords[bar % 4]
+        t0 = bar * 4 * beat
+        add_pad_strings(l, r, t0, [midi_to_hz(m) for m in ch], 4 * beat, 0.16)
+        add_rickenbacker_bass(l, r, t0, midi_to_hz(ch[0] - 12), 3.6 * beat, 0.17)
+        # Harp/lute 8th-note arpeggios
+        for e in range(8):
+            nt = t0 + e * 0.5 * beat
+            m = ch[arp_pat[e]] + (12 if e >= 5 else 0)
+            add_guitar_jaguar(
+                l,
+                r,
+                nt,
+                midi_to_hz(m),
+                1.35 * beat,
+                0.15,
+                pan=-0.32 if e % 2 == 0 else 0.32,
+                delay_s=0.18,
+                delay_fb=0.22,
+                bright=0.72,
+            )
+        # Bodhran gentle folk pulse
+        add_bodhran(l, r, t0, 0.24, accent=True)
+        add_bodhran(l, r, t0 + 1.5 * beat, 0.13, accent=False)
+        add_bodhran(l, r, t0 + 2.0 * beat, 0.18, accent=False)
+        add_bodhran(l, r, t0 + 3.0 * beat, 0.15, accent=False)
+        if bar % 2 == 1:
+            add_bodhran(l, r, t0 + 3.5 * beat, 0.11, accent=False)
+
+    for block in range(0, bars, 4):
+        phrase = whistle_phrase_a if (block // 4) % 2 == 0 else whistle_phrase_b
+        b0 = block * 4 * beat
+        for off_b, midi_n, dur_b in phrase:
+            add_tin_whistle(
+                l,
+                r,
+                b0 + off_b * beat,
+                midi_to_hz(midi_n),
+                dur_b * beat,
+                0.24,
+                pan=0.08 if (block // 4) % 2 == 0 else -0.08,
+            )
+
+    return l, r, {"bpm": 78, "durationSec": round(dur, 3)}
+
+
 def make_verona_belle_epoque() -> tuple[array, array, dict]:
     beat = 60.0 / 84.0
     bars = 16
@@ -509,6 +635,7 @@ GENERATORS = {
     "la_push_lullaby_rain": make_la_push_lullaby,
     "astra_garrafa_klein": make_astra_garrafa_klein,
     "warpaint_undertow_blue": make_warpaint_undertow_blue,
+    "lotr_valfenda_caminhos": make_lotr_valfenda_caminhos,
     "verona_belle_epoque": make_verona_belle_epoque,
     "pier_jam_pelas_maos": make_pier_jam_pelas_maos,
     "battle_quorum_groove": make_battle_quorum_groove,

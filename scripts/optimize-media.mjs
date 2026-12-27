@@ -29,12 +29,18 @@ let errors = 0;
 for (const file of files) {
   const rel = path.relative(process.cwd(), file).replace(/\\/g, '/');
   const isSprite = rel.startsWith('public/assets/sprites/');
+  const isPortrait = rel.startsWith('public/assets/portraits/');
   const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 
   if (info.width <= 0 || info.height <= 0) {
     console.error(`ERROR: Invalid dimensions in ${rel}`);
     errors++;
     continue;
+  }
+
+  if (isPortrait && (info.width !== 64 || info.height !== 64)) {
+    console.error(`ERROR: Portrait ${rel} is ${info.width}x${info.height} (expected strictly 64x64)`);
+    errors++;
   }
 
   const colors = new Set();
@@ -66,4 +72,4 @@ if (errors > 0) {
   process.exit(1);
 }
 
-console.log(`✓ All ${files.length} WebP HD pixel-art assets verified (<= 256 indexed colors, clean alpha)`);
+console.log(`✓ All ${files.length} WebP HD pixel-art assets verified (<= 256 indexed colors, binary sprite alpha, 64x64 portraits)`);

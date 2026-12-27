@@ -3,12 +3,13 @@ import { Story } from 'inkjs';
 
 const storyJson = JSON.parse(fs.readFileSync('src/generated/story.ink.json', 'utf8'));
 
-// 1. Verify 3 personality titles and 3 secret fake-outs exist in Ink
+// 1. Verify speakers, portraits, and BGM tracks across all 7 chapters
 const validSpeakers = new Set([
   'narrador', 'nathalia', 'soren', 'ezylryb', 'gylfie', 'twilight_coruja',
   'rowlet', 'pikachu', 'eevee',
   'bella', 'edward', 'jacob', 'alice', 'charlie',
   'alvaro_astra', 'isabela_astra', 'warpaint_emily', 'warpaint_jenny', 'warpaint_theresa', 'warpaint_stella',
+  'gandalf', 'frodo', 'sam', 'aragorn', 'legolas', 'gimli',
   'romeu', 'julieta', 'mercuccio', 'lagartixa', 'futuro_amigo', 'bruno', 'molly',
 ]);
 
@@ -44,6 +45,13 @@ const portraitFiles = {
   'warpaint_jenny:jenny': 'warpaint_jennylee.webp',
   'warpaint_theresa:theresa': 'warpaint_theresa.webp',
   'warpaint_stella:stella': 'warpaint_stella.webp',
+  'gandalf:sabio': 'gandalf_sabio.webp',
+  'gandalf:fogos': 'gandalf_fogos.webp',
+  'frodo:bolseiro': 'frodo_bolseiro.webp',
+  'sam:leal': 'sam_leal.webp',
+  'aragorn:passolargo': 'aragorn_passolargo.webp',
+  'legolas:elfo': 'legolas_elfo.webp',
+  'gimli:anao': 'gimli_anao.webp',
   'julieta:afiada': 'julieta_afiada.webp',
   'romeu:teatral': 'romeu_teatral.webp',
   'mercuccio:sagaz': 'mercuccio_sagaz.webp',
@@ -57,11 +65,18 @@ const validBgm = new Set([
   'la_push_lullaby_rain',
   'astra_garrafa_klein',
   'warpaint_undertow_blue',
+  'lotr_valfenda_caminhos',
   'verona_belle_epoque',
   'pier_jam_pelas_maos',
   'battle_quorum_groove',
   'mare_respiro',
 ]);
+
+function checkAsset(assetPath, label) {
+  if (!fs.existsSync(assetPath)) {
+    throw new Error(`Missing ${label}: ${assetPath}`);
+  }
+}
 
 for (const bgm of validBgm) {
   if (!fs.existsSync(`public/assets/audio/${bgm}.m4a`)) {
@@ -88,28 +103,30 @@ function drainAndVerify(s) {
         expr = v;
       } else if (k === 'bgm' && !validBgm.has(v)) {
         throw new Error(`Unknown bgm tag: #bgm:${v}`);
-      } else if (k === 'cutscene' && !fs.existsSync(`public/assets/cutscenes/${v}.webp`)) {
-        throw new Error(`Missing cutscene: public/assets/cutscenes/${v}.webp`);
-      } else if (k === 'keepsake' && !fs.existsSync(`public/assets/keepsakes/${v}.webp`)) {
-        throw new Error(`Missing keepsake: public/assets/keepsakes/${v}.webp`);
+      } else if (k === 'cutscene') {
+        checkAsset(`public/assets/cutscenes/${v}.webp`, 'cutscene');
+      } else if (k === 'keepsake') {
+        checkAsset(`public/assets/keepsakes/${v}.webp`, 'keepsake');
       }
     }
     if (spk && spk !== 'narrador' && expr && expr !== 'none') {
       const f = portraitFiles[`${spk}:${expr}`];
-      if (!f || !fs.existsSync(`public/assets/portraits/${f}`)) {
-        throw new Error(`Missing portrait for ${spk}:${expr}`);
+      if (!f) {
+        throw new Error(`Unmapped portrait key for ${spk}:${expr}`);
       }
+      checkAsset(`public/assets/portraits/${f}`, `portrait (${spk}:${expr})`);
     }
   }
   if (guard >= 200) throw new Error('Infinite loop detected in Ink knot!');
 }
 
-// 2. Collect every knot referenced across all 6 map JSONs and test all branches
+// 2. Collect every knot referenced across all 7 map JSONs and test 1st- and 2nd-level branches
 const mapFiles = [
   'content/maps/zona1_praia.json',
   'content/maps/zona2_penhasco_gahoole.json',
   'content/maps/zona3_lapush.json',
   'content/maps/zona4_cidade_baixa_palco.json',
+  'content/maps/zona_lotr_terra_media.json',
   'content/maps/zona5_verona.json',
   'content/maps/zona6_pier.json',
 ];
@@ -120,10 +137,29 @@ const knotsToTest = new Set([
   'zona2_portal_bloqueado',
   'zona3_portal_bloqueado',
   'zona4_portal_bloqueado',
+  'zona_lotr_portal_bloqueado',
   'zona5_portal_bloqueado',
+  // Ensure new LOTR & Cap. 7 knots are always verified even before M2 map regeneration
+  'zona_lotr_entrada',
+  'z_lotr_save_point',
+  'z_lotr_gandalf',
+  'z_lotr_frodo',
+  'z_lotr_sam',
+  'z_lotr_aragorn',
+  'z_lotr_legolas_gimli',
+  'z_lotr_enigma_durin',
+  'z_lotr_mesa_lembas',
+  'z_lotr_fogos',
+  'z_lotr_lagartixa',
+  'z6_crossover_lotr',
+  'z6_frodo_sam_bichinhos',
+  'festa_presente_7',
 ]);
 
 for (const mf of mapFiles) {
+  if (!fs.existsSync(mf)) {
+    throw new Error(`Missing map file: ${mf}`);
+  }
   const mapJson = JSON.parse(fs.readFileSync(mf, 'utf8'));
   const objLayer = mapJson.layers.find((l) => l.name === 'objects');
   for (const obj of objLayer?.objects || []) {
@@ -140,18 +176,27 @@ for (const knot of knotsToTest) {
   drainAndVerify(root);
   branchesTested++;
 
-  // Explore 1st-level choices and repeated talk states (1st, 2nd, 3rd visit)
+  // Explore 1st-level choices
   for (let i = 0; i < root.currentChoices.length; i++) {
     const sub = new Story(storyJson);
     sub.state.LoadJson(root.state.ToJson());
     sub.ChooseChoiceIndex(i);
     drainAndVerify(sub);
     branchesTested++;
+
+    // Explore 2nd-level choices
+    for (let j = 0; j < sub.currentChoices.length; j++) {
+      const sub2 = new Story(storyJson);
+      sub2.state.LoadJson(sub.state.ToJson());
+      sub2.ChooseChoiceIndex(j);
+      drainAndVerify(sub2);
+      branchesTested++;
+    }
   }
 }
 
-// Test 3x repeated triggers (sea exile, 2008 sparkle, Bruno scares)
-for (const repKnot of ['z1_tentar_fugir_mar', 'z3_brilho_neblina', 'z6_bruno']) {
+// Test 3x repeated triggers (sea exile, 2008 sparkle, LOTR riddle, Bruno scares)
+for (const repKnot of ['z1_tentar_fugir_mar', 'z3_brilho_neblina', 'z_lotr_enigma_durin', 'z6_bruno']) {
   const s = new Story(storyJson);
   for (let r = 0; r < 3; r++) {
     s.ChoosePathString(repKnot);
@@ -164,4 +209,4 @@ for (const repKnot of ['z1_tentar_fugir_mar', 'z3_brilho_neblina', 'z6_bruno']) 
   }
 }
 
-console.log(`✓ Verified ${knotsToTest.size} map & gate knots across 6 chapters (${branchesTested} branches, 0 soft-locks, 100% portraits/cutscenes/keepsakes/audio verified)`);
+console.log(`✓ Verified ${knotsToTest.size} map & gate knots across 7 chapters (${branchesTested} 1st/2nd-level branches, 0 soft-locks)`);

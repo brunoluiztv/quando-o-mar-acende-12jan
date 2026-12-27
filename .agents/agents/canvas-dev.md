@@ -1,6 +1,6 @@
 ---
 name: canvas-dev
-description: Specialist subagent for the 240x426 pixel-perfect Canvas 2D engine, relative touch trackpad, follower Soren, and Web Audio integration.
+description: Specialist subagent for the 270x480 pixel-perfect Canvas 2D engine, relative touch trackpad, follower Soren, and Web Audio integration.
 subagent: true
 tools:
   - read_file

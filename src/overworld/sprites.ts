@@ -31,11 +31,11 @@ export function drawOverworldCharacter(
   const px = Math.round(x);
   const py = Math.round(y);
   const dir = opts.dir || 'down';
-  const frameIdx = Math.floor(timeMs / (opts.moving ? 130 : 230)) % 4;
+  const frameIdx = Math.floor(timeMs / (opts.moving ? 130 : 280)) % 4;
 
   let key = `${kind}_idle`;
   if (kind === 'nathalia') {
-    key = opts.moving ? `nathalia_walk_${dir}` : 'nathalia_idle_down';
+    key = opts.moving ? `nathalia_walk_${dir}` : `nathalia_idle_${dir}`;
   } else if (!FRAMES[key]) {
     key = 'prop_generic_idle';
   }

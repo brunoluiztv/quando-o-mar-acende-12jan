@@ -124,7 +124,7 @@
 
 .card-3d {
   width: min(280px, 76vw);
-  height: min(380px, 56dvh);
+  height: min(404px, 60dvh);
   position: relative;
   transform-style: preserve-3d;
   transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
@@ -170,6 +170,18 @@
   text-align: center;
 }
 
+.card-crest-art {
+  display: block;
+  margin: 0 auto 6px;
+  max-width: min(140px, 60%);
+  max-height: 68px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 .card-crest {
   font-size: 13px;
   letter-spacing: 0.14em;
@@ -192,6 +204,18 @@
   color: #3e2731;
 }
 
+.card-filigree-art {
+  display: block;
+  margin: 0 auto 8px;
+  max-width: min(150px, 68%);
+  max-height: 38px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 .card-filigree {
   font-size: 18px;
   margin-bottom: 18px;
@@ -207,8 +231,9 @@
 .card-back .belle-border {
   justify-content: flex-start;
   text-align: left;
-  font-size: 13.5px;
-  line-height: 1.42;
+  padding: 12px 12px 14px;
+  font-size: 12.6px;
+  line-height: 1.38;
 }
 
 .letter-salutation {

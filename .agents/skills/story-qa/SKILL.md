@@ -1,14 +1,15 @@
 ---
 name: story-qa
-description: Compiles inkjs story scripts, runs exhaustive 432-state anti-soft-lock graph validation, and lints mobile dialogue line limits and prohibited terms.
+description: Runs story-guard assertions, compiles inkjs scripts, validates all 84 map/gate knots across 7 chapters with 0 soft-locks, and lints mobile dialogue line limits and prohibited terms.
 ---
 
 # Story QA Skill
 
-Run the story compilation, graph validation, and editorial linter in order:
+Run the story guard, compilation, graph validation, and editorial linter in order:
 
-1. `node scripts/compile-story.mjs`
-2. `node scripts/validate-story-graph.mjs`
-3. `node scripts/lint-dialogue.mjs`
+1. `node scripts/test-story-guard.mjs`
+2. `node scripts/compile-story.mjs`
+3. `node scripts/validate-story-graph.mjs`
+4. `node scripts/lint-dialogue.mjs`
 
-Confirm 0 soft-locks, all 432 main-route combinatorial states reachable, all 3 endings and 3 fake-outs reachable, and 0 occurrences of `"veterana"` or unclosed formatting tags.
+Confirm 3/3 guard assertions, all 7 chapters / 84 map & gate knots reachable with 0 soft-locks (1st and 2nd-level branches), every `#speaker:#expr` / `#bgm` / `#cutscene` / `#keepsake` asset tag valid, all mobile dialogue lines `<= 135` visible chars, and 0 occurrences of any prohibited terms from `AGENTS.md` #2.

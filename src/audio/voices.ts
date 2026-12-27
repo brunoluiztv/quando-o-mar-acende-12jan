@@ -27,6 +27,12 @@ const VOICE_PROFILES: Record<string, { freq: number; shape: number }> = {
   lagartixa: { freq: 540, shape: 2 },
   pikachu: { freq: 620, shape: 0 },
   eevee: { freq: 560, shape: 0 },
+  gandalf: { freq: 165, shape: 2 },
+  frodo: { freq: 375, shape: 0 },
+  sam: { freq: 325, shape: 1 },
+  aragorn: { freq: 225, shape: 1 },
+  legolas: { freq: 425, shape: 0 },
+  gimli: { freq: 185, shape: 2 },
   futuro_amigo: { freq: 360, shape: 0 },
   narrador: { freq: 260, shape: 3 },
 };

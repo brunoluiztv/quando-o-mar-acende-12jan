@@ -15,12 +15,13 @@ const PHOTO_LABELS: Record<string, string> = {
   photo_4: 'Palco Vitral — Cidade Baixa',
   photo_5: 'Sacada de Verona sem Tragédia',
   photo_6: 'Turma Toda no Píer Estrelado',
+  photo_7: 'Sociedade na Terra-média',
 };
 
 const TRACK_LABELS: Record<string, string> = {
   astra_garrafa_klein: 'Astra Centauri — Garrafa de Klein',
-  warpaint_undertow_blue: 'Warpaint — Undertow / Common Blue',
-  pier_jam_pelas_maos: 'Jam 12/01 — Pelas Minhas Mãos',
+  warpaint_undertow_blue: 'Warpaint — Common Blue',
+  pier_jam_pelas_maos: 'Astra Centauri — Pelas Minhas Mãos',
 };
 
 export class BiopedexModal {
@@ -66,10 +67,11 @@ export class BiopedexModal {
         <ul>
           <li><strong>Soren (Tyto alba):</strong> Guardião de Ga'Hoole — adora carinho sob o elmo.</li>
           <li><strong>Ezylryb & Twilight:</strong> Mentor caolho & corujão bardo do alaúde.</li>
+          <li><strong>Terra-média (Valfenda & Condado):</strong> Gandalf, Frodo, Sam, Aragorn, Legolas & Gimli.</li>
           <li><strong>Rowlet, Pikachu & Eevee:</strong> Turma da restinga.</li>
           <li><strong>Molly:</strong> Gata preta de olhos amarelos — dona oficial do píer.</li>
         </ul>
-        <p><strong>Memórias da Noite:</strong> Presentes ${s.giftsOpened}/6 | Sustos no Bruno: ${s.brunoScares} | Cafunés na Molly: ${s.mollyPets}</p>
+        <p><strong>Memórias da Noite:</strong> Presentes ${s.giftsOpened}/7 | Sustos no Bruno: ${s.brunoScares} | Cafunés na Molly: ${s.mollyPets}</p>
       `;
       return;
     }
@@ -85,7 +87,7 @@ export class BiopedexModal {
         })
         .join('');
       this.content.innerHTML = `
-        <p><strong>Álbum da Lagartixa Filmes (${s.photos.length}/6):</strong></p>
+        <p><strong>Álbum da Lagartixa Filmes (${s.photos.length}/7):</strong></p>
         <div class="album-grid">${items}</div>
       `;
       return;
@@ -100,7 +102,7 @@ export class BiopedexModal {
     this.content.innerHTML = `
       <p><strong>Setlist & Recordes (Guitar Hero 12/01):</strong></p>
       <ul>${rows}</ul>
-      <p><small>Dica: no Palco do Cap. 4 ou no Píer (Cap. 6), você pode tocar qualquer faixa quantas vezes quiser!</small></p>
+      <p><small>Dica: no Palco do Cap. 4 ou no Píer (Cap. 7), você pode tocar qualquer faixa quantas vezes quiser!</small></p>
     `;
   }
 }

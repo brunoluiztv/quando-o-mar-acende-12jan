@@ -3,8 +3,32 @@ import path from 'node:path';
 import sharp from 'sharp';
 
 const GEN_DIR = 'assets-raw/generated';
+const MANIFEST_PATH = 'assets-raw/nano-banana-manifest.json';
+const PALETTE_PATH = 'assets-raw/palettes/endesga-32.json';
+const STRICT_MODE = process.argv.includes('--strict');
 
-function removeExteriorBgFloodFill(data, w, h, isBgFn, suppressGreenSpill = false) {
+export function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function loadEndesga32() {
+  const raw = JSON.parse(fs.readFileSync(PALETTE_PATH, 'utf8'));
+  return raw.colors.map(hexToRgb);
+}
+
+export const ENDESGA32_RGB = loadEndesga32();
+const OUTLINE_RGB = [24, 20, 37]; // #181425
+
+export function isChromaGreen(r, g, b) {
+  return g > 95 && g > r * 1.22 && g > b * 1.22;
+}
+
+export function isDarkNavyBg(r, g, b) {
+  return (r - 24) ** 2 + (g - 20) ** 2 + (b - 37) ** 2 < 480;
+}
+
+export function removeExteriorBgFloodFill(data, w, h, isBgFn, suppressGreenSpill = false) {
   const visited = new Uint8Array(w * h);
   const queue = new Int32Array(w * h);
   let head = 0;
@@ -14,7 +38,7 @@ function removeExteriorBgFloodFill(data, w, h, isBgFn, suppressGreenSpill = fals
     const idx = y * w + x;
     if (visited[idx]) return;
     const p = idx * 4;
-    if (isBgFn(data[p], data[p + 1], data[p + 2])) {
+    if (data[p + 3] === 0 || isBgFn(data[p], data[p + 1], data[p + 2])) {
       visited[idx] = 1;
       queue[tail++] = idx;
     }
@@ -45,7 +69,6 @@ function removeExteriorBgFloodFill(data, w, h, isBgFn, suppressGreenSpill = fals
     if (y + 1 < h) tryPush(x, y + 1);
   }
 
-  // Also clean any isolated bright chroma-green trapped inside enclosed loops (e.g. drum stands)
   if (suppressGreenSpill) {
     for (let i = 0; i < data.length; i += 4) {
       if (data[i + 3] === 0) continue;
@@ -59,18 +82,21 @@ function removeExteriorBgFloodFill(data, w, h, isBgFn, suppressGreenSpill = fals
         const idx = y * w + x;
         const p = idx * 4;
         if (data[p + 3] === 0) continue;
-        // Check if adjacent to transparent background
         const nearBg =
           (x > 0 && data[(idx - 1) * 4 + 3] === 0) ||
           (x + 1 < w && data[(idx + 1) * 4 + 3] === 0) ||
           (y > 0 && data[(idx - w) * 4 + 3] === 0) ||
           (y + 1 < h && data[(idx + w) * 4 + 3] === 0);
         if (nearBg) {
-          const r = data[p];
-          const g = data[p + 1];
-          const b = data[p + 2];
+          const r = data[p], g = data[p + 1], b = data[p + 2];
           if (g > Math.max(r, b)) {
-            data[p + 1] = Math.max(r, b);
+            if (r + g + b < 220) {
+              data[p] = OUTLINE_RGB[0];
+              data[p + 1] = OUTLINE_RGB[1];
+              data[p + 2] = OUTLINE_RGB[2];
+            } else {
+              data[p + 1] = Math.max(r, b);
+            }
           }
         }
       }
@@ -78,29 +104,325 @@ function removeExteriorBgFloodFill(data, w, h, isBgFn, suppressGreenSpill = fals
   }
 }
 
-async function toIndexedWebp(inputSharp, outPath, { binaryAlpha = false, floodBg = null } = {}) {
-  let pipeline = inputSharp.ensureAlpha();
-  if (floodBg || binaryAlpha) {
-    const { data, info } = await pipeline.raw().toBuffer({ resolveWithObject: true });
-    if (floodBg) {
-      removeExteriorBgFloodFill(data, info.width, info.height, floodBg.fn, floodBg.greenSpill);
+export function cleanExteriorOutline(data, w, h, { restoreOutline = false } = {}) {
+  // Remove isolated 1px stray opaque speckles (0 opaque 4-neighbors)
+  const copy = new Uint8Array(data);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x;
+      const p = idx * 4;
+      if (copy[p + 3] === 0) continue;
+      let neighbors = 0;
+      if (x > 0 && copy[(idx - 1) * 4 + 3] > 0) neighbors++;
+      if (x + 1 < w && copy[(idx + 1) * 4 + 3] > 0) neighbors++;
+      if (y > 0 && copy[(idx - w) * 4 + 3] > 0) neighbors++;
+      if (y + 1 < h && copy[(idx + w) * 4 + 3] > 0) neighbors++;
+      if (neighbors === 0) {
+        data[p] = 0; data[p + 1] = 0; data[p + 2] = 0; data[p + 3] = 0;
+      }
     }
-    if (binaryAlpha) {
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 3] < 128) {
-          data[i] = 0; data[i + 1] = 0; data[i + 2] = 0; data[i + 3] = 0;
-        } else {
-          data[i + 3] = 255;
+  }
+
+  if (restoreOutline) {
+    const snap = new Uint8Array(data);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = y * w + x;
+        const p = idx * 4;
+        if (snap[p + 3] > 0) continue;
+        const check = (nx, ny) => {
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) return false;
+          const np = (ny * w + nx) * 4;
+          if (snap[np + 3] === 0) return false;
+          const lum = snap[np] * 0.299 + snap[np + 1] * 0.587 + snap[np + 2] * 0.114;
+          return lum > 48;
+        };
+        if (check(x - 1, y) || check(x + 1, y) || check(x, y - 1) || check(x, y + 1)) {
+          data[p] = OUTLINE_RGB[0];
+          data[p + 1] = OUTLINE_RGB[1];
+          data[p + 2] = OUTLINE_RGB[2];
+          data[p + 3] = 255;
         }
       }
     }
-    pipeline = sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } });
+  }
+}
+
+export function isDarkCrystalHalo(r, g, b) {
+  return isDarkNavyBg(r, g, b) || (r < 90 && g < 76 && b < 68 && Math.abs(r - b) <= 30);
+}
+
+export function removeEnclosedDarkBgHoles(
+  data,
+  w,
+  h,
+  { maxOutlineThick = 2, minArea = 10, isDarkFn = isDarkNavyBg, requireExteriorTouch = false } = {},
+) {
+  const total = w * h;
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  const rad = maxOutlineThick > 0 ? Math.max(1, Math.floor(maxOutlineThick / 2)) : 0;
+
+  for (let sy = 0; sy < h; sy++) {
+    for (let sx = 0; sx < w; sx++) {
+      const start = sy * w + sx;
+      if (visited[start]) continue;
+      const sp = start * 4;
+      if (data[sp + 3] === 0 || !isDarkFn(data[sp], data[sp + 1], data[sp + 2])) continue;
+
+      let head = 0;
+      let tail = 0;
+      visited[start] = 1;
+      queue[tail++] = start;
+      let touchesExterior = false;
+
+      while (head < tail) {
+        const idx = queue[head++];
+        const cx = idx % w;
+        const cy = (idx - cx) / w;
+        const neighbors = [
+          [cx - 1, cy],
+          [cx + 1, cy],
+          [cx, cy - 1],
+          [cx, cy + 1],
+        ];
+        for (const [nx, ny] of neighbors) {
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) {
+            touchesExterior = true;
+            continue;
+          }
+          const ni = ny * w + nx;
+          const np = ni * 4;
+          if (data[np + 3] === 0) {
+            touchesExterior = true;
+            continue;
+          }
+          if (!visited[ni] && isDarkFn(data[np], data[np + 1], data[np + 2])) {
+            visited[ni] = 1;
+            queue[tail++] = ni;
+          }
+        }
+      }
+
+      if (tail < minArea) continue;
+      if (requireExteriorTouch && !touchesExterior) continue;
+
+      let hasInteriorCore = rad === 0;
+      if (!hasInteriorCore) {
+        for (let k = 0; k < tail && !hasInteriorCore; k++) {
+          const idx = queue[k];
+          const cx = idx % w;
+          const cy = (idx - cx) / w;
+          let allDarkOrEmpty = true;
+          for (let dy = -rad; dy <= rad && allDarkOrEmpty; dy++) {
+            for (let dx = -rad; dx <= rad; dx++) {
+              const nx = cx + dx;
+              const ny = cy + dy;
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+              const np = (ny * w + nx) * 4;
+              if (data[np + 3] > 0 && !isDarkFn(data[np], data[np + 1], data[np + 2])) {
+                allDarkOrEmpty = false;
+                break;
+              }
+            }
+          }
+          if (allDarkOrEmpty) hasInteriorCore = true;
+        }
+      }
+
+      if (!hasInteriorCore) continue;
+
+      for (let k = 0; k < tail; k++) {
+        const p = queue[k] * 4;
+        data[p] = 0;
+        data[p + 1] = 0;
+        data[p + 2] = 0;
+        data[p + 3] = 0;
+      }
+    }
+  }
+}
+
+export function resampleNearestCenter(srcData, srcW, srcH, dstW, dstH, { fit = 'cover', alphaThreshold = 128 } = {}) {
+  const out = new Uint8Array(dstW * dstH * 4);
+  if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) return out;
+
+  if (fit === 'contain') {
+    const scale = Math.min(dstW / srcW, dstH / srcH);
+    const rw = Math.max(1, Math.round(srcW * scale));
+    const rh = Math.max(1, Math.round(srcH * scale));
+    const ox = Math.floor((dstW - rw) / 2);
+    const oy = Math.floor((dstH - rh) / 2);
+
+    for (let dy = 0; dy < rh; dy++) {
+      const sy = Math.min(srcH - 1, Math.max(0, Math.floor(((dy + 0.5) / rh) * srcH)));
+      const ty = oy + dy;
+      if (ty < 0 || ty >= dstH) continue;
+      for (let dx = 0; dx < rw; dx++) {
+        const sx = Math.min(srcW - 1, Math.max(0, Math.floor(((dx + 0.5) / rw) * srcW)));
+        const tx = ox + dx;
+        if (tx < 0 || tx >= dstW) continue;
+        const si = (sy * srcW + sx) * 4;
+        const di = (ty * dstW + tx) * 4;
+        const a = srcData[si + 3];
+        if (a < alphaThreshold) continue;
+        out[di] = srcData[si];
+        out[di + 1] = srcData[si + 1];
+        out[di + 2] = srcData[si + 2];
+        out[di + 3] = 255;
+      }
+    }
+    return out;
   }
 
-  const pngBuf = await pipeline.png({ palette: true, colours: 256, dither: 0.25, compressionLevel: 9 }).toBuffer();
-  let finalSharp = sharp(pngBuf).ensureAlpha();
+  // 'cover': centered aspect-preserving crop + exact pixel-center nearest sampling
+  const scale = Math.max(dstW / srcW, dstH / srcH);
+  const cropW = dstW / scale;
+  const cropH = dstH / scale;
+  const offX = (srcW - cropW) / 2;
+  const offY = (srcH - cropH) / 2;
+
+  for (let dy = 0; dy < dstH; dy++) {
+    const sy = Math.min(srcH - 1, Math.max(0, Math.floor(offY + ((dy + 0.5) / dstH) * cropH)));
+    for (let dx = 0; dx < dstW; dx++) {
+      const sx = Math.min(srcW - 1, Math.max(0, Math.floor(offX + ((dx + 0.5) / dstW) * cropW)));
+      const si = (sy * srcW + sx) * 4;
+      const di = (dy * dstW + dx) * 4;
+      const a = srcData[si + 3];
+      if (a < alphaThreshold) continue;
+      out[di] = srcData[si];
+      out[di + 1] = srcData[si + 1];
+      out[di + 2] = srcData[si + 2];
+      out[di + 3] = 255;
+    }
+  }
+  return out;
+}
+
+export function anchorToEndesga32(data, w, h, { strength = 0.32, snapDist = 26 } = {}) {
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) continue;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+
+    // Unify dark outline pixels directly to #181425
+    if (r < 38 && g < 34 && b < 54) {
+      data[i] = OUTLINE_RGB[0];
+      data[i + 1] = OUTLINE_RGB[1];
+      data[i + 2] = OUTLINE_RGB[2];
+      continue;
+    }
+
+    let best = ENDESGA32_RGB[0];
+    let bestWeighted = Infinity;
+    let bestEuclidSq = Infinity;
+
+    for (let j = 0; j < ENDESGA32_RGB.length; j++) {
+      const c = ENDESGA32_RGB[j];
+      const dr = r - c[0];
+      const dg = g - c[1];
+      const db = b - c[2];
+      const wDist = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+      if (wDist < bestWeighted) {
+        bestWeighted = wDist;
+        bestEuclidSq = dr * dr + dg * dg + db * db;
+        best = c;
+      }
+    }
+
+    if (bestEuclidSq <= snapDist * snapDist) {
+      data[i] = best[0];
+      data[i + 1] = best[1];
+      data[i + 2] = best[2];
+    } else if (strength > 0) {
+      data[i] = Math.round(r + (best[0] - r) * strength);
+      data[i + 1] = Math.round(g + (best[1] - g) * strength);
+      data[i + 2] = Math.round(b + (best[2] - b) * strength);
+    }
+  }
+}
+
+function detectCornerBgMode(data, w, h) {
+  const samplePts = [
+    [1, 1],
+    [w - 2, 1],
+    [1, h - 2],
+    [w - 2, h - 2],
+  ];
+  let greenVotes = 0;
+  let navyVotes = 0;
+  for (const [x, y] of samplePts) {
+    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    const p = (y * w + x) * 4;
+    if (data[p + 3] === 0) continue;
+    const r = data[p], g = data[p + 1], b = data[p + 2];
+    if (isChromaGreen(r, g, b)) greenVotes++;
+    else if (isDarkNavyBg(r, g, b)) navyVotes++;
+  }
+  if (greenVotes >= 2) return 'green';
+  if (navyVotes >= 2) return 'navy';
+  return 'none';
+}
+
+export async function toIndexedWebp(
+  rawData,
+  w,
+  h,
+  outPath,
+  {
+    binaryAlpha = false,
+    floodBg = null,
+    outlineCleanup = false,
+    restoreOutline = false,
+    enclosedHoleCleanup = false,
+    exteriorHaloCleanup = false,
+    anchorStrength = 0.32,
+  } = {},
+) {
+  const data = Buffer.isBuffer(rawData) ? new Uint8Array(rawData) : new Uint8Array(rawData);
+
+  if (floodBg) {
+    let mode = floodBg.mode || 'custom';
+    if (mode === 'auto') {
+      mode = detectCornerBgMode(data, w, h);
+    }
+    if (mode === 'green') {
+      removeExteriorBgFloodFill(data, w, h, isChromaGreen, true);
+    } else if (mode === 'navy') {
+      removeExteriorBgFloodFill(data, w, h, isDarkNavyBg, false);
+    } else if (typeof floodBg.fn === 'function') {
+      removeExteriorBgFloodFill(data, w, h, floodBg.fn, Boolean(floodBg.greenSpill));
+    }
+  }
+
+  if (exteriorHaloCleanup) {
+    removeEnclosedDarkBgHoles(
+      data,
+      w,
+      h,
+      typeof exteriorHaloCleanup === 'object'
+        ? { isDarkFn: isDarkCrystalHalo, requireExteriorTouch: true, ...exteriorHaloCleanup }
+        : { minArea: 150, maxOutlineThick: 2, isDarkFn: isDarkCrystalHalo, requireExteriorTouch: true },
+    );
+  }
+
+  if (enclosedHoleCleanup) {
+    removeEnclosedDarkBgHoles(
+      data,
+      w,
+      h,
+      typeof enclosedHoleCleanup === 'object' ? enclosedHoleCleanup : {},
+    );
+  }
+
+  if (outlineCleanup || restoreOutline) {
+    cleanExteriorOutline(data, w, h, { restoreOutline });
+  }
+
+  anchorToEndesga32(data, w, h, { strength: anchorStrength });
+
   if (binaryAlpha) {
-    const { data, info } = await finalSharp.raw().toBuffer({ resolveWithObject: true });
     for (let i = 0; i < data.length; i += 4) {
       if (data[i + 3] < 128) {
         data[i] = 0; data[i + 1] = 0; data[i + 2] = 0; data[i + 3] = 0;
@@ -108,40 +430,105 @@ async function toIndexedWebp(inputSharp, outPath, { binaryAlpha = false, floodBg
         data[i + 3] = 255;
       }
     }
-    finalSharp = sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } });
+  }
+
+  // Sharp palette quantization with dither: 0 (zero photographic dithering)
+  const pngBuf = await sharp(Buffer.from(data), { raw: { width: w, height: h, channels: 4 } })
+    .png({ palette: true, colours: 256, dither: 0, compressionLevel: 9 })
+    .toBuffer();
+
+  let finalSharp = sharp(pngBuf).ensureAlpha();
+  if (binaryAlpha) {
+    const { data: qData, info } = await finalSharp.raw().toBuffer({ resolveWithObject: true });
+    for (let i = 0; i < qData.length; i += 4) {
+      if (qData[i + 3] < 128) {
+        qData[i] = 0; qData[i + 1] = 0; qData[i + 2] = 0; qData[i + 3] = 0;
+      } else {
+        qData[i + 3] = 255;
+      }
+    }
+    finalSharp = sharp(qData, { raw: { width: info.width, height: info.height, channels: 4 } });
   }
 
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  await finalSharp.webp({ lossless: true, effort: 6 }).toFile(outPath);
+  const webpBuf = await finalSharp.webp({ lossless: true, effort: 6 }).toBuffer();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      fs.writeFileSync(outPath, webpBuf);
+      break;
+    } catch (err) {
+      if (attempt === 4) throw err;
+      await new Promise((r) => setTimeout(r, 80 * (attempt + 1)));
+    }
+  }
 }
 
-async function sliceGrid(srcFile, cols, rows, names, outDir, targetW, targetH, opts = {}) {
-  const srcPath = path.join(GEN_DIR, srcFile);
+async function processSingleImage(srcPath, targetW, targetH, outPath, opts = {}) {
+  const { data, info } = await sharp(srcPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const snapped = resampleNearestCenter(data, info.width, info.height, targetW, targetH, {
+    fit: opts.fit || 'cover',
+  });
+  await toIndexedWebp(snapped, targetW, targetH, outPath, opts);
+}
+
+async function sliceGridPixel(srcPath, cols, rows, names, outDir, targetW, targetH, opts = {}) {
   const meta = await sharp(srcPath).metadata();
   const cellW = Math.floor(meta.width / cols);
   const cellH = Math.floor(meta.height / rows);
-  const trimX = Math.floor(cellW * 0.04);
-  const trimY = Math.floor(cellH * 0.04);
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const idx = r * cols + c;
-      const name = names[idx];
-      if (!name) continue;
-      const region = sharp(srcPath)
+      const entry = names[idx];
+      if (!entry) continue;
+
+      const name = typeof entry === 'string' ? entry : entry.name;
+      const w = typeof entry === 'object' && entry.w ? entry.w : targetW;
+      const h = typeof entry === 'object' && entry.h ? entry.h : targetH;
+      const cellOutDir = typeof entry === 'object' && entry.outDir ? entry.outDir : outDir;
+      const cellOpts = typeof entry === 'object' ? { ...opts, ...entry } : opts;
+      const trimPct = cellOpts.trimPct ?? 0.04;
+      const trimX = Math.floor(cellW * trimPct);
+      const trimY = Math.floor(cellH * trimPct);
+
+      const { data, info } = await sharp(srcPath)
         .extract({
           left: c * cellW + trimX,
           top: r * cellH + trimY,
           width: cellW - trimX * 2,
           height: cellH - trimY * 2,
         })
-        .resize(targetW, targetH, { fit: 'cover', kernel: 'lanczos3' });
-      await toIndexedWebp(region, path.join(outDir, `${name}.webp`), opts);
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+
+      if (cellOpts.floodBeforeResample && cellOpts.floodBg) {
+        const mode = cellOpts.floodBg.mode === 'auto'
+          ? detectCornerBgMode(data, info.width, info.height)
+          : cellOpts.floodBg.mode;
+        if (mode === 'green') {
+          removeExteriorBgFloodFill(data, info.width, info.height, isChromaGreen, true);
+        } else if (mode === 'navy') {
+          removeExteriorBgFloodFill(data, info.width, info.height, isDarkNavyBg, false);
+        } else if (typeof cellOpts.floodBg.fn === 'function') {
+          removeExteriorBgFloodFill(data, info.width, info.height, cellOpts.floodBg.fn, Boolean(cellOpts.floodBg.greenSpill));
+        }
+      }
+
+      const snapped = resampleNearestCenter(data, info.width, info.height, w, h, {
+        fit: cellOpts.fit || 'cover',
+      });
+
+      const finalOpts = cellOpts.floodBeforeResample
+        ? { ...cellOpts, floodBg: null }
+        : cellOpts;
+
+      await toIndexedWebp(snapped, w, h, path.join(cellOutDir, `${name}.webp`), finalOpts);
     }
   }
 }
 
-async function extractChibiCell(srcPath, cols, rows, col, row, targetW, targetH) {
+export async function extractChibiCell(srcPath, cols, rows, col, row, targetW, targetH) {
   const meta = await sharp(srcPath).metadata();
   const cellW = Math.floor(meta.width / cols);
   const cellH = Math.floor(meta.height / rows);
@@ -159,16 +546,15 @@ async function extractChibiCell(srcPath, cols, rows, col, row, targetW, targetH)
     .raw()
     .toBuffer({ resolveWithObject: true });
 
-  // Remove exterior lime-green chroma background via flood-fill
-  removeExteriorBgFloodFill(
-    data,
-    info.width,
-    info.height,
-    (r, g, b) => g > 95 && g > r * 1.22 && g > b * 1.22,
-    true,
-  );
+  // Remove exterior chroma-green (or dark navy fallback if sheet wasn't green)
+  const bgMode = detectCornerBgMode(data, info.width, info.height);
+  if (bgMode === 'navy') {
+    removeExteriorBgFloodFill(data, info.width, info.height, isDarkNavyBg, false);
+  } else {
+    removeExteriorBgFloodFill(data, info.width, info.height, isChromaGreen, true);
+  }
 
-  // Find tight opaque bounding box
+  // Tight opaque bounding box
   let minX = info.width, minY = info.height, maxX = -1, maxY = -1;
   for (let y = 0; y < info.height; y++) {
     for (let x = 0; x < info.width; x++) {
@@ -187,34 +573,40 @@ async function extractChibiCell(srcPath, cols, rows, col, row, targetW, targetH)
 
   const cropW = maxX - minX + 1;
   const cropH = maxY - minY + 1;
-  const cropped = await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
-    .extract({ left: minX, top: minY, width: cropW, height: cropH })
-    .resize(targetW - 2, targetH - 2, {
-      fit: 'contain',
-      background: { r: 0, g: 0, b: 0, alpha: 0 },
-      kernel: 'lanczos3',
-    })
-    .extend({
-      top: 1,
-      bottom: 1,
-      left: 1,
-      right: 1,
-      background: { r: 0, g: 0, b: 0, alpha: 0 },
-    })
-    .raw()
-    .toBuffer();
-
-  for (let i = 0; i < cropped.length; i += 4) {
-    if (cropped[i + 3] < 128) {
-      cropped[i] = 0; cropped[i + 1] = 0; cropped[i + 2] = 0; cropped[i + 3] = 0;
-    } else {
-      cropped[i + 3] = 255;
+  const croppedRaw = new Uint8Array(cropW * cropH * 4);
+  for (let y = 0; y < cropH; y++) {
+    for (let x = 0; x < cropW; x++) {
+      const si = ((minY + y) * info.width + (minX + x)) * 4;
+      const di = (y * cropW + x) * 4;
+      croppedRaw[di] = data[si];
+      croppedRaw[di + 1] = data[si + 1];
+      croppedRaw[di + 2] = data[si + 2];
+      croppedRaw[di + 3] = data[si + 3];
     }
   }
-  return cropped;
+
+  const inner = resampleNearestCenter(croppedRaw, cropW, cropH, targetW - 2, targetH - 2, {
+    fit: 'contain',
+  });
+
+  const padded = new Uint8Array(targetW * targetH * 4);
+  for (let y = 0; y < targetH - 2; y++) {
+    for (let x = 0; x < targetW - 2; x++) {
+      const si = (y * (targetW - 2) + x) * 4;
+      const di = ((y + 1) * targetW + (x + 1)) * 4;
+      padded[di] = inner[si];
+      padded[di + 1] = inner[si + 1];
+      padded[di + 2] = inner[si + 2];
+      padded[di + 3] = inner[si + 3];
+    }
+  }
+
+  cleanExteriorOutline(padded, targetW, targetH, { restoreOutline: bgMode === 'navy' });
+  anchorToEndesga32(padded, targetW, targetH, { strength: 0.4 });
+  return padded;
 }
 
-function flipHorizontal(buf, w, h) {
+export function flipHorizontal(buf, w, h) {
   const out = new Uint8Array(buf.length);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -229,13 +621,28 @@ function flipHorizontal(buf, w, h) {
   return out;
 }
 
+function blitDirectFrame(atlasBuf, atlasW, ox, oy, srcBuf, sw, sh) {
+  for (let y = 0; y < sh; y++) {
+    for (let x = 0; x < sw; x++) {
+      const si = (y * sw + x) * 4;
+      if (srcBuf[si + 3] === 0) continue;
+      const tx = ox + x;
+      const ty = oy + y;
+      if (tx < 0 || ty < 0 || tx >= atlasW) continue;
+      const di = (ty * atlasW + tx) * 4;
+      atlasBuf[di] = srcBuf[si];
+      atlasBuf[di + 1] = srcBuf[si + 1];
+      atlasBuf[di + 2] = srcBuf[si + 2];
+      atlasBuf[di + 3] = 255;
+    }
+  }
+}
+
 function blitAnimatedFrame(atlasBuf, atlasW, ox, oy, srcBuf, sw, sh, frame, walking = false) {
   const splitY = Math.floor(sh * 0.62);
-  // Squash down +1px on odd frames so upper body overlaps waist cleanly with zero 1px gap
   const upperDy = frame % 2 === 1 ? 1 : 0;
   const upperDx = walking && frame === 1 ? -1 : walking && frame === 3 ? 1 : 0;
 
-  // Draw lower body first
   for (let y = splitY; y < sh; y++) {
     for (let x = 0; x < sw; x++) {
       const si = (y * sw + x) * 4;
@@ -253,7 +660,6 @@ function blitAnimatedFrame(atlasBuf, atlasW, ox, oy, srcBuf, sw, sh, frame, walk
       atlasBuf[di + 3] = 255;
     }
   }
-  // Draw upper body on top
   for (let y = 0; y < splitY; y++) {
     for (let x = 0; x < sw; x++) {
       const si = (y * sw + x) * 4;
@@ -270,11 +676,6 @@ function blitAnimatedFrame(atlasBuf, atlasW, ox, oy, srcBuf, sw, sh, frame, walk
   }
 }
 
-// Detailed 32x32 pixel-art props (multi-tone shading, no flat blocks)
-function hexToRgb(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
 class PropPainter {
   constructor(w, h) {
     this.w = w; this.h = h; this.buf = new Uint8Array(w * h * 4);
@@ -330,6 +731,11 @@ function drawPropRow(atlasBuf, atlasW, oy, kind) {
         pp.rect(cx + dx, cy - 6, 2, 5, '#2ce8f5');
         pp.px(cx + dx, cy - 7 - (f % 2), '#fee761');
       }
+    } else if (kind === 'firework_crate') {
+      pp.shaded(cx - 8, cy - 4, 16, 13, ol, '#3e2731', '#733e39', '#b86f50');
+      pp.rect(cx - 6, cy + 1, 12, 2, '#feae34');
+      pp.shaded(cx - 5, cy - 9, 4, 6, ol, '#a22633', '#e43b44', '#fee761');
+      pp.shaded(cx + 1, cy - 10, 4, 7, ol, '#124e89', '#0099db', f % 2 === 0 ? '#2ce8f5' : '#ffffff');
     } else {
       pp.shaded(cx - 9, cy - 6, 18, 14, ol, '#3e2731', '#733e39', '#b86f50');
       pp.rect(cx - 6, cy - 3, 12, 6, f % 2 === 0 ? '#feae34' : '#2ce8f5');
@@ -349,9 +755,69 @@ function drawPropRow(atlasBuf, atlasW, oy, kind) {
   }
 }
 
-async function buildCharactersAtlas() {
-  const s1 = path.join(GEN_DIR, 'overworld_sprites_1.jpg');
-  const s2 = path.join(GEN_DIR, 'overworld_sprites_2.jpg');
+function resolveGeneratedFile(nameOrFile, { required = false } = {}) {
+  const candidates = [];
+  const ext = path.extname(nameOrFile);
+  if (ext) {
+    candidates.push(path.join(GEN_DIR, nameOrFile));
+    const stem = nameOrFile.slice(0, -ext.length);
+    for (const alt of ['.png', '.jpg', '.jpeg', '.webp']) {
+      if (alt !== ext.toLowerCase()) candidates.push(path.join(GEN_DIR, stem + alt));
+    }
+  } else {
+    for (const alt of ['.png', '.jpg', '.jpeg', '.webp']) {
+      candidates.push(path.join(GEN_DIR, nameOrFile + alt));
+    }
+  }
+
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+
+  if (required) {
+    throw new Error(`MISSING MANIFEST ASSET: Expected "${nameOrFile}" (.png or .jpg) in ${GEN_DIR}/`);
+  }
+  return null;
+}
+
+async function runOptionalM2Modules(context) {
+  const tilesetModPath = path.resolve('scripts/lib/tileset-builder.mjs');
+  if (fs.existsSync(tilesetModPath)) {
+    const mod = await import('./lib/tileset-builder.mjs');
+    const fn = mod.buildTilesets || mod.default;
+    if (typeof fn === 'function') {
+      await fn(context);
+    }
+  }
+}
+
+async function tryCustomNathaliaModule(context) {
+  const nathModPath = path.resolve('scripts/lib/nathalia-sprites.mjs');
+  if (fs.existsSync(nathModPath)) {
+    const mod = await import('./lib/nathalia-sprites.mjs');
+    const fn = mod.buildNathaliaSprites || mod.default;
+    if (typeof fn === 'function') {
+      return await fn(context);
+    }
+  }
+  return null;
+}
+
+const CREATURE_KEYS = new Set([
+  'soren_idle',
+  'ezylryb_idle',
+  'gylfie_idle',
+  'twilight_coruja_idle',
+  'molly_idle',
+  'rowlet_idle',
+  'pikachu_idle',
+  'eevee_idle',
+  'lagartixa_idle',
+]);
+
+async function buildCharactersAtlasLegacy() {
+  const s1 = resolveGeneratedFile('overworld_sprites_1.jpg', { required: true });
+  const s2 = resolveGeneratedFile('overworld_sprites_2.jpg', { required: true });
 
   const nathDown = await extractChibiCell(s1, 4, 4, 0, 0, 40, 52);
   const nathWalkDown = await extractChibiCell(s1, 4, 4, 1, 0, 40, 52);
@@ -395,9 +861,7 @@ async function buildCharactersAtlas() {
   ];
 
   const propKinds = ['save_point', 'gift', 'fogueira', 'garrafa_klein', 'bancada_bio', 'bolo_12jan', 'prop_generic'];
-
-  // Compute sheet height
-  const atlasW = 160; // 4 * 40px
+  const atlasW = 160;
   const rows = [];
   let totalH = 0;
 
@@ -407,6 +871,9 @@ async function buildCharactersAtlas() {
   };
 
   pushRow('nathalia_idle_down', 40, 52);
+  pushRow('nathalia_idle_up', 40, 52);
+  pushRow('nathalia_idle_right', 40, 52);
+  pushRow('nathalia_idle_left', 40, 52);
   pushRow('nathalia_walk_down', 40, 52);
   pushRow('nathalia_walk_up', 40, 52);
   pushRow('nathalia_walk_right', 40, 52);
@@ -432,6 +899,9 @@ async function buildCharactersAtlas() {
   };
 
   fillFrames('nathalia_idle_down', nathDown, null, 40, 52, false);
+  fillFrames('nathalia_idle_up', nathUp, null, 40, 52, false);
+  fillFrames('nathalia_idle_right', nathRight, null, 40, 52, false);
+  fillFrames('nathalia_idle_left', nathLeft, null, 40, 52, false);
   fillFrames('nathalia_walk_down', nathDown, nathWalkDown, 40, 52, true);
   fillFrames('nathalia_walk_up', nathUp, null, 40, 52, true);
   fillFrames('nathalia_walk_right', nathRight, null, 40, 52, true);
@@ -458,14 +928,16 @@ async function buildCharactersAtlas() {
     }
   }
 
-  const rawSharp = sharp(Buffer.from(atlasBuf), { raw: { width: atlasW, height: totalH, channels: 4 } });
-  await toIndexedWebp(rawSharp, 'public/assets/sprites/characters_atlas.webp', { binaryAlpha: true });
+  await toIndexedWebp(atlasBuf, atlasW, totalH, 'public/assets/sprites/characters_atlas.webp', {
+    binaryAlpha: true,
+    anchorStrength: 0.4,
+  });
   fs.mkdirSync('src/generated', { recursive: true });
   fs.writeFileSync('src/generated/characters_atlas.json', JSON.stringify({ width: atlasW, height: totalH, frames }, null, 2));
-  console.log(`✓ Built Nano Banana animated characters_atlas.webp (${atlasW}x${totalH}, ${rows.length} rows)`);
+  console.log(`✓ Built characters_atlas.webp (${atlasW}x${totalH}, ${rows.length} rows, legacy fallback)`);
 }
 
-async function main() {
+async function buildLegacyFromJpg() {
   // 1. Cutscenes (480x320)
   for (const [src, name] of [
     ['cap1_praia_restinga.jpg', 'cap1_praia_restinga'],
@@ -475,47 +947,553 @@ async function main() {
     ['cap5_verona_sacada.jpg', 'cap5_verona_sacada'],
     ['cap6_pier_12jan.jpg', 'cap6_pier_12jan'],
   ]) {
-    const img = sharp(path.join(GEN_DIR, src)).resize(480, 320, { fit: 'cover', kernel: 'lanczos3' });
-    await toIndexedWebp(img, `public/assets/cutscenes/${name}.webp`);
+    const srcPath = resolveGeneratedFile(src, { required: true });
+    await processSingleImage(srcPath, 480, 320, `public/assets/cutscenes/${name}.webp`, {
+      anchorStrength: 0.3,
+    });
   }
 
   // 2. Keepsake Gifts & Album Photos (320x200)
-  await sliceGrid('keepsakes_gifts_grid.jpg', 3, 2, ['gift_1', 'gift_2', 'gift_3', 'gift_4', 'gift_5', 'gift_6'], 'public/assets/keepsakes', 320, 200);
-  await sliceGrid('keepsakes_photos_grid.jpg', 3, 2, ['photo_1', 'photo_2', 'photo_3', 'photo_4', 'photo_5', 'photo_6'], 'public/assets/keepsakes', 320, 200);
+  await sliceGridPixel(
+    resolveGeneratedFile('keepsakes_gifts_grid.jpg', { required: true }),
+    3, 2, ['gift_1', 'gift_2', 'gift_3', 'gift_4', 'gift_5', 'gift_6'],
+    'public/assets/keepsakes', 320, 200,
+    { anchorStrength: 0.32 },
+  );
+  await sliceGridPixel(
+    resolveGeneratedFile('keepsakes_photos_grid.jpg', { required: true }),
+    3, 2, ['photo_1', 'photo_2', 'photo_3', 'photo_4', 'photo_5', 'photo_6'],
+    'public/assets/keepsakes', 320, 200,
+    { anchorStrength: 0.32 },
+  );
 
-  // 3. 36 Portraits (128x128)
-  await sliceGrid(
-    'portraits_sheet_1.jpg', 4, 4,
+  // 3. 36 Portraits (strictly 64x64)
+  await sliceGridPixel(
+    resolveGeneratedFile('portraits_sheet_1.jpg', { required: true }),
+    4, 4,
     ['nathalia_ironica', 'nathalia_derretida', 'nathalia_cientista', 'nathalia_emocionada', 'bruno_sorrindo', 'bruno_emocionado', 'bruno_susto_pulo', 'bruno_rindo', 'bruno_desconfiado', 'molly_curiosa', 'molly_ronronando', 'soren_solene', 'soren_feliz', 'soren_sem_elmo', 'ezylryb_sabio', 'gylfie_estrelas'],
-    'public/assets/portraits', 128, 128,
+    'public/assets/portraits', 64, 64,
+    { anchorStrength: 0.32 },
   );
-  await sliceGrid(
-    'portraits_sheet_2.jpg', 4, 4,
+  await sliceGridPixel(
+    resolveGeneratedFile('portraits_sheet_2.jpg', { required: true }),
+    4, 4,
     ['twilight_bardo', 'rowlet_fofo', 'pikachu_faisca', 'eevee_fofo', 'bella_ironica', 'edward_treaty', 'jacob_fogueira', 'alice_visao', 'charlie_pai', 'alvaro_astra', 'isabela_astra', 'warpaint_emily', 'warpaint_jennylee', 'warpaint_theresa', 'warpaint_stella', 'julieta_afiada'],
-    'public/assets/portraits', 128, 128,
+    'public/assets/portraits', 64, 64,
+    { anchorStrength: 0.32 },
   );
-  await sliceGrid(
-    'portraits_sheet_3.jpg', 2, 2,
+  await sliceGridPixel(
+    resolveGeneratedFile('portraits_sheet_3.jpg', { required: true }),
+    2, 2,
     ['romeu_teatral', 'mercuccio_sagaz', 'lagartixa_diretora', 'futuro_amigo'],
-    'public/assets/portraits', 128, 128,
+    'public/assets/portraits', 64, 64,
+    { anchorStrength: 0.32 },
   );
 
-  // 4. Battle Bosses (128x128 with exterior flood-fill so dark fur has zero holes)
-  await sliceGrid(
-    'bosses_grid.jpg', 2, 2,
+  // 4. Battle Bosses (128x128 with exterior BFS flood-fill + outline cleanup)
+  await sliceGridPixel(
+    resolveGeneratedFile('bosses_grid.jpg', { required: true }),
+    2, 2,
     ['boss_twilight_owl', 'boss_quorum_tide', 'boss_verona_tragedy', 'boss_molly_gifts'],
     'public/assets/sprites', 128, 128,
     {
       binaryAlpha: true,
-      floodBg: {
-        fn: (r, g, b) => (r - 24) ** 2 + (g - 20) ** 2 + (b - 37) ** 2 < 420,
-        greenSpill: false,
-      },
+      floodBeforeResample: true,
+      floodBg: { mode: 'navy' },
+      outlineCleanup: true,
+      restoreOutline: true,
+      anchorStrength: 0.38,
     },
   );
 
-  // 5. Animated Nano Banana Chibi Overworld Atlas
-  await buildCharactersAtlas();
+  // 5. Overworld Atlas
+  await buildCharactersAtlasLegacy();
+
+  // 6. Optional M2 modules
+  await runOptionalM2Modules({
+    genDir: GEN_DIR,
+    resolveGeneratedFile,
+    toIndexedWebp,
+    resampleNearestCenter,
+    anchorToEndesga32,
+    removeExteriorBgFloodFill,
+    cleanExteriorOutline,
+  });
+}
+
+function normalizeManifest(raw) {
+  let list = [];
+  if (Array.isArray(raw)) list = raw;
+  else if (Array.isArray(raw.calls)) list = raw.calls;
+  else if (Array.isArray(raw.sheets)) list = raw.sheets;
+  else if (Array.isArray(raw.entries)) list = raw.entries;
+  else if (Array.isArray(raw.items)) list = raw.items;
+  else if (raw && typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw)) {
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        list.push({ id: k, ...v });
+      }
+    }
+  }
+
+  const byKey = new Map();
+  for (const item of list) {
+    const key = item.id || item.name || item.key || path.basename(item.filename || item.file || item.outputFile || '', path.extname(item.filename || item.file || item.outputFile || ''));
+    if (key) byKey.set(key, item);
+  }
+  return { list, byKey };
+}
+
+function entryFile(entry, fallbackStem) {
+  return entry?.filename || entry?.file || entry?.outputFile || entry?.output || fallbackStem;
+}
+
+async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, ow2Entry, bossEntry) {
+  const nathPath = resolveGeneratedFile(entryFile(nathEntry, 'nathalia_4dir_sheet'), { required: true });
+  const s1Path = resolveGeneratedFile(entryFile(ow1Entry, 'overworld_sprites_1'), { required: true });
+  const s2Path = resolveGeneratedFile(entryFile(ow2Entry, 'overworld_sprites_2'), { required: true });
+
+  const helperCtx = {
+    genDir: GEN_DIR,
+    manifest,
+    nathPath,
+    s1Path,
+    s2Path,
+    extractChibiCell,
+    flipHorizontal,
+    toIndexedWebp,
+    resampleNearestCenter,
+    anchorToEndesga32,
+    removeExteriorBgFloodFill,
+    cleanExteriorOutline,
+  };
+
+  // Optional M2 Nathália custom processor
+  const customNath = await tryCustomNathaliaModule(helperCtx);
+
+  let nathRows;
+  if (customNath && customNath.rows) {
+    nathRows = customNath.rows;
+  } else {
+    // Extract 4x4 grid from nathalia_4dir_sheet:
+    // Row 0: 4 walk_down frames
+    // Row 1: 4 walk_up frames
+    // Row 2: 4 walk_right frames (mirrored cleanly for walk_left)
+    // Row 3: col 0 idle_down, col 1 idle_up, col 2 idle_right, col 3 idle_down_blink
+    const walkDown = [];
+    const walkUp = [];
+    const walkRight = [];
+    for (let c = 0; c < 4; c++) {
+      walkDown.push(await extractChibiCell(nathPath, 4, 4, c, 0, 40, 52));
+      walkUp.push(await extractChibiCell(nathPath, 4, 4, c, 1, 40, 52));
+      walkRight.push(await extractChibiCell(nathPath, 4, 4, c, 2, 40, 52));
+    }
+    const walkLeft = walkRight.map((f) => flipHorizontal(f, 40, 52));
+
+    const idleDown = await extractChibiCell(nathPath, 4, 4, 0, 3, 40, 52);
+    const idleUp = await extractChibiCell(nathPath, 4, 4, 1, 3, 40, 52);
+    const idleRight = await extractChibiCell(nathPath, 4, 4, 2, 3, 40, 52);
+    const idleBlink = await extractChibiCell(nathPath, 4, 4, 3, 3, 40, 52);
+    const idleLeft = flipHorizontal(idleRight, 40, 52);
+
+    nathRows = [
+      { key: 'nathalia_idle_down', w: 40, h: 52, frames: [idleDown, idleDown, idleBlink, idleDown], direct: true },
+      { key: 'nathalia_idle_up', w: 40, h: 52, frames: [idleUp], direct: false },
+      { key: 'nathalia_idle_right', w: 40, h: 52, frames: [idleRight], direct: false },
+      { key: 'nathalia_idle_left', w: 40, h: 52, frames: [idleLeft], direct: false },
+      { key: 'nathalia_walk_down', w: 40, h: 52, frames: walkDown, direct: true },
+      { key: 'nathalia_walk_up', w: 40, h: 52, frames: walkUp, direct: true },
+      { key: 'nathalia_walk_right', w: 40, h: 52, frames: walkRight, direct: true },
+      { key: 'nathalia_walk_left', w: 40, h: 52, frames: walkLeft, direct: true },
+    ];
+  }
+
+  const defaultOw1Slots = [
+    'bruno_idle', 'bella_idle', 'edward_idle', 'jacob_idle',
+    'alice_idle', 'charlie_idle', 'emily_kokal_idle', 'jenny_lee_idle',
+    'theresa_wayman_idle', 'stella_mozgawa_idle', 'alvaro_astra_idle', 'isabela_astra_idle',
+    'julieta_idle', 'romeu_idle', 'mercuccio_idle', 'gandalf_idle',
+  ];
+  const defaultOw2Slots = [
+    'frodo_idle', 'sam_idle', 'aragorn_idle', 'legolas_idle',
+    'gimli_idle', 'futuro_biotech_idle', 'futuro_show_idle', 'futuro_farol_idle',
+    'ezylryb_idle', 'gylfie_idle', 'twilight_coruja_idle', 'molly_idle',
+    'rowlet_idle', 'pikachu_idle', 'eevee_idle', 'lagartixa_idle',
+  ];
+
+  const ow1Slots = ow1Entry?.slots || defaultOw1Slots;
+  const ow2Slots = ow2Entry?.slots || defaultOw2Slots;
+  const ow1Cols = ow1Entry?.cols || 4;
+  const ow1Rows = ow1Entry?.rows || 4;
+  const ow2Cols = ow2Entry?.cols || 4;
+  const ow2Rows = ow2Entry?.rows || 4;
+
+  const extractedEntries = [];
+  const collectSheet = async (sheetPath, cols, rows, slots) => {
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const slot = slots[r * cols + c];
+        if (!slot) continue;
+        const key = typeof slot === 'string' ? slot : slot.key || slot.name;
+        if (!key) continue;
+        const isCreature = typeof slot === 'object' && slot.w ? slot.w <= 36 : CREATURE_KEYS.has(key);
+        const w = (typeof slot === 'object' && slot.w) || (isCreature ? 36 : 40);
+        const h = (typeof slot === 'object' && slot.h) || (isCreature ? 36 : 52);
+        extractedEntries.push({ key, sheetPath, cols, rows, c, r, w, h });
+      }
+    }
+  };
+
+  await collectSheet(s1Path, ow1Cols, ow1Rows, ow1Slots);
+  await collectSheet(s2Path, ow2Cols, ow2Rows, ow2Slots);
+
+  // Guarantee soren_idle is extracted (from bosses_and_title_grid cell 8 if not present in ow1/ow2)
+  if (!extractedEntries.some((e) => e.key === 'soren_idle') && bossEntry) {
+    const bossPath = resolveGeneratedFile(entryFile(bossEntry, 'bosses_and_title_grid'), { required: true });
+    const bCols = bossEntry.cols || 3;
+    const bRows = bossEntry.rows || 3;
+    const bSlots = bossEntry.slots || [];
+    const sorenIdx = bSlots.findIndex((s) => (typeof s === 'string' ? s : s?.key || s?.name) === 'soren_idle');
+    const idx = sorenIdx >= 0 ? sorenIdx : 8;
+    const sc = idx % bCols;
+    const sr = Math.floor(idx / bCols);
+    if (sr < bRows) {
+      extractedEntries.push({
+        key: 'soren_idle',
+        sheetPath: bossPath,
+        cols: bCols,
+        rows: bRows,
+        c: sc,
+        r: sr,
+        w: 36,
+        h: 36,
+      });
+    }
+  }
+
+  // Merge paired frames if e.g. soren_idle has two slots (soren_perched + soren_flying) or fallback if soren_idle omitted
+  const byKey = new Map();
+  for (const item of extractedEntries) {
+    if (!byKey.has(item.key)) byKey.set(item.key, []);
+    byKey.get(item.key).push(item);
+  }
+
+  const propKinds = [
+    'save_point', 'gift', 'fogueira', 'garrafa_klein',
+    'bancada_bio', 'bolo_12jan', 'firework_crate', 'prop_generic',
+  ];
+
+  const atlasW = 160;
+  const rowsMeta = [];
+  let totalH = 0;
+  const pushRow = (key, w, h) => {
+    rowsMeta.push({ key, y: totalH, w, h });
+    totalH += h;
+  };
+
+  for (const nr of nathRows) pushRow(nr.key, nr.w, nr.h);
+  for (const [k, items] of byKey.entries()) pushRow(k, items[0].w, items[0].h);
+  for (const pk of propKinds) pushRow(`${pk}_idle`, 32, 32);
+
+  const atlasBuf = new Uint8Array(atlasW * totalH * 4);
+  const frames = {};
+  let rIdx = 0;
+
+  for (const nr of nathRows) {
+    const row = rowsMeta[rIdx++];
+    frames[row.key] = [];
+    for (let f = 0; f < 4; f++) {
+      const fx = f * row.w;
+      if (nr.direct) {
+        blitDirectFrame(atlasBuf, atlasW, fx, row.y, nr.frames[f % nr.frames.length], row.w, row.h);
+      } else {
+        blitAnimatedFrame(atlasBuf, atlasW, fx, row.y, nr.frames[0], row.w, row.h, f, false);
+      }
+      frames[row.key].push({ x: fx, y: row.y, w: row.w, h: row.h });
+    }
+  }
+
+  for (const [k, items] of byKey.entries()) {
+    const row = rowsMeta[rIdx++];
+    frames[k] = [];
+    const cellA = await extractChibiCell(items[0].sheetPath, items[0].cols, items[0].rows, items[0].c, items[0].r, row.w, row.h);
+    const cellB = items[1]
+      ? await extractChibiCell(items[1].sheetPath, items[1].cols, items[1].rows, items[1].c, items[1].r, row.w, row.h)
+      : null;
+    for (let f = 0; f < 4; f++) {
+      const fx = f * row.w;
+      const src = f % 2 === 1 && cellB ? cellB : cellA;
+      blitAnimatedFrame(atlasBuf, atlasW, fx, row.y, src, row.w, row.h, f, false);
+      frames[k].push({ x: fx, y: row.y, w: row.w, h: row.h });
+    }
+  }
+
+  for (const pk of propKinds) {
+    const row = rowsMeta[rIdx++];
+    frames[row.key] = [];
+    drawPropRow(atlasBuf, atlasW, row.y, pk);
+    for (let f = 0; f < 4; f++) {
+      frames[row.key].push({ x: f * 32, y: row.y, w: 32, h: 32 });
+    }
+  }
+
+  await toIndexedWebp(atlasBuf, atlasW, totalH, 'public/assets/sprites/characters_atlas.webp', {
+    binaryAlpha: true,
+    anchorStrength: 0.4,
+  });
+  fs.mkdirSync('src/generated', { recursive: true });
+  fs.writeFileSync('src/generated/characters_atlas.json', JSON.stringify({ width: atlasW, height: totalH, frames }, null, 2));
+  console.log(`✓ Built Nano Banana animated characters_atlas.webp (${atlasW}x${totalH}, ${rowsMeta.length} rows)`);
+}
+
+async function buildFromManifest() {
+  const rawManifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
+  const { list, byKey } = normalizeManifest(rawManifest);
+
+  // Verify ALL manifest-declared files exist upfront (no silent legacy fallback)
+  const missing = [];
+  for (const item of list) {
+    const fname = entryFile(item, item.id || item.name || '');
+    if (!fname) continue;
+    if (!resolveGeneratedFile(fname, { required: false })) {
+      missing.push(fname);
+    }
+  }
+  if (missing.length > 0) {
+    throw new Error(`STRICT MANIFEST CHECK FAILED — missing ${missing.length} Nano Banana sheet(s) in ${GEN_DIR}/:\n  - ${missing.join('\n  - ')}`);
+  }
+
+  // 1. 7 Cutscenes (480x320)
+  const cutsceneDefaults = [
+    'cap1_praia_restinga',
+    'cap2_penhasco_gahoole',
+    'cap3_lapush_bioluminescencia',
+    'cap4_palco_bandas',
+    'cap_lotr_terra_media',
+    'cap5_verona_sacada',
+    'cap6_pier_12jan',
+  ];
+  for (const name of cutsceneDefaults) {
+    const entry = byKey.get(name);
+    const srcPath = resolveGeneratedFile(entryFile(entry, name), { required: true });
+    await processSingleImage(srcPath, 480, 320, `public/assets/cutscenes/${name}.webp`, {
+      anchorStrength: 0.3,
+    });
+  }
+
+  // 2. 3 Portrait 4x4 sheets -> 64x64
+  const portraitSheets = [
+    {
+      id: 'portraits_sheet_1',
+      slots: [
+        'nathalia_ironica', 'nathalia_derretida', 'nathalia_cientista', 'nathalia_emocionada',
+        'bruno_sorrindo', 'bruno_emocionado', 'bruno_susto_pulo', 'bruno_rindo',
+        'bruno_desconfiado', 'molly_curiosa', 'molly_ronronando', 'soren_solene',
+        'soren_feliz', 'soren_sem_elmo', 'ezylryb_sabio', 'gylfie_estrelas',
+      ],
+    },
+    {
+      id: 'portraits_sheet_2',
+      slots: [
+        'twilight_bardo', 'rowlet_fofo', 'pikachu_faisca', 'eevee_fofo',
+        'bella_ironica', 'edward_treaty', 'jacob_fogueira', 'alice_visao',
+        'charlie_pai', 'alvaro_astra', 'isabela_astra', 'warpaint_emily',
+        'warpaint_jennylee', 'warpaint_theresa', 'warpaint_stella', 'julieta_afiada',
+      ],
+    },
+    {
+      id: 'portraits_sheet_3',
+      slots: [
+        'romeu_teatral', 'mercuccio_sagaz', 'lagartixa_diretora', 'futuro_amigo',
+        'gandalf_sabio', 'gandalf_fogos', 'frodo_bolseiro', 'sam_leal',
+        'aragorn_passolargo', 'legolas_elfo', 'gimli_anao',
+      ],
+    },
+  ];
+  for (const ps of portraitSheets) {
+    const entry = byKey.get(ps.id);
+    const srcPath = resolveGeneratedFile(entryFile(entry, ps.id), { required: true });
+    const slots = entry?.slots || ps.slots;
+    await sliceGridPixel(srcPath, entry?.cols || 4, entry?.rows || 4, slots, 'public/assets/portraits', 64, 64, {
+      anchorStrength: 0.32,
+    });
+  }
+
+  // 3. Keepsakes & Card Motifs (keepsakes_all_grid 4x4)
+  const keepsakeEntry = byKey.get('keepsakes_all_grid');
+  const keepsakeSrc = resolveGeneratedFile(entryFile(keepsakeEntry, 'keepsakes_all_grid'), { required: true });
+  const defaultKeepsakeSlots = [
+    'gift_1', 'gift_2', 'gift_3', 'gift_4',
+    'gift_5', 'gift_6', 'gift_7', 'photo_1',
+    'photo_2', 'photo_3', 'photo_4', 'photo_5',
+    'photo_6', 'photo_7',
+    { name: 'card_crest', w: 160, h: 96, fit: 'contain', floodBeforeResample: true, floodBg: { mode: 'auto' }, outlineCleanup: true },
+    { name: 'card_filigree', w: 160, h: 48, fit: 'contain', floodBeforeResample: true, floodBg: { mode: 'auto' }, outlineCleanup: true },
+  ];
+  const keepsakeSlots = (keepsakeEntry?.slots || defaultKeepsakeSlots).map((slot) => {
+    const name = typeof slot === 'string' ? slot : slot?.name;
+    if (name === 'card_filigree') {
+      return {
+        ...(typeof slot === 'object' ? slot : { name }),
+        enclosedHoleCleanup: {
+          minArea: 4,
+          maxOutlineThick: 0,
+          isDarkFn: (r, g, b) => (r - 24) ** 2 + (g - 20) ** 2 + (b - 37) ** 2 < 900,
+        },
+      };
+    }
+    return slot;
+  });
+  await sliceGridPixel(
+    keepsakeSrc,
+    keepsakeEntry?.cols || 4,
+    keepsakeEntry?.rows || 4,
+    keepsakeSlots,
+    'public/assets/keepsakes',
+    320,
+    200,
+    { anchorStrength: 0.32 },
+  );
+
+  // 4. Bosses & Title Desk Sheet (bosses_and_title_grid 3x3)
+  const bossEntry = byKey.get('bosses_and_title_grid');
+  const bossSrc = resolveGeneratedFile(entryFile(bossEntry, 'bosses_and_title_grid'), { required: true });
+  const defaultBossSlots = [
+    'boss_twilight_owl',
+    'boss_quorum_tide',
+    'boss_lotr_council',
+    'boss_verona_tragedy',
+    'boss_molly_gifts',
+    null,
+    null,
+    null,
+    null,
+  ];
+  const rawBossSlots = bossEntry?.slots || defaultBossSlots;
+  const bossSlots = rawBossSlots.map((slot, idx) => {
+    const name = typeof slot === 'string' ? slot : slot?.name;
+    if (!name) return null;
+    if (name === 'boss_lotr_council') {
+      return {
+        ...(typeof slot === 'object' ? slot : { name }),
+        enclosedHoleCleanup: { minArea: 25, maxOutlineThick: 2 },
+        exteriorHaloCleanup: { minArea: 150, maxOutlineThick: 2, isDarkFn: isDarkCrystalHalo, requireExteriorTouch: true },
+      };
+    }
+    if (idx < 5 || name.startsWith('boss_')) return slot;
+    return null;
+  });
+  await sliceGridPixel(
+    bossSrc,
+    bossEntry?.cols || 3,
+    bossEntry?.rows || 3,
+    bossSlots,
+    'public/assets/sprites',
+    128,
+    128,
+    {
+      binaryAlpha: true,
+      floodBeforeResample: true,
+      floodBg: { mode: 'auto' },
+      outlineCleanup: true,
+      restoreOutline: true,
+      anchorStrength: 0.38,
+    },
+  );
+
+  // Assemble remaining 4 cells (5..8) of bosses_and_title_grid into public/assets/sprites/title_desk_sheet.webp (256x256, 2x2 of 128x128)
+  const bossMeta = await sharp(bossSrc).metadata();
+  const bCols = bossEntry?.cols || 3;
+  const bRows = bossEntry?.rows || 3;
+  const bCellW = Math.floor(bossMeta.width / bCols);
+  const bCellH = Math.floor(bossMeta.height / bRows);
+  const bTrimX = Math.floor(bCellW * 0.03);
+  const bTrimY = Math.floor(bCellH * 0.03);
+  const titleSheetW = 256;
+  const titleSheetH = 256;
+  const titleSheetBuf = new Uint8Array(titleSheetW * titleSheetH * 4);
+  const titleFrames = [];
+
+  for (let i = 0; i < 4; i++) {
+    const cellIdx = 5 + i;
+    const r = Math.floor(cellIdx / bCols);
+    const c = cellIdx % bCols;
+    if (r >= bRows) break;
+    const { data, info } = await sharp(bossSrc)
+      .extract({
+        left: c * bCellW + bTrimX,
+        top: r * bCellH + bTrimY,
+        width: bCellW - bTrimX * 2,
+        height: bCellH - bTrimY * 2,
+      })
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    const bgMode = detectCornerBgMode(data, info.width, info.height);
+    if (bgMode === 'green') removeExteriorBgFloodFill(data, info.width, info.height, isChromaGreen, true);
+    else if (bgMode === 'navy') removeExteriorBgFloodFill(data, info.width, info.height, isDarkNavyBg, false);
+
+    const snapped = resampleNearestCenter(data, info.width, info.height, 128, 128, { fit: 'contain' });
+    cleanExteriorOutline(snapped, 128, 128, { restoreOutline: bgMode === 'navy' });
+
+    const destX = (i % 2) * 128;
+    const destY = Math.floor(i / 2) * 128;
+    blitDirectFrame(titleSheetBuf, titleSheetW, destX, destY, snapped, 128, 128);
+    titleFrames.push({ x: destX, y: destY, w: 128, h: 128 });
+  }
+
+  await toIndexedWebp(titleSheetBuf, titleSheetW, titleSheetH, 'public/assets/sprites/title_desk_sheet.webp', {
+    binaryAlpha: true,
+    anchorStrength: 0.36,
+  });
+  fs.mkdirSync('src/generated', { recursive: true });
+  fs.writeFileSync(
+    'src/generated/title_desk_sheet.json',
+    JSON.stringify({ width: titleSheetW, height: titleSheetH, frames: titleFrames }, null, 2),
+  );
+
+  // 5. Nathália 4-Dir & Overworld Sprites 1 & 2 (+ Soren fallback from bosses_and_title_grid)
+  await buildCharactersAtlasFromManifest(
+    rawManifest,
+    byKey.get('nathalia_4dir_sheet'),
+    byKey.get('overworld_sprites_1'),
+    byKey.get('overworld_sprites_2'),
+    byKey.get('bosses_and_title_grid'),
+  );
+
+  // 6. Optional M2 modules (e.g. tileset-builder.mjs consuming tileset_pixel_sheet)
+  const tilesetEntry = byKey.get('tileset_pixel_sheet');
+  const tilesetPath = tilesetEntry
+    ? resolveGeneratedFile(entryFile(tilesetEntry, 'tileset_pixel_sheet'), { required: true })
+    : resolveGeneratedFile('tileset_pixel_sheet', { required: false });
+
+  await runOptionalM2Modules({
+    genDir: GEN_DIR,
+    manifest: rawManifest,
+    tilesetPath,
+    resolveGeneratedFile,
+    toIndexedWebp,
+    resampleNearestCenter,
+    anchorToEndesga32,
+    removeExteriorBgFloodFill,
+    cleanExteriorOutline,
+  });
+}
+
+async function main() {
+  const hasManifest = fs.existsSync(MANIFEST_PATH);
+  if (STRICT_MODE && !hasManifest) {
+    throw new Error(`--strict passed, but ${MANIFEST_PATH} does not exist!`);
+  }
+
+  if (hasManifest) {
+    console.log(`Building assets from Nano Banana manifest (${MANIFEST_PATH})...`);
+    await buildFromManifest();
+  } else {
+    console.log('Nano Banana manifest not found yet — running pixel-grid legacy fallback from assets-raw/generated/*.jpg...');
+    await buildLegacyFromJpg();
+  }
 }
 
 main().catch((err) => {

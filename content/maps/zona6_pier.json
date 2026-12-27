@@ -19,7 +19,7 @@
     {
       "name": "title",
       "type": "string",
-      "value": "Cap. 6 — Píer Estrelado (12/01)"
+      "value": "Cap. 7 — Píer Estrelado (12/01)"
     },
     {
       "name": "bgm",
@@ -1862,6 +1862,29 @@
         },
         {
           "id": 11,
+          "name": "presente_7",
+          "type": "gift",
+          "x": 288,
+          "y": 400,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "giftId",
+              "value": "7"
+            },
+            {
+              "name": "knot",
+              "value": "festa_presente_7"
+            },
+            {
+              "name": "icon",
+              "value": "gift"
+            }
+          ]
+        },
+        {
+          "id": 12,
           "name": "twilight_crossover",
           "type": "npc",
           "x": 144,
@@ -1884,7 +1907,7 @@
           ]
         },
         {
-          "id": 12,
+          "id": 13,
           "name": "edward_crossover",
           "type": "npc",
           "x": 176,
@@ -1907,7 +1930,7 @@
           ]
         },
         {
-          "id": 13,
+          "id": 14,
           "name": "charlie_crossover",
           "type": "npc",
           "x": 144,
@@ -1930,7 +1953,7 @@
           ]
         },
         {
-          "id": 14,
+          "id": 15,
           "name": "ezylryb_crossover",
           "type": "npc",
           "x": 176,
@@ -1953,7 +1976,7 @@
           ]
         },
         {
-          "id": 15,
+          "id": 16,
           "name": "bella_pier",
           "type": "npc",
           "x": 128,
@@ -1976,7 +1999,7 @@
           ]
         },
         {
-          "id": 16,
+          "id": 17,
           "name": "jacob_pier",
           "type": "npc",
           "x": 160,
@@ -1999,7 +2022,7 @@
           ]
         },
         {
-          "id": 17,
+          "id": 18,
           "name": "julieta_pier",
           "type": "npc",
           "x": 144,
@@ -2022,7 +2045,7 @@
           ]
         },
         {
-          "id": 18,
+          "id": 19,
           "name": "mercuccio_pier",
           "type": "npc",
           "x": 176,
@@ -2045,7 +2068,7 @@
           ]
         },
         {
-          "id": 19,
+          "id": 20,
           "name": "alice_pier",
           "type": "npc",
           "x": 208,
@@ -2068,7 +2091,7 @@
           ]
         },
         {
-          "id": 20,
+          "id": 21,
           "name": "rowlet_pier",
           "type": "npc",
           "x": 352,
@@ -2091,7 +2114,7 @@
           ]
         },
         {
-          "id": 21,
+          "id": 22,
           "name": "pikachu_pier",
           "type": "npc",
           "x": 384,
@@ -2114,7 +2137,7 @@
           ]
         },
         {
-          "id": 22,
+          "id": 23,
           "name": "eevee_pier",
           "type": "npc",
           "x": 416,
@@ -2137,7 +2160,99 @@
           ]
         },
         {
-          "id": 23,
+          "id": 24,
+          "name": "gandalf_pier",
+          "type": "npc",
+          "x": 240,
+          "y": 112,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "sprite",
+              "value": "gandalf"
+            },
+            {
+              "name": "knot",
+              "value": "z6_crossover_lotr"
+            },
+            {
+              "name": "icon",
+              "value": "star"
+            }
+          ]
+        },
+        {
+          "id": 25,
+          "name": "aragorn_pier",
+          "type": "npc",
+          "x": 272,
+          "y": 112,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "sprite",
+              "value": "aragorn"
+            },
+            {
+              "name": "knot",
+              "value": "z6_crossover_lotr"
+            },
+            {
+              "name": "icon",
+              "value": "chat"
+            }
+          ]
+        },
+        {
+          "id": 26,
+          "name": "frodo_pier",
+          "type": "npc",
+          "x": 352,
+          "y": 176,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "sprite",
+              "value": "frodo"
+            },
+            {
+              "name": "knot",
+              "value": "z6_frodo_sam_bichinhos"
+            },
+            {
+              "name": "icon",
+              "value": "chat"
+            }
+          ]
+        },
+        {
+          "id": 27,
+          "name": "sam_pier",
+          "type": "npc",
+          "x": 384,
+          "y": 176,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "sprite",
+              "value": "sam"
+            },
+            {
+              "name": "knot",
+              "value": "z6_frodo_sam_bichinhos"
+            },
+            {
+              "name": "icon",
+              "value": "chat"
+            }
+          ]
+        },
+        {
+          "id": 28,
           "name": "palco_encore",
           "type": "prop",
           "x": 432,
@@ -2160,7 +2275,7 @@
           ]
         },
         {
-          "id": 24,
+          "id": 29,
           "name": "emily_pier",
           "type": "npc",
           "x": 400,
@@ -2183,7 +2298,7 @@
           ]
         },
         {
-          "id": 25,
+          "id": 30,
           "name": "jennylee_pier",
           "type": "npc",
           "x": 448,
@@ -2206,7 +2321,7 @@
           ]
         },
         {
-          "id": 26,
+          "id": 31,
           "name": "alvaro_pier",
           "type": "npc",
           "x": 416,
@@ -2229,7 +2344,7 @@
           ]
         },
         {
-          "id": 27,
+          "id": 32,
           "name": "futuro_1",
           "type": "npc",
           "x": 256,
@@ -2252,7 +2367,7 @@
           ]
         },
         {
-          "id": 28,
+          "id": 33,
           "name": "futuro_2",
           "type": "npc",
           "x": 304,
@@ -2275,7 +2390,7 @@
           ]
         },
         {
-          "id": 29,
+          "id": 34,
           "name": "futuro_3",
           "type": "npc",
           "x": 336,
@@ -2298,7 +2413,7 @@
           ]
         },
         {
-          "id": 30,
+          "id": 35,
           "name": "lagartixa_pier",
           "type": "npc",
           "x": 352,

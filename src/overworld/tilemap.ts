@@ -2,8 +2,10 @@ import zona1 from '../../content/maps/zona1_praia.json';
 import zona2 from '../../content/maps/zona2_penhasco_gahoole.json';
 import zona3 from '../../content/maps/zona3_lapush.json';
 import zona4 from '../../content/maps/zona4_cidade_baixa_palco.json';
+import zonaLotr from '../../content/maps/zona_lotr_terra_media.json';
 import zona5 from '../../content/maps/zona5_verona.json';
 import zona6 from '../../content/maps/zona6_pier.json';
+import tilesetMetaRaw from '../generated/tileset_meta.json';
 import { ENDESGA32 } from '../engine/palette';
 
 export interface MapObject {
@@ -27,6 +29,33 @@ export interface ZoneMap {
   ground: number[];
   objects: MapObject[];
 }
+
+interface AtlasRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface TileMetaEntry {
+  variants: AtlasRect[];
+  anim?: AtlasRect[];
+  animBio?: AtlasRect[];
+}
+
+interface TilesetMeta {
+  tiles: Record<string, TileMetaEntry>;
+  autotiles: Record<string, AtlasRect[]>;
+  props: Record<string, AtlasRect>;
+}
+
+const tilesetMeta = tilesetMetaRaw as TilesetMeta;
+
+const tilesetFloorImg = new Image();
+tilesetFloorImg.src = 'assets/sprites/tileset_floor.webp';
+
+const tilesetPropsImg = new Image();
+tilesetPropsImg.src = 'assets/sprites/tileset_props.webp';
 
 function parseTiled(raw: typeof zona1): ZoneMap {
   const props: Record<string, string> = {};
@@ -68,18 +97,42 @@ export const ZONES: Record<string, ZoneMap> = {
   zona2: parseTiled(zona2),
   zona3: parseTiled(zona3),
   zona4: parseTiled(zona4),
+  zona_lotr: parseTiled(zonaLotr),
   zona5: parseTiled(zona5),
   zona6: parseTiled(zona6),
 };
 
-const SOLID_TILES = new Set([4, 5, 11]);
+const SOLID_TILES = new Set([4, 5, 11, 16, 17, 18]);
+const CLIFF_OR_TREE_TILES = new Set([5, 11, 16, 17]);
+
+const zoneReservedCache = new Map<string, Set<number>>();
+function getReservedTiles(zone: ZoneMap): Set<number> {
+  let set = zoneReservedCache.get(zone.id);
+  if (set) return set;
+  set = new Set<number>();
+  for (const obj of zone.objects) {
+    const oc = Math.floor(obj.x / 16);
+    const or = Math.floor(obj.y / 16);
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const rr = or + dr;
+        const cc = oc + dc;
+        if (rr >= 0 && cc >= 0 && cc < zone.width && rr < zone.height) {
+          set.add(rr * zone.width + cc);
+        }
+      }
+    }
+  }
+  zoneReservedCache.set(zone.id, set);
+  return set;
+}
 
 export function isPositionBlocked(zone: ZoneMap, px: number, py: number): boolean {
-  // Player foot hitbox (12x8 centered near bottom of 32x48 sprite)
-  const left = px + 10;
-  const right = px + 22;
-  const top = py + 34;
-  const bottom = py + 43;
+  // 16x16 foot anchor matching sprites.ts (drawY = py - (drawH - 16))
+  const left = px + 2;
+  const right = px + 14;
+  const top = py + 8;
+  const bottom = py + 15;
 
   if (left < 2 || top < 2 || right > zone.width * 16 - 2 || bottom > zone.height * 16 - 2) {
     return true;
@@ -118,6 +171,90 @@ export function resolveMovement(
   return { x: nx, y: ny };
 }
 
+function tileAt(zone: ZoneMap, row: number, col: number): number {
+  const r = Math.max(0, Math.min(zone.height - 1, row));
+  const c = Math.max(0, Math.min(zone.width - 1, col));
+  return zone.ground[r * zone.width + c] || 1;
+}
+
+function cardinalMask(zone: ZoneMap, row: number, col: number, matchFn: (neighborTile: number) => boolean): number {
+  let mask = 0;
+  if (row > 0 && matchFn(tileAt(zone, row - 1, col))) mask |= 1; // N
+  if (col < zone.width - 1 && matchFn(tileAt(zone, row, col + 1))) mask |= 2; // E
+  if (row < zone.height - 1 && matchFn(tileAt(zone, row + 1, col))) mask |= 4; // S
+  if (col > 0 && matchFn(tileAt(zone, row, col - 1))) mask |= 8; // W
+  return mask;
+}
+
+function drawAutotileOverlay(
+  ctx: CanvasRenderingContext2D,
+  group: string,
+  mask: number,
+  x: number,
+  y: number,
+): void {
+  if (mask === 0) return;
+  const rect = tilesetMeta.autotiles[group]?.[mask];
+  if (!rect) return;
+  ctx.drawImage(tilesetFloorImg, rect.x, rect.y, rect.w, rect.h, x, y, 16, 16);
+}
+
+function pickDecorativeProp(
+  zone: ZoneMap,
+  tile: number,
+  row: number,
+  col: number,
+  reserved: Set<number>,
+): string | null {
+  if (SOLID_TILES.has(tile) || reserved.has(row * zone.width + col)) return null;
+  const h = ((row * 17 + col * 31) ^ (row * 3 + col * 7)) >>> 0;
+
+  if (zone.id === 'zona1') {
+    if (tile === 1) {
+      if (row === 3 && col % 5 === 1) return 'coastal_palm_tuft';
+      if (h % 9 === 0) return 'ipomoea_a';
+      if (h % 13 === 0) return 'ipomoea_b';
+    } else if (tile === 2) {
+      if (h % 19 === 0) return 'shell_a';
+      if (h % 23 === 0) return 'shell_b';
+    }
+  } else if (zone.id === 'zona2') {
+    if (tile === 1 && h % 8 === 0) return h % 2 === 0 ? 'wildflower_a' : 'wildflower_b';
+  } else if (zone.id === 'zona3') {
+    if (tile === 6 && tileAt(zone, row + 1, col) === 7 && col % 5 === 2) return 'driftwood';
+    if (tile === 6 && h % 17 === 0) return 'wildflower_b';
+  } else if (zone.id === 'zona4') {
+    if (tile === 8 && row === 4 && (col === 9 || col === 23)) return 'lantern_post_a';
+    if (tile === 13 && row === 16 && (col === 9 || col === 24)) return 'stage_cable';
+  } else if (zone.id === 'zona_lotr') {
+    if (tile === 14) {
+      if ((row === 25 || row === 29) && col >= 7 && col <= 11 && col % 2 === 1) return 'hobbit_fence';
+      if (row === 20 && (col === 12 || col === 21)) return 'stone_rune';
+      if (row === 8 && (col === 6 || col === 27)) return 'mallorn_sapling';
+      if (h % 11 === 0) return 'wildflower_a';
+      if (h % 15 === 0) return 'meadow_clover';
+    } else if (tile === 15 && h % 29 === 0) {
+      return 'rune_pebble';
+    }
+  } else if (zone.id === 'zona5') {
+    if (tile === 9 && (row === 7 || row === 26) && (col === 5 || col === 24)) return 'verona_urn';
+    if (tile === 9 && h % 17 === 0) return 'velvet_petal';
+  } else if (zone.id === 'zona6') {
+    if (tile === 10) {
+      const touchesSea =
+        tileAt(zone, row - 1, col) === 4 ||
+        tileAt(zone, row + 1, col) === 4 ||
+        tileAt(zone, row, col - 1) === 4 ||
+        tileAt(zone, row, col + 1) === 4;
+      if (touchesSea) {
+        if ((row + col) % 7 === 0) return 'lantern_post_b';
+        if ((row + col) % 5 === 2) return 'pier_bollard';
+      }
+    }
+  }
+  return null;
+}
+
 export function renderTilemap(
   ctx: CanvasRenderingContext2D,
   zone: ZoneMap,
@@ -132,139 +269,74 @@ export function renderTilemap(
   const startRow = Math.max(0, Math.floor(camY / 16));
   const endRow = Math.min(zone.height - 1, Math.ceil((camY + 480) / 16));
 
+  const floorReady = tilesetFloorImg.complete && tilesetFloorImg.naturalWidth > 0;
+  const propsReady = tilesetPropsImg.complete && tilesetPropsImg.naturalWidth > 0;
+  const reserved = getReservedTiles(zone);
+
+  if (!floorReady) {
+    ctx.fillStyle = ENDESGA32.bg;
+    ctx.fillRect(0, 0, 270, 480);
+    return;
+  }
+
   for (let row = startRow; row <= endRow; row++) {
     for (let col = startCol; col <= endCol; col++) {
       const tile = zone.ground[row * zone.width + col] || 1;
       const x = Math.round(col * 16 - camX);
       const y = Math.round(row * 16 - camY);
+      const variant = (row * 7 + col * 13) & 3;
 
-      switch (tile) {
-        case 1: // Coastal grass / restinga with multi-tone tufts & flowers
-          ctx.fillStyle = ENDESGA32.leafGreen;
-          ctx.fillRect(x, y, 16, 16);
-          ctx.fillStyle = ENDESGA32.pineMid;
-          if ((row + col) % 2 === 0) ctx.fillRect(x + 2, y + 3, 4, 2);
-          ctx.fillStyle = ENDESGA32.healGreen;
-          if ((row * 3 + col) % 3 === 0) ctx.fillRect(x + 9, y + 10, 3, 2);
-          if ((row + col * 2) % 7 === 0) {
-            ctx.fillStyle = ENDESGA32.gold;
-            ctx.fillRect(x + 5, y + 6, 2, 2);
-            ctx.fillStyle = ENDESGA32.white;
-            ctx.fillRect(x + 6, y + 5, 1, 1);
+      const meta = tilesetMeta.tiles[String(tile)] || tilesetMeta.tiles['1'];
+      let rect: AtlasRect;
+      if (bioluminescent && meta.animBio) {
+        rect = meta.animBio[(animFrame + ((row + col) & 1)) % meta.animBio.length];
+      } else if (meta.anim && (tile === 3 || tile === 4 || tile === 18)) {
+        rect = meta.anim[(animFrame + ((col + row) & 1)) % meta.anim.length];
+      } else {
+        rect = meta.variants[variant % meta.variants.length];
+      }
+
+      ctx.drawImage(tilesetFloorImg, rect.x, rect.y, rect.w, rect.h, x, y, 16, 16);
+
+      // 4-bit cardinal autotiling transitions (N=1, E=2, S=4, W=8)
+      if (tile === 2 || tile === 3 || tile === 6 || tile === 7) {
+        const seaMask = cardinalMask(zone, row, col, (n) => n === 4);
+        drawAutotileOverlay(ctx, bioluminescent ? 'edge_shore_bio' : 'edge_shore_foam', seaMask, x, y);
+      }
+      if (tile === 2 || tile === 3 || tile === 12) {
+        const grassMask = cardinalMask(zone, row, col, (n) => n === 1);
+        drawAutotileOverlay(ctx, 'edge_grass_to_sand', grassMask, x, y);
+      }
+      if (tile === 15) {
+        const meadowMask = cardinalMask(zone, row, col, (n) => n === 14);
+        drawAutotileOverlay(ctx, 'edge_meadow_to_stone', meadowMask, x, y);
+      }
+      if (tile === 10) {
+        const pierMask = cardinalMask(zone, row, col, (n) => n === 4);
+        drawAutotileOverlay(ctx, 'edge_pier_timber', pierMask, x, y);
+      }
+      if (tile === 1 || tile === 2 || tile === 14) {
+        const pathMask = cardinalMask(zone, row, col, (n) => n === 12);
+        drawAutotileOverlay(ctx, 'edge_path_border', pathMask, x, y);
+      }
+      if (tile === 14 || tile === 15) {
+        const brookMask = cardinalMask(zone, row, col, (n) => n === 18);
+        drawAutotileOverlay(ctx, 'edge_brook_bank', brookMask, x, y);
+      }
+      if (!SOLID_TILES.has(tile)) {
+        const cliffMask = cardinalMask(zone, row, col, (n) => CLIFF_OR_TREE_TILES.has(n));
+        drawAutotileOverlay(ctx, 'edge_cliff_shadow', cliffMask, x, y);
+      }
+
+      if (propsReady) {
+        const propName = pickDecorativeProp(zone, tile, row, col, reserved);
+        if (propName) {
+          const pRect = tilesetMeta.props[propName];
+          if (pRect) {
+            const dy = pRect.h > 16 ? y - (pRect.h - 16) : y;
+            ctx.drawImage(tilesetPropsImg, pRect.x, pRect.y, pRect.w, pRect.h, x, dy, pRect.w, pRect.h);
           }
-          break;
-        case 2: // Sunny beach sand with textured ripples & tiny shells
-          ctx.fillStyle = ENDESGA32.sandLight;
-          ctx.fillRect(x, y, 16, 16);
-          ctx.fillStyle = ENDESGA32.sandWarm;
-          if ((row + col) % 2 === 0) ctx.fillRect(x + 2, y + 5, 5, 1);
-          if ((row * 3 + col) % 4 === 0) ctx.fillRect(x + 9, y + 12, 4, 1);
-          if ((row * 5 + col * 3) % 19 === 0) {
-            ctx.fillStyle = ENDESGA32.blossom;
-            ctx.fillRect(x + 6, y + 8, 2, 2);
-          }
-          break;
-        case 3: // Wet shoreline with animated foam
-          ctx.fillStyle = ENDESGA32.sandWarm;
-          ctx.fillRect(x, y, 16, 16);
-          ctx.fillStyle = bioluminescent ? ENDESGA32.cyanGlow : ENDESGA32.white;
-          ctx.fillRect(x + ((col * 4 + animFrame * 2) % 10), y + 11, 6, 2);
-          break;
-        case 4: // Deep animated ocean with optional bioluminescence
-          ctx.fillStyle = ENDESGA32.seaDeep;
-          ctx.fillRect(x, y, 16, 16);
-          ctx.fillStyle = ENDESGA32.seaBright;
-          ctx.fillRect(x + ((col * 4 + animFrame * 2) % 10), y + 4, 6, 2);
-          ctx.fillRect(x + ((col * 7 + animFrame * 3) % 9), y + 11, 5, 2);
-          if (bioluminescent) {
-            ctx.fillStyle = (row + col + animFrame) % 2 === 0 ? ENDESGA32.cyanGlow : ENDESGA32.white;
-            ctx.fillRect(x + ((col * 5 + animFrame * 3) % 11), y + 7, 4, 2);
-          }
-          break;
-        case 5: // La Push tall misty pines
-          ctx.fillStyle = ENDESGA32.pineDark;
-          ctx.fillRect(x, y, 16, 16);
-          ctx.fillStyle = ENDESGA32.woodDark;
-          ctx.fillRect(x + 7, y + 11, 2, 5);
-          ctx.fillStyle = ENDESGA32.pineMid;
-          ctx.fillRect(x + 3, y + 6, 10, 6);
-          ctx.fillRect(x + 5, y + 2, 6, 5);
-          ctx.fillStyle = ENDESGA32.leafGreen;
-          ctx.fillRect(x + 6, y + 1, 4, 2);
-          break;
-        case 6: // La Push wet slate beach
-          ctx.fillStyle = ENDESGA32.slate;
-          ctx.fillRect(x, y, 16, 16);
-          ctx.fillStyle = ENDESGA32.mistDark;
-          if ((row + col) % 3 === 0) ctx.fillRect(x + 3, y + 5, 5, 2);
-          ctx.fillStyle = ENDESGA32.panel;
-          if ((row * 2 + col) % 4 === 0) ctx.fillRect(x + 9, y + 11, 4, 2);
-          break;
-        case 7: // Dark shore before/after Aliivibrio fischeri activation
-          ctx.fillStyle = ENDESGA32.panel;
-          ctx.fillRect(x, y, 16, 16);
-          if (bioluminescent) {
-            ctx.fillStyle = ENDESGA32.cyanGlow;
-            ctx.fillRect(x + ((col * 3 + animFrame) % 11), y + 8, 5, 2);
-            ctx.fillStyle = ENDESGA32.seaBright;
-            ctx.fillRect(x + 2, y + 3, 4, 1);
-          }
-          break;
-        case 8: // Cobblestone patio / Cidade Baixa street
-          ctx.fillStyle = ENDESGA32.panel;
-          ctx.fillRect(x, y, 16, 16);
-          ctx.fillStyle = ENDESGA32.slate;
-          ctx.fillRect(x + 1, y + 1, 7, 6);
-          ctx.fillRect(x + 9, y + 1, 6, 6);
-          ctx.fillRect(x + 1, y + 9, 6, 6);
-          ctx.fillRect(x + 8, y + 9, 7, 6);
-          break;
-        case 9: // Belle Epoque velvet & gilded stone floor
-          ctx.fillStyle = ENDESGA32.slate;
-          ctx.fillRect(x, y, 16, 16);
-          ctx.fillStyle = ENDESGA32.velvet;
-          ctx.fillRect(x + 1, y + 1, 14, 14);
-          ctx.fillStyle = ENDESGA32.amber;
-          if (col % 3 === 0 && row % 3 === 0) ctx.fillRect(x + 7, y + 7, 2, 2);
-          break;
-        case 10: // Wooden Pier planks with brass nails
-          ctx.fillStyle = ENDESGA32.bark;
-          ctx.fillRect(x, y, 16, 16);
-          ctx.fillStyle = ENDESGA32.woodDark;
-          ctx.fillRect(x + 1, y + 1, 14, 6);
-          ctx.fillRect(x + 1, y + 9, 14, 6);
-          ctx.fillStyle = ENDESGA32.sandShadow;
-          ctx.fillRect(x + 2, y + 2, 12, 3);
-          ctx.fillRect(x + 2, y + 10, 12, 3);
-          ctx.fillStyle = ENDESGA32.amber;
-          ctx.fillRect(x + 2, y + 3, 1, 1);
-          ctx.fillRect(x + 13, y + 11, 1, 1);
-          break;
-        case 11: // Cliff rock / stone wall
-          ctx.fillStyle = ENDESGA32.bg;
-          ctx.fillRect(x, y, 16, 16);
-          ctx.fillStyle = ENDESGA32.slate;
-          ctx.fillRect(x + 1, y + 1, 14, 13);
-          ctx.fillStyle = ENDESGA32.mistDark;
-          ctx.fillRect(x + 2, y + 2, 12, 4);
-          break;
-        case 12: // Cliff trail dirt path
-          ctx.fillStyle = ENDESGA32.woodDark;
-          ctx.fillRect(x, y, 16, 16);
-          ctx.fillStyle = ENDESGA32.sandShadow;
-          ctx.fillRect(x + 2, y + 2, 12, 12);
-          if ((row + col) % 3 === 0) {
-            ctx.fillStyle = ENDESGA32.sandWarm;
-            ctx.fillRect(x + 5, y + 6, 4, 2);
-          }
-          break;
-        case 13: // Stage wood floor
-          ctx.fillStyle = ENDESGA32.bark;
-          ctx.fillRect(x, y, 16, 16);
-          ctx.fillStyle = ENDESGA32.woodDark;
-          ctx.fillRect(x, y + 7, 16, 1);
-          ctx.fillRect(x, y + 15, 16, 1);
-          break;
+        }
       }
     }
   }
@@ -297,6 +369,19 @@ export function renderAmbientOverlay(
     ctx.fillRect(20, 0, 95, 180);
     ctx.fillStyle = 'rgba(44, 232, 245, 0.11)';
     ctx.fillRect(155, 0, 95, 180);
+  }
+  if (zone.ambient === 'fireflies_lothlorien') {
+    // Warm Mallorn golden leaves & silver-cyan Lothlorien fireflies
+    for (let i = 0; i < 14; i++) {
+      const phase = timeMs / 750 + i * 1.7;
+      const fx = Math.round(((i * 37 + Math.sin(phase) * 14 + timeMs * 0.012) % 264 + 264) % 264);
+      const fy = Math.round(((i * 53 + Math.cos(phase * 0.8) * 10) % 440 + 440) % 440);
+      const blink = Math.sin(timeMs / 290 + i * 2.1);
+      if (blink > -0.3) {
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(44, 232, 245, 0.72)' : i % 2 === 0 ? 'rgba(254, 231, 97, 0.82)' : 'rgba(99, 199, 77, 0.75)';
+        ctx.fillRect(fx, fy, 2, 2);
+      }
+    }
   }
   if (zone.ambient === 'lanterns' || zone.ambient === 'starlight' || zone.ambient === 'vitral') {
     ctx.fillStyle = ENDESGA32.mistDark;

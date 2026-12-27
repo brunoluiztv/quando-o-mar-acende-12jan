@@ -1513,7 +1513,7 @@
         },
         {
           "id": 12,
-          "name": "to_zona5",
+          "name": "to_lotr",
           "type": "portal",
           "x": 256,
           "y": 16,
@@ -1522,11 +1522,11 @@
           "properties": [
             {
               "name": "targetZone",
-              "value": "zona5"
+              "value": "zona_lotr"
             },
             {
               "name": "knot",
-              "value": "zona5_entrada"
+              "value": "zona_lotr_entrada"
             },
             {
               "name": "gateVar",

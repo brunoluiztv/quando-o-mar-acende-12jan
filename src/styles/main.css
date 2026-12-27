@@ -67,78 +67,58 @@ body {
 
 /* Title Screen */
 #title-screen {
+  position: relative;
   justify-content: center;
   align-items: center;
-  padding: 20px;
-  background: radial-gradient(circle at 50% 25%, #262b44 0%, #181425 75%);
+  padding: 0;
+  overflow: hidden;
+  background: #181425;
 }
 
-.title-card {
+#title-canvas {
   width: 100%;
-  border: 2px solid var(--border);
-  background: rgba(24, 20, 37, 0.94);
-  padding: 22px 18px;
-  text-align: center;
-  border-radius: 8px;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
 }
 
-.title-badge {
-  display: inline-block;
-  font-size: 11px;
-  color: var(--cyan);
-  border: 1px solid var(--cyan);
-  padding: 4px 8px;
-  border-radius: 999px;
-  margin-bottom: 12px;
-}
-
-.title-card h1 {
-  margin: 0 0 6px;
-  font-size: 24px;
-  color: var(--gold);
-}
-
-.title-sub {
-  margin: 0 0 14px;
-  font-size: 13px;
-  color: var(--parchment);
-}
-
-.title-offline-pill {
-  font-size: 11px;
-  color: var(--green);
-  margin-bottom: 16px;
-}
-
-.title-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.btn-primary,
-.btn-secondary {
-  min-height: 48px;
+.btn-start-minimal {
+  position: absolute;
+  left: 50%;
+  bottom: max(22px, env(safe-area-inset-bottom) + 14px);
+  transform: translateX(-50%);
+  min-width: 168px;
+  min-height: 50px;
+  padding: 10px 28px;
   border: 2px solid var(--gold);
-  background: #262b44;
+  background: rgba(24, 20, 37, 0.92);
   color: var(--gold);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(44, 232, 245, 0.25);
   cursor: pointer;
+  z-index: 10;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
-.btn-secondary {
+.btn-start-minimal:hover,
+.btn-start-minimal:focus-visible {
+  background: #262b44;
   border-color: var(--cyan);
   color: var(--cyan);
+  outline: none;
 }
 
-.title-hint {
-  margin: 14px 0 0;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--border);
+.btn-start-minimal:active {
+  transform: translateX(-50%) scale(0.97);
 }
 
 /* Confine touch-action: none strictly to #game-stage */
@@ -234,9 +214,10 @@ body {
 }
 
 .dlg-portrait {
-  width: 68px;
-  height: 68px;
+  width: 64px;
+  height: 64px;
   image-rendering: pixelated;
+  image-rendering: crisp-edges;
   border: 2px solid var(--border);
   flex-shrink: 0;
 }

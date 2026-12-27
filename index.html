@@ -17,23 +17,13 @@
     <main id="app-root">
       <!-- Title Screen -->
       <section id="title-screen" class="screen active" aria-label="Tela de Início">
-        <div class="title-card">
-          <div class="title-badge">12 DE JANEIRO • EDIÇÃO HD OFFLINE</div>
-          <h1>Quando o Mar Acende</h1>
-          <p class="title-sub">Uma aventura de aniversário para Nathália</p>
-          <div class="title-offline-pill" id="pwa-status-badge">Preparando modo offline...</div>
-          <div class="title-actions">
-            <button id="btn-start-game" class="btn-primary" type="button">
-              Toque para Iniciar
-            </button>
-            <button id="btn-open-album" class="btn-secondary hidden" type="button">
-              Rever Cartão 12/01 & Festa Livre
-            </button>
-          </div>
-          <p class="title-hint">
-            Dica na praia: jogue com fone ou som ligado; a trilha funciona mesmo com o silencioso do iPhone ativo.
-          </p>
-        </div>
+        <canvas
+          id="title-canvas"
+          width="270"
+          height="480"
+          aria-label="Bruno programando o presente de aniversário da Nathália"
+        ></canvas>
+        <button id="btn-start-game" class="btn-start-minimal" type="button">Start</button>
       </section>
 
       <!-- Game Stage (touch-action: none confined strictly here) -->
@@ -121,10 +111,24 @@
               <div id="card-3d" class="card-3d">
                 <article class="card-face card-front">
                   <div class="belle-border">
+                    <img
+                      id="card-crest-img"
+                      class="card-crest-art"
+                      src="assets/keepsakes/card_crest.webp"
+                      alt=""
+                      onerror="this.classList.add('hidden')"
+                    />
                     <div class="card-crest" id="card-crest"></div>
                     <h2 id="card-title"></h2>
                     <p class="card-subtitle" id="card-subtitle"></p>
-                    <div class="card-filigree" aria-hidden="true">✦ 🦉 • 🍾 • ✨ ✦</div>
+                    <img
+                      id="card-filigree-img"
+                      class="card-filigree-art"
+                      src="assets/keepsakes/card_filigree.webp"
+                      alt=""
+                      onerror="this.classList.add('hidden');this.nextElementSibling?.classList.remove('hidden')"
+                    />
+                    <div class="card-filigree hidden" aria-hidden="true">✦ 🦉 • 🍾 • ✨ ✦</div>
                     <div class="card-badge" id="card-badge"></div>
                   </div>
                 </article>

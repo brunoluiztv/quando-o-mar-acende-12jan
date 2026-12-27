@@ -6,6 +6,140 @@ const CUSTOM_DIR = path.resolve('assets-raw/custom-audio');
 const OUT_DIR = path.resolve('public/assets/audio');
 const TRACKS_JSON = path.join(OUT_DIR, 'tracks.json');
 
+const TRACK_TRIMS = {
+  astra_garrafa_klein: {
+    startSec: 5,
+    endSec: 95,
+    title: 'Astra Centauri — Garrafa de Klein',
+    ghSubtitle: '78 BPM • Garrafa de Klein (0:05–1:35)',
+  },
+  warpaint_undertow_blue: {
+    startSec: 15,
+    endSec: 105,
+    title: 'Warpaint — Common Blue',
+    ghSubtitle: '92 BPM • Common Blue (0:15–1:45)',
+  },
+  pier_jam_pelas_maos: {
+    startSec: 0,
+    endSec: 90,
+    title: 'Astra Centauri — Pelas Minhas Mãos',
+    ghSubtitle: '104 BPM • Pelas Minhas Mãos (0:00–1:30)',
+  },
+  lotr_valfenda_caminhos: {
+    startSec: 0,
+    endSec: 90,
+    title: 'Howard Shore — Concerning Hobbits',
+  },
+  la_push_lullaby_rain: {
+    startSec: 0,
+    endSec: 90,
+    title: "Carter Burwell — Bella's Lullaby",
+  },
+  gahoole_ventos: {
+    startSec: 25,
+    endSec: 115,
+    title: 'David Hirschfelder — Flight Home',
+  },
+  verona_belle_epoque: {
+    startSec: 0,
+    endSec: 90,
+    title: 'Nino Rota — A Time for Us',
+  },
+};
+
+function probeDurationSec(filePath) {
+  try {
+    const out = execFileSync(
+      'ffprobe',
+      ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', filePath],
+      { encoding: 'utf8' },
+    ).trim();
+    const val = Number(out);
+    return Number.isFinite(val) && val > 0 ? val : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function buildOnsetBeatmap(audioPath, dur, bpm) {
+  try {
+    const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', audioPath, '-ac', '1', '-ar', '200', '-f', 's16le', 'pipe:1'], {
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    const hopSamples = 4; // 20 ms per frame at 200 Hz
+    const sampleCount = Math.floor(pcm.length / 2);
+    const frameCount = Math.floor(sampleCount / hopSamples);
+    if (frameCount < 40) return null;
+
+    const rms = new Float32Array(frameCount);
+    let meanRms = 0;
+    for (let f = 0; f < frameCount; f++) {
+      let sumSq = 0;
+      const base = f * hopSamples;
+      for (let k = 0; k < hopSamples; k++) {
+        const s = pcm.readInt16LE((base + k) * 2) / 32768;
+        sumSq += s * s;
+      }
+      rms[f] = Math.sqrt(sumSq / hopSamples);
+      meanRms += rms[f];
+    }
+    meanRms /= frameCount;
+
+    const flux = new Float32Array(frameCount);
+    let meanFlux = 0;
+    for (let f = 1; f < frameCount; f++) {
+      const diff = Math.max(0, rms[f] - rms[f - 1]);
+      flux[f] = diff;
+      meanFlux += diff;
+    }
+    meanFlux /= frameCount;
+
+    const minT = 1.6;
+    const maxT = Math.max(minT + 4, dur - 2.0);
+    const notes = [];
+    let lastT = -1;
+    let lane = 0;
+    let prevSign = 1;
+
+    for (let f = 2; f < frameCount - 2; f++) {
+      const t = f * 0.02;
+      if (t < minT || t > maxT) continue;
+      if (t - lastT < 0.36) continue;
+      const isPeak = flux[f] >= flux[f - 1] && flux[f] > flux[f + 1];
+      const thresh = meanFlux * 1.45 + meanRms * 0.08;
+      if (isPeak && flux[f] > thresh) {
+        const sustained = rms[f] > meanRms * 1.35 && rms[f + 2] > meanRms * 1.15;
+        const stepDir = rms[f] > rms[f - 2] ? 1 : -1;
+        lane = (lane + (stepDir === prevSign ? 1 : 2)) % 4;
+        prevSign = stepDir;
+        notes.push({
+          t: Number(t.toFixed(3)),
+          lane,
+          dur: sustained ? 0.45 : 0,
+        });
+        lastT = t;
+      }
+    }
+
+    if (notes.length >= 24) {
+      return notes;
+    }
+  } catch {
+    // Fall back to BPM phrasing below
+  }
+
+  const step = 60 / (bpm || 90);
+  const notes = [];
+  let lane = 0;
+  for (let t = 1.6; t < dur - 2.0; t += step * 0.5) {
+    if (Math.round(t / (step * 0.5)) % 3 !== 0) {
+      notes.push({ t: Number(t.toFixed(3)), lane: lane % 4, dur: 0 });
+      lane = (lane + 1) % 4;
+    }
+  }
+  return notes;
+}
+
 if (!fs.existsSync(CUSTOM_DIR)) {
   fs.mkdirSync(CUSTOM_DIR, { recursive: true });
   console.log('Created assets-raw/custom-audio/. Drop .mp3/.m4a/.wav files named by track ID (e.g. astra_garrafa_klein.mp3) and re-run.');
@@ -18,33 +152,56 @@ if (!fs.existsSync(TRACKS_JSON)) {
 }
 
 const manifest = JSON.parse(fs.readFileSync(TRACKS_JSON, 'utf8'));
-const validExts = new Set(['.mp3', '.m4a', '.wav', '.ogg', '.flac']);
-const files = fs.readdirSync(CUSTOM_DIR).filter((f) => validExts.has(path.extname(f).toLowerCase()));
+const validExts = new Set(['.mp3', '.m4a', '.wav', '.ogg', '.flac', '.webm', '.opus', '.aac', '.mp4']);
 
-if (files.length === 0) {
+// Deduplicate by track ID, preferring newest file if multiple extensions exist
+const latestById = new Map();
+for (const file of fs.readdirSync(CUSTOM_DIR)) {
+  const ext = path.extname(file).toLowerCase();
+  if (!validExts.has(ext)) continue;
+  const id = path.basename(file, ext);
+  const fullPath = path.join(CUSTOM_DIR, file);
+  const mtimeMs = fs.statSync(fullPath).mtimeMs;
+  const prev = latestById.get(id);
+  if (!prev || mtimeMs > prev.mtimeMs) {
+    latestById.set(id, { file, fullPath, mtimeMs });
+  }
+}
+
+if (latestById.size === 0) {
   console.log('No custom audio files found in assets-raw/custom-audio/. Keeping synthesized studio tracks.');
   process.exit(0);
 }
 
-for (const file of files) {
-  const id = path.basename(file, path.extname(file));
+for (const [id, entry] of latestById.entries()) {
   if (!manifest.tracks[id]) {
     console.warn(`Skipping unknown track ID "${id}" (expected one of: ${Object.keys(manifest.tracks).join(', ')})`);
     continue;
   }
-  const srcPath = path.join(CUSTOM_DIR, file);
+
+  const trim = TRACK_TRIMS[id];
+  const srcDur = probeDurationSec(entry.fullPath);
+  const rawStart = trim ? trim.startSec : 0;
+  const startSec = srcDur > 15 ? Math.max(0, Math.min(rawStart, Math.max(0, srcDur - 12))) : rawStart;
+  const targetLen = trim ? Math.max(10, trim.endSec - startSec) : 90;
+  const clipDur = srcDur > 0 ? Math.max(10, Math.min(targetLen, srcDur - startSec)) : targetLen;
+  const fadeOutStart = Math.max(0, clipDur - 1.5);
   const outPath = path.join(OUT_DIR, `${id}.m4a`);
-  console.log(`Importing ${file} -> public/assets/audio/${id}.m4a ...`);
+
+  console.log(`Importing ${entry.file} (${startSec}s -> ${(startSec + clipDur).toFixed(1)}s) -> public/assets/audio/${id}.m4a ...`);
   execFileSync(
     'ffmpeg',
     [
       '-y',
       '-i',
-      srcPath,
+      entry.fullPath,
+      '-ss',
+      String(startSec),
       '-t',
-      '90',
+      String(clipDur),
+      '-vn',
       '-af',
-      'loudnorm=I=-16:TP=-1.5:LRA=11',
+      `asetpts=PTS-STARTPTS,loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:st=0:d=0.6,afade=t=out:st=${fadeOutStart.toFixed(2)}:d=1.5`,
       '-c:a',
       'aac',
       '-ac',
@@ -60,28 +217,21 @@ for (const file of files) {
     { stdio: 'inherit' },
   );
 
-  const probe = execFileSync(
-    'ffprobe',
-    ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', outPath],
-    { encoding: 'utf8' },
-  ).trim();
-  const dur = Math.max(10, Number(probe) || manifest.tracks[id].durationSec);
+  const dur = Math.max(10, probeDurationSec(outPath) || clipDur);
   manifest.tracks[id].durationSec = Number(dur.toFixed(3));
   manifest.tracks[id].custom = true;
+  manifest.tracks[id].trimStartSec = startSec;
+  manifest.tracks[id].trimEndSec = Number((startSec + dur).toFixed(3));
+  if (trim?.title) {
+    manifest.tracks[id].title = trim.title;
+  }
 
   if (manifest.guitarHero[id]) {
     const chart = manifest.guitarHero[id];
-    const step = 60 / (chart.bpm || 90);
-    const notes = [];
-    let lane = 0;
-    for (let t = 1.6; t < dur - 2.0; t += step * 0.5) {
-      if (Math.round(t / (step * 0.5)) % 3 !== 0) {
-        notes.push({ t: Number(t.toFixed(3)), lane: lane % 4, dur: 0 });
-        lane = (lane + 1) % 4;
-      }
-    }
+    if (trim?.title) chart.title = trim.title;
+    if (trim?.ghSubtitle) chart.subtitle = trim.ghSubtitle;
     chart.durationSec = Number(dur.toFixed(3));
-    chart.notes = notes;
+    chart.notes = buildOnsetBeatmap(outPath, dur, chart.bpm);
   }
 }
 

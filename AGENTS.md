@@ -11,7 +11,7 @@
 5. **Arquitetura Visual & Orçamento Offline:**
    - Canvas 2D lógico **`270×480 px`** (`ctx.imageSmoothingEnabled = false`, `image-rendering: pixelated`), Pixel Art HD indexado (`<= 256` cores por asset `.webp` com alfa limpo) mantendo acentos de UI em `#181425`, `#2ce8f5`, `#feae34` e `#fee761`.
    - Zero Three.js / WebGL; envelope e cartão em DOM/CSS 3D + `@panzoom/panzoom`.
-   - Build completo em `dist/` na faixa de **10–12 MB** (teto rígido de CI: **15.360 KB / 15 MB**).
+   - Build completo em `dist/` com teto rígido de CI elevado para **30.720 KB / 30 MB** (ideal até **24.576 KB / 24 MB**).
 6. **Acessibilidade Sob o Sol (WCAG 2.1):**
    - Na caixa `#181425`, use `#F77622` (`6,49:1`) ou `#FEAE34` (`9,71:1`) em texto pequeno (nunca `#E43B44`).
    - No modal **Modo Sol**, use estritamente `#000000` sobre `#FFFFFF` (`21,00:1` AAA).

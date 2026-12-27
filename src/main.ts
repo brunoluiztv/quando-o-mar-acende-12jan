@@ -10,6 +10,7 @@ import { DialogueBox } from './ui/dialogueBox';
 import { BiopedexModal } from './ui/biopedex';
 import { BattleScene, BattleKind } from './battle/battleScene';
 import { Envelope3DView } from './ui/envelope3d';
+import { TitleScene } from './ui/titleScene';
 import { GuitarHeroGame } from './minigames/guitarHeroGame';
 import { BiotechLabGame } from './minigames/biotechLabGame';
 import { OwlFlightGame } from './minigames/owlFlightGame';
@@ -26,8 +27,6 @@ const hudZone = document.getElementById('hud-zone')!;
 const hudObjective = document.getElementById('hud-objective')!;
 const btnQuickCard = document.getElementById('btn-quick-card')!;
 const btnCamera = document.getElementById('btn-camera')!;
-const btnOpenAlbum = document.getElementById('btn-open-album')!;
-const pwaBadge = document.getElementById('pwa-status-badge')!;
 
 const keepsakeOverlay = document.getElementById('keepsake-overlay')!;
 const keepsakeImg = document.getElementById('keepsake-img') as HTMLImageElement;
@@ -38,6 +37,7 @@ const dialogue = new DialogueBox();
 const biopedex = new BiopedexModal();
 const battle = new BattleScene();
 const envelope = new Envelope3DView();
+const titleScene = new TitleScene();
 const follower = new Follower();
 
 const guitarHero = new GuitarHeroGame();
@@ -73,35 +73,13 @@ function updateFullscreenClass(): void {
   gameStage.classList.toggle('fullscreen-stage', full);
 }
 
-// PWA offline status
+// Silent PWA offline registration
 if ('serviceWorker' in navigator) {
   navigator.storage?.persist?.().catch(() => undefined);
-  navigator.serviceWorker
-    .register('./sw.js')
-    .then((reg) => {
-      if (reg.active) {
-        pwaBadge.textContent = '✓ Pronto para jogar offline na praia';
-      } else {
-        reg.addEventListener('updatefound', () => {
-          const nw = reg.installing;
-          nw?.addEventListener('statechange', () => {
-            if (nw.state === 'activated') {
-              pwaBadge.textContent = '✓ Pronto para jogar offline na praia';
-            }
-          });
-        });
-      }
-    })
-    .catch(() => {
-      pwaBadge.textContent = '✓ Modo local pronto';
-    });
-} else {
-  pwaBadge.textContent = '✓ Modo local pronto';
+  navigator.serviceWorker.register('./sw.js').catch(() => undefined);
 }
 
-if (localStorage.getItem(STORAGE_KEY)) {
-  btnOpenAlbum.classList.remove('hidden');
-}
+titleScene.start();
 
 function setScreen(id: string): void {
   document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
@@ -123,15 +101,19 @@ function updateObjectiveHint(): void {
       : 'Explore La Push e acenda a maré ao sul';
   } else if (currentZoneId === 'zona4') {
     hudObjective.textContent = runner.getVar<boolean>('played_stage_show')
-      ? 'Portão norte aberto para Verona'
+      ? 'Portão norte aberto para Terra-média'
       : 'Toque no Palco (Guitar Hero) com as bandas';
+  } else if (currentZoneId === 'zona_lotr') {
+    hudObjective.textContent = runner.getVar<boolean>('lotr_fellowship_sealed')
+      ? 'Estrada norte aberta rumo a Verona!'
+      : 'Ajude Gandalf e a Sociedade na Terra-média';
   } else if (currentZoneId === 'zona5') {
     hudObjective.textContent = runner.getVar<boolean>('verona_rewritten')
       ? 'Siga ao norte para o Píer 12/01!'
       : 'Reescreva a cena na Sacada com Julieta';
   } else {
     hudObjective.textContent = runner.getVar<boolean>('festa_liberada')
-      ? `Festa Livre • Presentes ${openedGifts.size}/6`
+      ? `Festa Livre • Presentes ${openedGifts.size}/7`
       : 'Fale com Bruno, Molly e aproxime-se do Bolo!';
   }
 }
@@ -168,12 +150,14 @@ const KEEPSAKE_CAPTIONS: Record<string, string> = {
   gift_4: 'Presente #4: Vinil duplo Garrafa de Klein & Undertow / Common Blue',
   gift_5: 'Presente #5: Romeu & Julieta com final feliz reescrito à mão',
   gift_6: 'Presente #6: Broche da Molly (olhos amarelos) + abraço do Bruno',
+  gift_7: 'Presente #7: Chave de Mithril + luz de Eärendil e fogos de Gandalf',
   photo_1: 'Álbum #1: Clareira da Restinga — Rowlet, Pikachu & Eevee',
   photo_2: "Álbum #2: Voo Noturno sobre o Penhasco de Ga'Hoole",
   photo_3: 'Álbum #3: Treaty Line & Fogueira de La Push (2008)',
   photo_4: 'Álbum #4: Palco Vitral — Astra Centauri & Warpaint',
   photo_5: 'Álbum #5: Sacada de Verona sem Tragédia',
   photo_6: 'Álbum #6: Todo Mundo no Píer Estrelado (12/01)',
+  photo_7: 'Álbum #7: Sociedade na Terra-média sob as Árvores Douradas',
 };
 
 let pendingKeepsakeCb: (() => void) | null = null;
@@ -247,6 +231,7 @@ function launchMinigame(id: string, afterCb: () => void): void {
       : currentZoneId === 'zona2' ? 'photo_2'
       : currentZoneId === 'zona3' ? 'photo_3'
       : currentZoneId === 'zona4' ? 'photo_4'
+      : currentZoneId === 'zona_lotr' ? 'photo_7'
       : currentZoneId === 'zona5' ? 'photo_5'
       : 'photo_6';
     geckoPhoto.start(pid, doneWrap);
@@ -264,6 +249,7 @@ function launchBattle(kind: BattleKind, afterCb: () => void): void {
     }
     if (kind === 'twilight_owl') runner.setVar('twilight_owl_befriended', true);
     if (kind === 'quorum_tide') runner.setVar('bioprocess_solve', true);
+    if (kind === 'lotr_council') runner.setVar('lotr_fellowship_sealed', true);
     if (kind === 'verona_tragedy') runner.setVar('verona_rewritten', true);
     updateFullscreenClass();
     audioManager.playBgm(ZONES[currentZoneId].bgm);
@@ -374,24 +360,12 @@ function interactNearest(): void {
 
 // Title Screen & HUD Buttons
 document.getElementById('btn-start-game')?.addEventListener('click', async () => {
+  titleScene.stop();
   await audioManager.unlock();
   audioManager.playSfx('quorum_chime');
   setScreen('game-stage');
   switchZone('zona1');
   runStoryStep();
-});
-
-btnOpenAlbum.addEventListener('click', async () => {
-  await audioManager.unlock();
-  setScreen('game-stage');
-  runner.setVar('festa_liberada', true);
-  runner.setVar('camera_unlocked', true);
-  runner.setVar('soren_following', true);
-  follower.active = true;
-  btnQuickCard.classList.remove('hidden');
-  btnCamera.classList.remove('hidden');
-  switchZone('zona6');
-  envelope.show(() => undefined);
 });
 
 btnQuickCard.addEventListener('click', () => {
@@ -600,10 +574,10 @@ function loop(now: number): void {
     camX += (targetCamX - camX) * Math.min(1, dt / 120);
     camY += (targetCamY - camY) * Math.min(1, dt / 120);
 
-    // Portal & trigger proximity checks (using feet center vs object center)
+    // Portal & trigger proximity checks (aligned to 16x16 foot anchor [px+2..14, py+8..15])
     if (portalCooldownMs <= 0) {
-      const fx = playerX + 16;
-      const fy = playerY + 34;
+      const fx = playerX + 8;
+      const fy = playerY + 12;
       for (const obj of zone.objects) {
         const ox = obj.x + 8;
         const oy = obj.y + 8;
