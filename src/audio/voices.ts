@@ -19,6 +19,15 @@ const VOICE_PROFILES: Record<string, { freq: number; shape: number }> = {
   romeu: { freq: 330, shape: 1 },
   julieta: { freq: 470, shape: 0 },
   mercuccio: { freq: 370, shape: 2 },
+  twilight_coruja: { freq: 210, shape: 1 },
+  warpaint_theresa: { freq: 350, shape: 1 },
+  warpaint_stella: { freq: 280, shape: 2 },
+  alvaro_astra: { freq: 305, shape: 1 },
+  isabela_astra: { freq: 430, shape: 0 },
+  lagartixa: { freq: 540, shape: 2 },
+  pikachu: { freq: 620, shape: 0 },
+  eevee: { freq: 560, shape: 0 },
+  futuro_amigo: { freq: 360, shape: 0 },
   narrador: { freq: 260, shape: 3 },
 };
 

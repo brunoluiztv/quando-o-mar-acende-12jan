@@ -1,0 +1,390 @@
+import { ENDESGA32 } from '../engine/palette';
+import { audioManager } from '../audio/audioManager';
+import { drawOverworldCharacter } from '../overworld/sprites';
+import { MinigameResult } from './types';
+
+interface ChartNote {
+  t: number;
+  lane: number;
+  dur: number;
+  hit?: boolean;
+  missed?: boolean;
+}
+
+interface ChartData {
+  id: string;
+  title: string;
+  subtitle: string;
+  bpm: number;
+  durationSec: number;
+  notes: ChartNote[];
+}
+
+const LANE_COLORS = [
+  ENDESGA32.cyanGlow,
+  ENDESGA32.amber,
+  ENDESGA32.blossom,
+  ENDESGA32.gold,
+];
+const LANE_KEYS = ['D', 'F', 'J', 'K'];
+const HIT_Y = 408;
+const SCROLL_SPEED = 165; // px per second
+
+export class GuitarHeroGame {
+  public active = false;
+  private trackId = 'astra_garrafa_klein';
+  private chart: ChartData | null = null;
+  private notes: ChartNote[] = [];
+  private lanePressed = [false, false, false, false];
+  private laneFlash = [0, 0, 0, 0];
+  private score = 0;
+  private combo = 0;
+  private maxCombo = 0;
+  private hits = 0;
+  private totalNotes = 1;
+  private feedbackText = '';
+  private feedbackTimer = 0;
+  private elapsed = 0;
+  private finished = false;
+  private trackReady = false;
+  private onDone: ((res: MinigameResult) => void) | null = null;
+
+  public async start(trackId: string, onDone: (res: MinigameResult) => void): Promise<void> {
+    this.trackId = trackId;
+    this.active = true;
+    this.finished = false;
+    this.trackReady = false;
+    this.score = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.hits = 0;
+    this.elapsed = 0;
+    this.feedbackText = 'TOQUE NAS PISTAS!';
+    this.feedbackTimer = 1400;
+    this.lanePressed = [false, false, false, false];
+    this.laneFlash = [0, 0, 0, 0];
+    this.onDone = onDone;
+
+    try {
+      const res = await fetch('assets/audio/tracks.json');
+      const json = await res.json();
+      const chart = json.guitarHero?.[trackId] as ChartData | undefined;
+      if (chart) {
+        this.chart = chart;
+        this.notes = chart.notes.map((n) => ({ ...n, hit: false, missed: false }));
+        this.totalNotes = Math.max(1, this.notes.length);
+      }
+    } catch {
+      this.chart = null;
+      this.notes = [];
+    }
+
+    await audioManager.playBgm(this.trackId, false, () => {
+      if (this.active && !this.finished) {
+        this.finished = true;
+      }
+    });
+    this.trackReady = true;
+  }
+
+  public stop(): void {
+    this.active = false;
+    this.onDone = null;
+  }
+
+  public pressLane(lane: number): void {
+    if (!this.active || lane < 0 || lane > 3) return;
+    if (this.finished) return;
+    this.lanePressed[lane] = true;
+
+    const nowT = this.elapsed;
+    let best: ChartNote | null = null;
+    let bestDiff = 0.22; // generous 220ms mobile touch window
+    for (const n of this.notes) {
+      if (n.hit || n.missed || n.lane !== lane) continue;
+      const diff = Math.abs(n.t - nowT);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = n;
+      }
+    }
+
+    if (best) {
+      best.hit = true;
+      this.hits++;
+      this.combo++;
+      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      const mult = Math.min(4, 1 + Math.floor(this.combo / 8));
+      const pts = bestDiff < 0.08 ? 100 : bestDiff < 0.14 ? 70 : 40;
+      this.score += pts * mult;
+      this.laneFlash[lane] = 180;
+      this.feedbackText = bestDiff < 0.08 ? `PERFEITO! x${mult}` : bestDiff < 0.14 ? `ÓTIMO! x${mult}` : 'BOA!';
+      this.feedbackTimer = 650;
+      audioManager.playSfx(`guitar_hit_${lane}`);
+      if (this.combo > 0 && this.combo % 10 === 0) audioManager.playSfx('combo_chime');
+    } else {
+      this.combo = 0;
+      this.feedbackText = 'OPS!';
+      this.feedbackTimer = 350;
+      audioManager.playSfx('guitar_miss');
+    }
+  }
+
+  public releaseLane(lane: number): void {
+    if (lane >= 0 && lane <= 3) this.lanePressed[lane] = false;
+  }
+
+  public handlePointer(nx: number, ny: number, down: boolean): void {
+    if (!this.active) return;
+    if (this.finished && down) {
+      if (ny >= 340 && ny <= 395) {
+        // Replay
+        void this.start(this.trackId, this.onDone!);
+      } else if (ny >= 275 && ny <= 332) {
+        this.finishAndExit();
+      }
+      return;
+    }
+    if (!down) {
+      this.lanePressed = [false, false, false, false];
+      return;
+    }
+    if (ny >= 150) {
+      const lane = Math.max(0, Math.min(3, Math.floor(nx / 67.5)));
+      this.pressLane(lane);
+    } else if (nx >= 210 && ny <= 32) {
+      // Skip/Finish early button
+      this.finished = true;
+    }
+  }
+
+  public handleKey(key: string, down: boolean): void {
+    if (!this.active) return;
+    const map: Record<string, number> = {
+      d: 0, '1': 0, arrowleft: 0,
+      f: 1, '2': 1, arrowdown: 1,
+      j: 2, '3': 2, arrowup: 2,
+      k: 3, '4': 3, arrowright: 3,
+    };
+    const lane = map[key.toLowerCase()];
+    if (lane !== undefined) {
+      if (down) this.pressLane(lane);
+      else this.releaseLane(lane);
+    } else if (down && (key === 'Enter' || key === ' ') && this.finished) {
+      this.finishAndExit();
+    }
+  }
+
+  private getRank(): 'S' | 'A' | 'B' | 'C' {
+    const acc = this.hits / this.totalNotes;
+    if (acc >= 0.85) return 'S';
+    if (acc >= 0.65) return 'A';
+    if (acc >= 0.4) return 'B';
+    return 'C';
+  }
+
+  private finishAndExit(): void {
+    const cb = this.onDone;
+    const rank = this.getRank();
+    const score = this.score;
+    const trackId = this.trackId;
+    this.stop();
+    cb?.({ completed: true, score, rank, trackId });
+  }
+
+  public update(dtMs: number): void {
+    if (!this.active || this.finished || !this.trackReady) return;
+    const audioT = audioManager.getTrackTime();
+    this.elapsed = audioT > 0.02 ? audioT : this.elapsed + dtMs / 1000;
+
+    for (let i = 0; i < 4; i++) {
+      if (this.laneFlash[i] > 0) this.laneFlash[i] = Math.max(0, this.laneFlash[i] - dtMs);
+    }
+    if (this.feedbackTimer > 0) this.feedbackTimer = Math.max(0, this.feedbackTimer - dtMs);
+
+    for (const n of this.notes) {
+      if (!n.hit && !n.missed && this.elapsed - n.t > 0.24) {
+        n.missed = true;
+        this.combo = 0;
+      }
+      // Sustain bonus while holding
+      if (n.hit && n.dur > 0 && this.lanePressed[n.lane] && this.elapsed >= n.t && this.elapsed <= n.t + n.dur) {
+        this.score += Math.round(dtMs * 0.25);
+      }
+    }
+
+    const dur = this.chart?.durationSec || 60;
+    if (this.elapsed >= dur - 0.35) {
+      this.finished = true;
+    }
+  }
+
+  public render(ctx: CanvasRenderingContext2D, timeMs: number): void {
+    if (!this.active) return;
+
+    // 1. Top Live Band Stage (y: 0..146)
+    ctx.fillStyle = ENDESGA32.bg;
+    ctx.fillRect(0, 0, 270, 480);
+
+    // Pulsing stained-glass beams
+    const bpm = this.chart?.bpm || 84;
+    const beatPulse = 0.1 + 0.12 * Math.max(0, Math.sin((this.elapsed * bpm * Math.PI) / 30));
+    ctx.fillStyle = `rgba(181, 80, 136, ${beatPulse.toFixed(2)})`;
+    ctx.fillRect(10, 18, 120, 128);
+    ctx.fillStyle = `rgba(44, 232, 245, ${beatPulse.toFixed(2)})`;
+    ctx.fillRect(140, 18, 120, 128);
+
+    // Stage floor
+    ctx.fillStyle = ENDESGA32.bark;
+    ctx.fillRect(0, 118, 270, 28);
+    ctx.fillStyle = ENDESGA32.woodDark;
+    ctx.fillRect(0, 118, 270, 3);
+
+    // Band sprites animated on stage!
+    const bandAnimMs = timeMs + this.combo * 12;
+    if (this.trackId === 'astra_garrafa_klein') {
+      drawOverworldCharacter(ctx, 'alvaro_astra', 64, 102, bandAnimMs);
+      drawOverworldCharacter(ctx, 'isabela_astra', 124, 100, bandAnimMs);
+      drawOverworldCharacter(ctx, 'nathalia', 184, 104, bandAnimMs);
+    } else if (this.trackId === 'warpaint_undertow_blue') {
+      drawOverworldCharacter(ctx, 'emily_kokal', 50, 102, bandAnimMs);
+      drawOverworldCharacter(ctx, 'jenny_lee', 105, 102, bandAnimMs);
+      drawOverworldCharacter(ctx, 'stella_mozgawa', 160, 98, bandAnimMs);
+      drawOverworldCharacter(ctx, 'theresa_wayman', 212, 102, bandAnimMs);
+    } else {
+      drawOverworldCharacter(ctx, 'alvaro_astra', 38, 102, bandAnimMs);
+      drawOverworldCharacter(ctx, 'emily_kokal', 92, 102, bandAnimMs);
+      drawOverworldCharacter(ctx, 'jenny_lee', 148, 102, bandAnimMs);
+      drawOverworldCharacter(ctx, 'stella_mozgawa', 206, 98, bandAnimMs);
+    }
+
+    // Header HUD
+    ctx.fillStyle = 'rgba(24,20,37,0.88)';
+    ctx.fillRect(0, 0, 270, 34);
+    ctx.fillStyle = ENDESGA32.gold;
+    ctx.font = '8px PixelUI, monospace';
+    ctx.fillText(this.chart?.title || 'Palco 12/01', 8, 13, 198);
+    ctx.fillStyle = ENDESGA32.cyanGlow;
+    ctx.fillText(`PTS: ${this.score}   COMBO: ${this.combo}x`, 8, 26);
+
+    // Concluir / Pular button
+    ctx.fillStyle = ENDESGA32.panel;
+    ctx.fillRect(212, 6, 52, 20);
+    ctx.strokeStyle = ENDESGA32.mistLight;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(212.5, 6.5, 51, 19);
+    ctx.fillStyle = ENDESGA32.white;
+    ctx.fillText('PULAR', 222, 19);
+
+    // 2. Highway Lanes (y: 146..480)
+    ctx.fillStyle = ENDESGA32.panel;
+    ctx.fillRect(0, 146, 270, 334);
+    for (let l = 0; l < 4; l++) {
+      const lx = l * 67.5;
+      ctx.fillStyle = l % 2 === 0 ? 'rgba(24,20,37,0.5)' : 'rgba(24,20,37,0.35)';
+      ctx.fillRect(lx, 146, 67, 334);
+      ctx.fillStyle = ENDESGA32.slate;
+      ctx.fillRect(lx, 146, 1, 334);
+    }
+
+    // Beat lines
+    const secPerBeat = 60 / bpm;
+    const firstBeat = Math.floor(this.elapsed / secPerBeat);
+    for (let b = firstBeat; b < firstBeat + 8; b++) {
+      const bt = b * secPerBeat;
+      const ny = HIT_Y - (bt - this.elapsed) * SCROLL_SPEED;
+      if (ny >= 146 && ny <= HIT_Y) {
+        ctx.fillStyle = 'rgba(192,203,220,0.18)';
+        ctx.fillRect(0, Math.round(ny), 270, 1);
+      }
+    }
+
+    // Notes
+    for (const n of this.notes) {
+      if (n.hit && n.dur <= 0) continue;
+      const ny = HIT_Y - (n.t - this.elapsed) * SCROLL_SPEED;
+      const tailY = HIT_Y - (n.t + n.dur - this.elapsed) * SCROLL_SPEED;
+      if (tailY > 440 || ny < 140) continue;
+      const cx = Math.round(n.lane * 67.5 + 33.75);
+      const col = LANE_COLORS[n.lane];
+
+      if (n.dur > 0) {
+        const topY = Math.max(146, Math.round(tailY));
+        const botY = Math.min(HIT_Y + 6, Math.round(ny));
+        if (botY > topY) {
+          ctx.fillStyle = col;
+          ctx.fillRect(cx - 5, topY, 10, botY - topY);
+          ctx.fillStyle = ENDESGA32.white;
+          ctx.fillRect(cx - 2, topY, 4, botY - topY);
+        }
+      }
+      if (!n.hit && ny >= 146 && ny <= 435) {
+        ctx.fillStyle = ENDESGA32.bg;
+        ctx.fillRect(cx - 17, Math.round(ny) - 8, 34, 16);
+        ctx.fillStyle = col;
+        ctx.fillRect(cx - 15, Math.round(ny) - 6, 30, 12);
+        ctx.fillStyle = ENDESGA32.white;
+        ctx.fillRect(cx - 11, Math.round(ny) - 3, 22, 4);
+      }
+    }
+
+    // Receptors & Touch Pads (y: 396..480)
+    for (let l = 0; l < 4; l++) {
+      const lx = Math.round(l * 67.5);
+      const col = LANE_COLORS[l];
+      const activePad = this.lanePressed[l] || this.laneFlash[l] > 0;
+      ctx.fillStyle = activePad ? col : ENDESGA32.bg;
+      ctx.fillRect(lx + 4, HIT_Y - 8, 59, 64);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(lx + 4, HIT_Y - 8, 59, 64);
+      ctx.fillStyle = activePad ? ENDESGA32.bg : col;
+      ctx.font = '10px PixelUI, monospace';
+      ctx.fillText(LANE_KEYS[l], lx + 29, HIT_Y + 28);
+    }
+
+    if (this.feedbackTimer > 0) {
+      ctx.fillStyle = ENDESGA32.gold;
+      ctx.font = '10px PixelUI, monospace';
+      ctx.fillText(this.feedbackText, 78, 174);
+    }
+
+    // 3. Result Modal Overlay
+    if (this.finished) {
+      ctx.fillStyle = 'rgba(24, 20, 37, 0.94)';
+      ctx.fillRect(20, 140, 230, 270);
+      ctx.strokeStyle = ENDESGA32.gold;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(20, 140, 230, 270);
+
+      const acc = Math.round((this.hits / this.totalNotes) * 100);
+      const rank = this.getRank();
+      ctx.fillStyle = ENDESGA32.gold;
+      ctx.font = '11px PixelUI, monospace';
+      ctx.fillText('SHOW ENCERRADO!', 58, 168);
+      ctx.fillStyle = ENDESGA32.white;
+      ctx.font = '9px PixelUI, monospace';
+      ctx.fillText(`Pontuação: ${this.score}`, 44, 200);
+      ctx.fillText(`Precisão: ${acc}%`, 44, 220);
+      ctx.fillText(`Maior Combo: ${this.maxCombo}x`, 44, 240);
+      ctx.fillStyle = ENDESGA32.cyanGlow;
+      ctx.font = '12px PixelUI, monospace';
+      ctx.fillText(`RANK ${rank}`, 102, 265);
+
+      ctx.fillStyle = ENDESGA32.seaDeep;
+      ctx.fillRect(42, 282, 186, 44);
+      ctx.strokeStyle = ENDESGA32.cyanGlow;
+      ctx.strokeRect(42, 282, 186, 44);
+      ctx.fillStyle = ENDESGA32.white;
+      ctx.font = '10px PixelUI, monospace';
+      ctx.fillText('CONTINUAR AVENTURA', 54, 309);
+
+      ctx.fillStyle = ENDESGA32.panel;
+      ctx.fillRect(42, 340, 186, 44);
+      ctx.strokeStyle = ENDESGA32.amber;
+      ctx.strokeRect(42, 340, 186, 44);
+      ctx.fillStyle = ENDESGA32.amber;
+      ctx.fillText('TOCAR NOVAMENTE', 64, 367);
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "quando-o-mar-acende-12jan",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "Quando o Mar Acende — 12 de Janeiro: Micro-RPG mobile offline estilo Undertale para Nathália",
   "type": "module",
@@ -15,6 +15,8 @@
     "story:promote": "node scripts/promote-story.mjs",
     "assets:build": "node scripts/build-assets.mjs",
     "assets:check": "node scripts/optimize-media.mjs --check",
+    "audio:build": "python scripts/generate-bgm.py",
+    "audio:import": "node scripts/import-custom-audio.mjs",
     "budget:check": "node scripts/check-budget.mjs",
     "guard:test": "node scripts/test-story-guard.mjs",
     "qa": "node scripts/test-story-guard.mjs && node scripts/compile-story.mjs && node scripts/validate-story-graph.mjs && node scripts/lint-dialogue.mjs && tsc --noEmit && vite build && node scripts/optimize-media.mjs --check && node scripts/check-budget.mjs"

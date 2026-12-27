@@ -18,20 +18,20 @@
       <!-- Title Screen -->
       <section id="title-screen" class="screen active" aria-label="Tela de Início">
         <div class="title-card">
-          <div class="title-badge">12 DE JANEIRO • EDIÇÃO OFFLINE</div>
+          <div class="title-badge">12 DE JANEIRO • EDIÇÃO HD OFFLINE</div>
           <h1>Quando o Mar Acende</h1>
-          <p class="title-sub">Um presente jogável para Nathália</p>
+          <p class="title-sub">Uma aventura de aniversário para Nathália</p>
           <div class="title-offline-pill" id="pwa-status-badge">Preparando modo offline...</div>
           <div class="title-actions">
             <button id="btn-start-game" class="btn-primary" type="button">
               Toque para Iniciar
             </button>
             <button id="btn-open-album" class="btn-secondary hidden" type="button">
-              Álbum da Costa / Rever Cartão 12/01
+              Rever Cartão 12/01 & Festa Livre
             </button>
           </div>
           <p class="title-hint">
-            Dica na praia: jogue com fone ou som ligado; o áudio funciona mesmo com o silencioso do iPhone ativo.
+            Dica na praia: jogue com fone ou som ligado; a trilha funciona mesmo com o silencioso do iPhone ativo.
           </p>
         </div>
       </section>
@@ -39,9 +39,15 @@
       <!-- Game Stage (touch-action: none confined strictly here) -->
       <section id="game-stage" class="screen" aria-label="Palco do Jogo">
         <header id="hud-bar">
-          <span id="hud-zone">Praia — 12/01</span>
+          <div class="hud-left">
+            <span id="hud-zone">Cap. 1 — Praia</span>
+            <span id="hud-objective" class="hud-obj">Explore livremente</span>
+          </div>
           <div class="hud-buttons">
-            <button id="btn-biopedex" class="hud-btn" type="button" aria-label="Abrir Mochila e Biopédex">
+            <button id="btn-camera" class="hud-btn hidden" type="button" aria-label="Abrir Câmera Lagartixa">
+              📷
+            </button>
+            <button id="btn-biopedex" class="hud-btn" type="button" aria-label="Abrir Mochila, Álbum e Recordes">
               Biopédex
             </button>
             <button id="btn-quick-card" class="hud-btn hidden" type="button" aria-label="Rever Cartão 12/01">
@@ -51,7 +57,16 @@
         </header>
 
         <div id="canvas-wrap">
-          <canvas id="game-canvas" width="240" height="426"></canvas>
+          <canvas id="game-canvas" width="270" height="480"></canvas>
+
+          <div id="keepsake-overlay" class="keepsake-overlay hidden" role="dialog" aria-label="Ilustração Desbloqueada">
+            <div class="keepsake-card">
+              <img id="keepsake-img" alt="Ilustração do presente ou foto" />
+              <p id="keepsake-caption"></p>
+              <button id="btn-close-keepsake" class="tool-btn" type="button">Guardar Lembrança</button>
+            </div>
+          </div>
+
           <div id="dialogue-overlay" class="hidden" aria-live="polite">
             <div class="dialogue-box">
               <img id="dlg-portrait" class="dlg-portrait hidden" alt="" />
@@ -64,6 +79,7 @@
           </div>
 
           <div id="battle-ui" class="hidden">
+            <div id="battle-submenu" class="battle-submenu hidden"></div>
             <div id="battle-menu" class="battle-menu">
               <button data-act="FIGHT" class="b-btn b-fight" type="button">FIGHT</button>
               <button data-act="ACT" class="b-btn b-act" type="button">ACT</button>
@@ -136,11 +152,16 @@
         </div>
       </section>
 
-      <!-- Biopédex Modal -->
+      <!-- Biopédex & Album Modal -->
       <dialog id="biopedex-dialog" class="modal-dark">
         <div class="modal-head">
-          <h2>Biopédex & Mochila — Reg. 12/01</h2>
+          <h2>Caderno de Campo — 12/01</h2>
           <button id="btn-close-biopedex" class="modal-close" type="button">Fechar</button>
+        </div>
+        <div class="modal-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="bio" type="button">Biopédex</button>
+          <button class="tab-btn" data-tab="album" type="button">Álbum</button>
+          <button class="tab-btn" data-tab="music" type="button">Palco</button>
         </div>
         <div id="biopedex-content" class="modal-body"></div>
       </dialog>

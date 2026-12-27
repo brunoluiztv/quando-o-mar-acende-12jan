@@ -4,3 +4,5 @@ dist-archive/
 .DS_Store
 *.log
 assets-raw/tmp/
+assets-raw/generated/
+assets-raw/custom-audio/

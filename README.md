@@ -1,6 +1,6 @@
 # Quando o Mar Acende — 12 de Janeiro
 
-Presente de aniversário interativo, 100% offline (PWA Cache-First, ~1.06 MB) em estilo *Undertale* mobile-first, criado para **Nathália** (12/01).
+Presente de aniversário interativo, 100% offline (PWA Cache-First, ~7,1 MB) em estilo Pixel Art HD e *Undertale* com exploração livre em 6 capítulos, *Guitar Hero*, 4 minigames e 9 trilhas estéreo, criado para **Nathália** (12/01).
 
 ## Como Jogar
 1. Abra o link diretamente no **Safari (iOS)** ou **Chrome (Android)** — evite abrir dentro do navegador embutido do WhatsApp/Instagram.

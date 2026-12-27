@@ -161,6 +161,21 @@ body {
   font-size: 11px;
 }
 
+.hud-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hud-obj {
+  font-size: 9px;
+  color: var(--cyan);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .hud-buttons {
   display: flex;
   gap: 6px;
@@ -219,10 +234,10 @@ body {
 }
 
 .dlg-portrait {
-  width: 56px;
-  height: 56px;
+  width: 68px;
+  height: 68px;
   image-rendering: pixelated;
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
   flex-shrink: 0;
 }
 
@@ -368,6 +383,131 @@ body {
   justify-content: center;
   font-size: 11px;
   color: var(--parchment);
+}
+
+#game-stage.fullscreen-stage #touch-controls {
+  display: none;
+}
+
+.keepsake-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(24, 20, 37, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.keepsake-card {
+  width: 100%;
+  max-width: 340px;
+  background: #262b44;
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  padding: 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.keepsake-card img {
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  image-rendering: pixelated;
+}
+
+.keepsake-card p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--parchment);
+  line-height: 1.4;
+}
+
+.battle-submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(24, 20, 37, 0.96);
+  border: 2px solid var(--cyan);
+  border-radius: 6px;
+  padding: 6px;
+}
+
+.b-sub-btn {
+  min-height: 36px;
+  background: #262b44;
+  border: 1px solid var(--border);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 10px;
+  text-align: left;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.b-sub-btn.b-back {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.b-mercy.ready {
+  background: #feae34;
+  color: #181425;
+  border-color: #fee761;
+}
+
+.modal-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.tab-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 4px;
+  background: #262b44;
+  color: var(--border);
+  border: 1px solid var(--slate, #5a6988);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: #124e89;
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.album-item {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px;
+  background: #262b44;
+  text-align: center;
+  font-size: 10px;
+}
+
+.album-item img {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border-radius: 2px;
 }
 
 /* Overworld Touch Controls */

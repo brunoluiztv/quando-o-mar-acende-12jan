@@ -1,5 +1,7 @@
 import { Story } from 'inkjs';
 import storyJson from '../generated/story.ink.json';
+import { BattleKind } from '../battle/battleScene';
+import { MinigameId } from '../minigames/types';
 
 export interface StoryLine {
   text: string;
@@ -11,7 +13,10 @@ export interface StoryLine {
   fx?: string;
   screen?: string;
   zone?: string;
-  battle?: 'soren' | 'balcony' | 'cake';
+  cutscene?: string;
+  keepsake?: string;
+  battle?: BattleKind;
+  minigame?: MinigameId;
   pauseMs: number;
 }
 
@@ -29,6 +34,10 @@ export class InkRunner {
 
   public getVar<T = unknown>(name: string): T {
     return this.story.variablesState[name] as T;
+  }
+
+  public setVar(name: string, val: unknown): void {
+    this.story.variablesState[name] = val;
   }
 
   public jumpToKnot(knot: string): void {
@@ -61,11 +70,25 @@ export class InkRunner {
       else if (key === 'fx') line.fx = val;
       else if (key === 'screen') line.screen = val;
       else if (key === 'zone') line.zone = val;
-      else if (key === 'battle') line.battle = val as 'soren' | 'balcony' | 'cake';
+      else if (key === 'cutscene') line.cutscene = val;
+      else if (key === 'keepsake') line.keepsake = val;
+      else if (key === 'battle') line.battle = val as BattleKind;
+      else if (key === 'minigame') line.minigame = val as MinigameId;
       else if (key === 'pause') line.pauseMs = Number(val) || 0;
     }
 
-    if (!line.text && !line.screen && !line.fx && !line.sfx && !line.bgm && !line.zone && !line.battle) {
+    if (
+      !line.text &&
+      !line.screen &&
+      !line.fx &&
+      !line.sfx &&
+      !line.bgm &&
+      !line.zone &&
+      !line.battle &&
+      !line.minigame &&
+      !line.cutscene &&
+      !line.keepsake
+    ) {
       return this.stepLine();
     }
     return line;

@@ -17,22 +17,48 @@ if (!fs.existsSync(distDir)) {
   process.exit(1);
 }
 
+const IDEAL_BUDGET_KB = 12288;
+const HARD_CEILING_KB = 15360;
+
 const files = walk(distDir).sort((a, b) => b.size - a.size);
 const totalBytes = files.reduce((acc, f) => acc + f.size, 0);
 const totalKB = totalBytes / 1024;
 
+const categories = {
+  audio: 0,
+  sprites: 0,
+  portraits: 0,
+  cutscenes: 0,
+  keepsakes: 0,
+  other: 0,
+};
+
+for (const f of files) {
+  const rel = path.relative(distDir, f.path).replace(/\\/g, '/');
+  if (rel.startsWith('assets/audio/')) categories.audio += f.size;
+  else if (rel.startsWith('assets/sprites/')) categories.sprites += f.size;
+  else if (rel.startsWith('assets/portraits/')) categories.portraits += f.size;
+  else if (rel.startsWith('assets/cutscenes/')) categories.cutscenes += f.size;
+  else if (rel.startsWith('assets/keepsakes/')) categories.keepsakes += f.size;
+  else categories.other += f.size;
+}
+
 console.log(`Total dist/ size: ${totalKB.toFixed(1)} KB (${(totalKB / 1024).toFixed(2)} MB)`);
+console.log('Breakdown by category:');
+for (const [cat, bytes] of Object.entries(categories)) {
+  console.log(`  ${cat.padEnd(10)} ${(bytes / 1024).toFixed(1).padStart(8)} KB`);
+}
 console.log('Top 10 largest files:');
 for (const f of files.slice(0, 10)) {
   console.log(`  ${(f.size / 1024).toFixed(1).padStart(7)} KB  ${path.relative(distDir, f.path)}`);
 }
 
-if (totalKB > 5000) {
-  console.error(`ERROR: Build exceeds hard CI ceiling of 5,000 KB (${totalKB.toFixed(1)} KB)!`);
+if (totalKB > HARD_CEILING_KB) {
+  console.error(`ERROR: Build exceeds hard CI ceiling of ${HARD_CEILING_KB} KB (${totalKB.toFixed(1)} KB)!`);
   process.exit(1);
 }
-if (totalKB > 3500) {
-  console.warn(`WARNING: Build exceeds ideal target of 3,500 KB (${totalKB.toFixed(1)} KB).`);
+if (totalKB > IDEAL_BUDGET_KB) {
+  console.warn(`WARNING: Build exceeds ideal target of ${IDEAL_BUDGET_KB} KB (${totalKB.toFixed(1)} KB).`);
 } else {
-  console.log('✓ Build size is well below the 3,500 KB ideal budget.');
+  console.log(`✓ Build size is within the ${IDEAL_BUDGET_KB} KB (12 MB) ideal offline budget.`);
 }

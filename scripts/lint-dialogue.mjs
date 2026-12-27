@@ -7,15 +7,26 @@ function resolveStoryFile(filename) {
   return path.resolve('content/story/drafts', filename);
 }
 
+function walkTs(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkTs(p, out);
+    else if (entry.name.endsWith('.ts') && !p.includes('generated')) out.push(p);
+  }
+  return out;
+}
+
 const inkText = fs.readFileSync(resolveStoryFile('main.ink'), 'utf8');
 const cartaText = fs.readFileSync(resolveStoryFile('carta-12-jan.json'), 'utf8');
+const srcTexts = walkTs(path.resolve('src')).map((p) => fs.readFileSync(p, 'utf8')).join('\n');
 
-const combined = inkText + '\n' + cartaText + '\n' + fs.readFileSync('index.html', 'utf8');
-if (/veteran[ao]/i.test(combined)) {
+const combined = inkText + '\n' + cartaText + '\n' + fs.readFileSync('index.html', 'utf8') + '\n' + srcTexts;
+if (/veteran[ao]s?/i.test(combined)) {
   console.error('ERROR: Prohibited term "veterana/veterano" found!');
   process.exit(1);
 }
-if (/mar[eé]\s+de\s+qu[oó]rum/i.test(combined)) {
+if (/mar[eé][_\s]+de[_\s]+qu[oó]rum/i.test(combined)) {
   console.error('ERROR: Prohibited artificial term "maré de quórum" found!');
   process.exit(1);
 }

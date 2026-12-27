@@ -1,4 +1,4 @@
-name: Deploy Maré de Quórum to GitHub Pages
+name: Deploy Quando o Mar Acende to GitHub Pages
 
 on:
   push:

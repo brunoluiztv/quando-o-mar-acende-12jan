@@ -9,9 +9,9 @@
    - Respeite rigorosamente as lores originais (ex.: *Treaty Line* impede vampiros em La Push; Ezylryb é *Whiskered Screech Owl* caolho/despenteado; Julieta corta juras pela lua no Ato II Cena 2; Warpaint usa Fender Jaguar 1966 / Precision Bass).
    - **Zero arte chapada:** proibido usar `fillRect` simples ou ovais genéricos como sprite/retrato final, e proibido fundir personagens distintos em um único retrato coletivo.
 5. **Arquitetura Visual & Orçamento Offline:**
-   - Canvas 2D lógico **`240×426 px`** (`ctx.imageSmoothingEnabled = false`, `image-rendering: pixelated`), paleta **Endesga 32** estrita (`0` pixels fora da paleta).
+   - Canvas 2D lógico **`270×480 px`** (`ctx.imageSmoothingEnabled = false`, `image-rendering: pixelated`), Pixel Art HD indexado (`<= 256` cores por asset `.webp` com alfa limpo) mantendo acentos de UI em `#181425`, `#2ce8f5`, `#feae34` e `#fee761`.
    - Zero Three.js / WebGL; envelope e cartão em DOM/CSS 3D + `@panzoom/panzoom`.
-   - Build completo em `dist/` abaixo de **3.500 KB** (teto rígido de CI: `5.000 KB`).
+   - Build completo em `dist/` na faixa de **10–12 MB** (teto rígido de CI: **15.360 KB / 15 MB**).
 6. **Acessibilidade Sob o Sol (WCAG 2.1):**
    - Na caixa `#181425`, use `#F77622` (`6,49:1`) ou `#FEAE34` (`9,71:1`) em texto pequeno (nunca `#E43B44`).
    - No modal **Modo Sol**, use estritamente `#000000` sobre `#FFFFFF` (`21,00:1` AAA).

@@ -2,14 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 
-const PALETTE = JSON.parse(fs.readFileSync('assets-raw/palettes/endesga-32.json', 'utf8')).colors;
-const PALETTE_SET = new Set(
-  PALETTE.map((hex) => {
-    const n = parseInt(hex.slice(1), 16);
-    return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
-  }),
-);
-
 function walk(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -20,27 +12,58 @@ function walk(dir, out = []) {
   return out;
 }
 
-const files = [
-  ...walk('public/assets/cutscenes'),
-  ...walk('public/assets/portraits'),
-  ...walk('public/assets/sprites'),
+const dirs = [
+  'public/assets/cutscenes',
+  'public/assets/keepsakes',
+  'public/assets/portraits',
+  'public/assets/sprites',
 ];
 
-let offPalettePixels = 0;
-for (const file of files) {
-  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] === 0) continue;
-    const key = `${data[i]},${data[i + 1]},${data[i + 2]}`;
-    if (!PALETTE_SET.has(key)) {
-      offPalettePixels++;
-    }
-  }
-  console.log(`✓ ${path.relative(process.cwd(), file)} (${info.width}x${info.height})`);
-}
-
-if (offPalettePixels > 0) {
-  console.error(`ERROR: Found ${offPalettePixels} pixels outside Endesga 32 palette!`);
+const files = dirs.flatMap((d) => walk(d));
+if (files.length === 0) {
+  console.error('ERROR: No .webp pixel-art assets found!');
   process.exit(1);
 }
-console.log(`✓ All ${files.length} WebP pixel-art assets strictly match Endesga 32 (0 off-palette pixels)`);
+
+let errors = 0;
+for (const file of files) {
+  const rel = path.relative(process.cwd(), file).replace(/\\/g, '/');
+  const isSprite = rel.startsWith('public/assets/sprites/');
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+
+  if (info.width <= 0 || info.height <= 0) {
+    console.error(`ERROR: Invalid dimensions in ${rel}`);
+    errors++;
+    continue;
+  }
+
+  const colors = new Set();
+  let dirtyAlpha = 0;
+
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3];
+    if (a === 0) continue;
+    if (isSprite && a !== 255) {
+      dirtyAlpha++;
+    }
+    colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+  }
+
+  if (dirtyAlpha > 0) {
+    console.error(`ERROR: ${rel} has ${dirtyAlpha} semi-transparent sprite pixels (expected binary alpha 0/255)`);
+    errors++;
+  }
+  if (colors.size > 256) {
+    console.error(`ERROR: ${rel} has ${colors.size} unique colors (max 256 indexed HD pixel art)`);
+    errors++;
+  }
+
+  console.log(`✓ ${rel} (${info.width}x${info.height}, ${colors.size} colors)`);
+}
+
+if (errors > 0) {
+  console.error(`ERROR: Media check failed with ${errors} error(s)!`);
+  process.exit(1);
+}
+
+console.log(`✓ All ${files.length} WebP HD pixel-art assets verified (<= 256 indexed colors, clean alpha)`);

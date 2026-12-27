@@ -4,21 +4,29 @@ import { StoryChoice, StoryLine } from '../story/inkRunner';
 const SPEAKER_NAMES: Record<string, string> = {
   narrador: 'Narrador',
   nathalia: 'Nathália',
-  soren: 'Soren (Ga\'Hoole)',
+  soren: "Soren (Ga'Hoole)",
   ezylryb: 'Ezylryb',
   gylfie: 'Gylfie',
+  twilight_coruja: "Twilight (Corujão Bardo)",
   rowlet: 'Rowlet',
+  pikachu: 'Pikachu',
+  eevee: 'Eevee',
   bella: 'Bella Swan',
   edward: 'Edward Cullen',
   jacob: 'Jacob Black',
   alice: 'Alice Cullen',
   charlie: 'Charlie Swan',
-  astra: 'Astra Centauri',
-  warpaint_emily: 'Emily (Warpaint)',
+  alvaro_astra: 'Álvaro (Astra Centauri)',
+  isabela_astra: 'Isabela (Astra Centauri)',
+  warpaint_emily: 'Emily Kokal (Warpaint)',
   warpaint_jenny: 'Jenny Lee (Warpaint)',
+  warpaint_theresa: 'Theresa Wayman (Warpaint)',
+  warpaint_stella: 'Stella Mozgawa (Warpaint)',
   romeu: 'Romeu',
   julieta: 'Julieta',
   mercuccio: 'Mercúcio',
+  lagartixa: 'Lagartixa Diretora',
+  futuro_amigo: 'Futuros Amigos',
   bruno: 'Bruno',
   molly: 'Molly 🐾',
 };
@@ -40,18 +48,26 @@ const PORTRAIT_MAP: Record<string, string> = {
   'soren:sem_elmo': 'assets/portraits/soren_sem_elmo.webp',
   'ezylryb:sabio': 'assets/portraits/ezylryb_sabio.webp',
   'gylfie:estrelas': 'assets/portraits/gylfie_estrelas.webp',
+  'twilight_coruja:bardo': 'assets/portraits/twilight_bardo.webp',
   'rowlet:fofo': 'assets/portraits/rowlet_fofo.webp',
+  'pikachu:faisca': 'assets/portraits/pikachu_faisca.webp',
+  'eevee:fofo': 'assets/portraits/eevee_fofo.webp',
   'bella:ironica': 'assets/portraits/bella_ironica.webp',
   'edward:treaty': 'assets/portraits/edward_treaty.webp',
   'jacob:fogueira': 'assets/portraits/jacob_fogueira.webp',
   'alice:visao': 'assets/portraits/alice_visao.webp',
   'charlie:pai': 'assets/portraits/charlie_pai.webp',
+  'alvaro_astra:poa': 'assets/portraits/alvaro_astra.webp',
+  'isabela_astra:poa': 'assets/portraits/isabela_astra.webp',
+  'warpaint_emily:emily': 'assets/portraits/warpaint_emily.webp',
+  'warpaint_jenny:jenny': 'assets/portraits/warpaint_jennylee.webp',
+  'warpaint_theresa:theresa': 'assets/portraits/warpaint_theresa.webp',
+  'warpaint_stella:stella': 'assets/portraits/warpaint_stella.webp',
   'julieta:afiada': 'assets/portraits/julieta_afiada.webp',
   'romeu:teatral': 'assets/portraits/romeu_teatral.webp',
   'mercuccio:sagaz': 'assets/portraits/mercuccio_sagaz.webp',
-  'astra:poa': 'assets/portraits/astra_poa.webp',
-  'warpaint_emily:emily': 'assets/portraits/warpaint_emily.webp',
-  'warpaint_jenny:jenny': 'assets/portraits/warpaint_jennylee.webp',
+  'lagartixa:diretora': 'assets/portraits/lagartixa_diretora.webp',
+  'futuro_amigo:sorrindo': 'assets/portraits/futuro_amigo.webp',
 };
 
 interface TextSegment {
@@ -141,7 +157,7 @@ export class DialogueBox {
         playVoiceBlip(this.currentVoice);
       }
       this.renderPartial();
-    }, 24);
+    }, 22);
   }
 
   public showChoices(choices: StoryChoice[], onPick: (idx: number) => void): void {
