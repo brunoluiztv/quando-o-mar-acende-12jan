@@ -13,6 +13,19 @@ atlasImg.src = 'assets/sprites/characters_atlas.webp';
 
 const FRAMES = atlasMeta.frames as Record<string, AtlasFrame[]>;
 
+const FALLBACK_KEYS: Record<string, string> = {
+  soren_fly: 'soren_idle',
+  nathalia_dance_down: 'nathalia_idle_down',
+  bico_metal_idle: 'ezylryb_idle',
+  jacob_lobo_idle: 'jacob_idle',
+  caetano_astra_idle: 'alvaro_astra_idle',
+  astra_baterista_idle: 'alvaro_astra_idle',
+  astra_guitarrista_idle: 'alvaro_astra_idle',
+  milena_qeva_idle: 'isabela_astra_idle',
+  conrad_qeva_idle: 'alvaro_astra_idle',
+  vitor_qeva_idle: 'alvaro_astra_idle',
+};
+
 export function drawOverworldCharacter(
   ctx: CanvasRenderingContext2D,
   kind: string,
@@ -23,6 +36,7 @@ export function drawOverworldCharacter(
     opened?: boolean;
     giftIndex?: number;
     moving?: boolean;
+    dance?: boolean;
     dir?: 'down' | 'up' | 'left' | 'right';
     near?: boolean;
     icon?: string;
@@ -34,10 +48,18 @@ export function drawOverworldCharacter(
   const frameIdx = Math.floor(timeMs / (opts.moving ? 130 : 280)) % 4;
 
   let key = `${kind}_idle`;
-  if (kind === 'nathalia') {
+  if (kind === 'nathalia_dance_down' || (kind === 'nathalia' && opts.dance)) {
+    key = 'nathalia_dance_down';
+  } else if (kind === 'nathalia') {
     key = opts.moving ? `nathalia_walk_${dir}` : `nathalia_idle_${dir}`;
-  } else if (!FRAMES[key]) {
-    key = 'prop_generic_idle';
+  } else if (kind === 'soren' && opts.moving) {
+    key = 'soren_fly';
+  } else if (FRAMES[kind]) {
+    key = kind;
+  }
+
+  if (!FRAMES[key]) {
+    key = FALLBACK_KEYS[key] && FRAMES[FALLBACK_KEYS[key]] ? FALLBACK_KEYS[key] : 'prop_generic_idle';
   }
 
   const list = FRAMES[key] || FRAMES.prop_generic_idle;
@@ -68,7 +90,14 @@ export function drawOverworldCharacter(
     ctx.strokeStyle = ENDESGA32.gold;
     ctx.lineWidth = 1;
     ctx.strokeRect(bx + 0.5, by + 0.5, 9, 9);
-    ctx.fillStyle = opts.icon === 'music' ? ENDESGA32.cyanGlow : opts.icon === 'gift' ? ENDESGA32.blossom : ENDESGA32.gold;
+    ctx.fillStyle =
+      opts.icon === 'music'
+        ? ENDESGA32.cyanGlow
+        : opts.icon === 'gift'
+          ? ENDESGA32.blossom
+          : opts.icon === 'camera'
+            ? ENDESGA32.healGreen
+            : ENDESGA32.gold;
     ctx.fillRect(bx + 4, by + 2, 2, 4);
     ctx.fillRect(bx + 4, by + 7, 2, 1);
   }

@@ -19,7 +19,7 @@
     {
       "name": "title",
       "type": "string",
-      "value": "Cap. 3 — Treaty Line, La Push"
+      "value": "Cap. 3 — Linha do Tratado, La Push"
     },
     {
       "name": "bgm",
@@ -1612,7 +1612,7 @@
         {
           "id": 10,
           "name": "lagartixa_npc",
-          "type": "npc",
+          "type": "prop",
           "x": 288,
           "y": 176,
           "width": 16,
@@ -1620,7 +1620,7 @@
           "properties": [
             {
               "name": "sprite",
-              "value": "lagartixa"
+              "value": "tripod_foto"
             },
             {
               "name": "knot",

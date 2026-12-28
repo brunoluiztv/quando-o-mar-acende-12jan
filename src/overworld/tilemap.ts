@@ -328,6 +328,16 @@ export function renderTilemap(
         drawAutotileOverlay(ctx, 'edge_cliff_shadow', cliffMask, x, y);
       }
 
+      // Visible Linha do Tratado carved along sand col 14 in La Push (walkable / solid: false)
+      if (zone.id === 'zona3' && col === 14 && !SOLID_TILES.has(tile)) {
+        ctx.fillStyle = ENDESGA32.woodDark;
+        ctx.fillRect(x + 7, y, 2, 16);
+        ctx.fillStyle = ENDESGA32.mistLight;
+        ctx.fillRect(x + 6, y + (row % 2 === 0 ? 2 : 10), 4, 3);
+        ctx.fillStyle = ENDESGA32.cyanGlow;
+        ctx.fillRect(x + 7, y + (row % 2 === 0 ? 3 : 11), 2, 1);
+      }
+
       if (propsReady) {
         const propName = pickDecorativeProp(zone, tile, row, col, reserved);
         if (propName) {

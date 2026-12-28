@@ -2,20 +2,31 @@ import { ENDESGA32 } from '../engine/palette';
 import { audioManager } from '../audio/audioManager';
 import { MinigameResult } from './types';
 
+interface Ingredient {
+  id: string;
+  label: string;
+  color: string;
+  added: boolean;
+}
+
 export class BiotechLabGame {
   public active = false;
-  private phase: 'calibrate' | 'dispense' | 'done' = 'calibrate';
-  private volumeUl = 80;
-  private wellStates = [false, false, false];
+  private phase: 'mix' | 'agitate' | 'done' = 'mix';
+  private ingredients: Ingredient[] = [];
+  private waveProgress = 0; // 0..3
   private cursorX = 50;
   private cursorDir = 1;
   private onDone: ((res: MinigameResult) => void) | null = null;
 
   public start(onDone: (res: MinigameResult) => void): void {
     this.active = true;
-    this.phase = 'calibrate';
-    this.volumeUl = 80;
-    this.wellStates = [false, false, false];
+    this.phase = 'mix';
+    this.ingredients = [
+      { id: 'mar', label: 'Água do Mar', color: ENDESGA32.seaBright, added: false },
+      { id: 'cultura', label: 'Cultura Azul', color: ENDESGA32.cyanGlow, added: false },
+      { id: 'brisa', label: 'Brisa do Mar', color: ENDESGA32.gold, added: false },
+    ];
+    this.waveProgress = 0;
     this.cursorX = 50;
     this.cursorDir = 1;
     this.onDone = onDone;
@@ -29,17 +40,44 @@ export class BiotechLabGame {
   public handleTap(nx: number, ny: number): void {
     if (!this.active) return;
 
-    if (this.phase === 'calibrate') {
-      if (nx < 135 && ny >= 240 && ny <= 340) {
-        this.volumeUl = Math.max(20, this.volumeUl - 20);
-        audioManager.playSfx('pipette_click');
-      } else if (nx >= 135 && ny >= 240 && ny <= 340) {
-        this.volumeUl = Math.min(260, this.volumeUl + 20);
-        audioManager.playSfx('pipette_click');
-      } else if (ny >= 360) {
-        if (this.volumeUl === 200) {
+    if (this.phase === 'mix') {
+      // 3 ingredient cards across x: 14..256, y: 245..345
+      if (ny >= 240 && ny <= 355) {
+        const idx = Math.max(0, Math.min(2, Math.floor((nx - 14) / 81)));
+        const ing = this.ingredients[idx];
+        if (ing && !ing.added) {
+          ing.added = true;
+          audioManager.playSfx('pipette_click');
+          if (this.ingredients.every((item) => item.added)) {
+            audioManager.playSfx('quorum_chime');
+            this.phase = 'agitate';
+          }
+        }
+        return;
+      }
+      // Or allow tapping any unadded ingredient via confirm area
+      if (ny >= 365) {
+        const next = this.ingredients.find((item) => !item.added);
+        if (next) {
+          next.added = true;
+          audioManager.playSfx('pipette_click');
+          if (this.ingredients.every((item) => item.added)) {
+            audioManager.playSfx('quorum_chime');
+            this.phase = 'agitate';
+          }
+        }
+      }
+      return;
+    }
+
+    if (this.phase === 'agitate') {
+      if (ny >= 260) {
+        if (Math.abs(this.cursorX - 135) <= 42) {
+          this.waveProgress = Math.min(3, this.waveProgress + 1);
           audioManager.playSfx('quorum_chime');
-          this.phase = 'dispense';
+          if (this.waveProgress >= 3) {
+            this.phase = 'done';
+          }
         } else {
           audioManager.playSfx('guitar_miss');
         }
@@ -47,28 +85,7 @@ export class BiotechLabGame {
       return;
     }
 
-    if (this.phase === 'dispense') {
-      if (ny >= 260) {
-        // Check alignment with the 3 wells at x = 68, 135, 202
-        const wellsX = [68, 135, 202];
-        let hitAny = false;
-        for (let i = 0; i < 3; i++) {
-          if (!this.wellStates[i] && Math.abs(this.cursorX - wellsX[i]) <= 22) {
-            this.wellStates[i] = true;
-            hitAny = true;
-            audioManager.playSfx('pipette_click');
-          }
-        }
-        if (!hitAny) audioManager.playSfx('guitar_miss');
-        if (this.wellStates.every(Boolean)) {
-          audioManager.playSfx('quorum_chime');
-          this.phase = 'done';
-        }
-      }
-      return;
-    }
-
-    if (this.phase === 'done' && ny >= 340) {
+    if (this.phase === 'done' && ny >= 320) {
       const cb = this.onDone;
       this.stop();
       cb?.({ completed: true, score: 100, rank: 'S' });
@@ -76,122 +93,175 @@ export class BiotechLabGame {
   }
 
   public update(dtMs: number): void {
-    if (!this.active || this.phase !== 'dispense') return;
-    this.cursorX += this.cursorDir * (dtMs * 0.13);
-    if (this.cursorX >= 224) {
-      this.cursorX = 224;
+    if (!this.active || this.phase !== 'agitate') return;
+    this.cursorX += this.cursorDir * (dtMs * 0.125);
+    if (this.cursorX >= 232) {
+      this.cursorX = 232;
       this.cursorDir = -1;
-    } else if (this.cursorX <= 46) {
-      this.cursorX = 46;
+    } else if (this.cursorX <= 38) {
+      this.cursorX = 38;
       this.cursorDir = 1;
     }
   }
 
   public render(ctx: CanvasRenderingContext2D, timeMs: number): void {
     if (!this.active) return;
+
+    // Night beach backdrop
     ctx.fillStyle = ENDESGA32.bg;
     ctx.fillRect(0, 0, 270, 480);
 
-    // Lab Bench Header
-    ctx.fillStyle = ENDESGA32.panel;
-    ctx.fillRect(14, 18, 242, 62);
+    // Moonlit sea band
+    ctx.fillStyle = ENDESGA32.seaDeep;
+    ctx.fillRect(0, 72, 270, 56);
+    const waveOffset = Math.floor(timeMs / 240) % 16;
+    ctx.fillStyle = ENDESGA32.cyanGlow;
+    for (let x = -16; x < 270; x += 28) {
+      ctx.fillRect(x + waveOffset, 96, 14, 2);
+      ctx.fillRect(x + 10 - waveOffset, 112, 10, 2);
+    }
+
+    // Wooden beach table
+    ctx.fillStyle = ENDESGA32.sandLight;
+    ctx.fillRect(0, 128, 270, 352);
+    ctx.fillStyle = ENDESGA32.woodDark;
+    ctx.fillRect(0, 140, 270, 340);
+    ctx.fillStyle = ENDESGA32.bark;
+    ctx.fillRect(0, 140, 270, 4);
+    ctx.fillRect(0, 224, 270, 3);
+    ctx.fillRect(0, 356, 270, 3);
+
+    // Header
+    ctx.fillStyle = ENDESGA32.bg;
+    ctx.fillRect(10, 10, 250, 54);
     ctx.strokeStyle = ENDESGA32.cyanGlow;
     ctx.lineWidth = 2;
-    ctx.strokeRect(14, 18, 242, 62);
-
+    ctx.strokeRect(10, 10, 250, 54);
     ctx.fillStyle = ENDESGA32.gold;
     ctx.font = '9px PixelUI, monospace';
-    ctx.fillText('BANCADA DE BIOPROCESSOS', 24, 38, 222);
+    ctx.fillText('MESA DE PRAIA — MAR BRILHANTE', 20, 29, 230);
     ctx.fillStyle = ENDESGA32.white;
     ctx.font = '8px PixelUI, monospace';
-    ctx.fillText('Meio Marinho 20 g/L NaCl + AHL', 24, 56, 222);
-    ctx.fillStyle = ENDESGA32.cyanGlow;
-    ctx.fillText('Meta: Aliivibrio fischeri (450–490 nm)', 24, 70, 222);
+    ctx.fillText('Prepare o frasco azul para iluminar a costa!', 20, 49, 230);
 
-    if (this.phase === 'calibrate') {
-      ctx.fillStyle = ENDESGA32.sandLight;
-      ctx.font = '9px PixelUI, monospace';
-      ctx.fillText('PASSO 1: Ajuste a P200 para 200 uL', 24, 120);
+    // Central Glowing Flask
+    const addedCount = this.ingredients.filter((i) => i.added).length;
+    const fx = 109;
+    const fy = 152;
+    ctx.fillStyle = ENDESGA32.bg;
+    ctx.fillRect(fx + 18, fy, 16, 18);
+    ctx.fillRect(fx + 10, fy + 16, 32, 10);
+    ctx.fillRect(fx + 4, fy + 26, 44, 42);
+    ctx.fillStyle = ENDESGA32.mistLight;
+    ctx.fillRect(fx + 20, fy + 2, 12, 16);
+    ctx.fillRect(fx + 12, fy + 18, 28, 8);
+    ctx.fillRect(fx + 6, fy + 28, 40, 38);
 
-      // Volume display box
+    // Liquid layers inside flask
+    if (addedCount >= 1) {
+      ctx.fillStyle = ENDESGA32.seaDeep;
+      ctx.fillRect(fx + 8, fy + 52, 36, 12);
+    }
+    if (addedCount >= 2) {
+      ctx.fillStyle = ENDESGA32.seaBright;
+      ctx.fillRect(fx + 8, fy + 40, 36, 14);
+    }
+    if (addedCount >= 3) {
+      const glow = this.phase === 'done' || Math.sin(timeMs / 180) > 0;
+      ctx.fillStyle = glow ? ENDESGA32.cyanGlow : ENDESGA32.seaBright;
+      ctx.fillRect(fx + 8, fy + 30, 36, 34);
+      ctx.fillStyle = ENDESGA32.white;
+      ctx.fillRect(fx + 14, fy + 36, 4, 4);
+      ctx.fillRect(fx + 32, fy + 44, 3, 3);
+    }
+
+    if (this.phase === 'mix') {
+      ctx.fillStyle = ENDESGA32.bg;
+      ctx.fillRect(14, 224, 242, 20);
+      ctx.fillStyle = ENDESGA32.gold;
+      ctx.font = '8px PixelUI, monospace';
+      ctx.fillText('PASSO 1: Toque nos 3 ingredientes da mesa!', 22, 237, 228);
+
+      for (let i = 0; i < this.ingredients.length; i++) {
+        const ing = this.ingredients[i];
+        const cx = 14 + i * 82;
+        const cy = 252;
+        ctx.fillStyle = ing.added ? ENDESGA32.pineDark : ENDESGA32.panel;
+        ctx.fillRect(cx, cy, 78, 92);
+        ctx.strokeStyle = ing.added ? ENDESGA32.healGreen : ENDESGA32.gold;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cx, cy, 78, 92);
+
+        // Mini bottle / shell icon
+        ctx.fillStyle = ing.color;
+        ctx.fillRect(cx + 26, cy + 16, 26, 28);
+        ctx.fillStyle = ENDESGA32.white;
+        ctx.fillRect(cx + 33, cy + 10, 12, 8);
+        ctx.fillRect(cx + 30, cy + 20, 6, 6);
+
+        ctx.fillStyle = ENDESGA32.white;
+        ctx.font = '8px PixelUI, monospace';
+        ctx.fillText(ing.label, cx + 6, cy + 64, 66);
+        ctx.fillStyle = ing.added ? ENDESGA32.healGreen : ENDESGA32.cyanGlow;
+        ctx.fillText(ing.added ? 'NO FRASCO!' : 'TOCAR', cx + 12, cy + 80, 56);
+      }
+
       ctx.fillStyle = ENDESGA32.panel;
-      ctx.fillRect(72, 145, 126, 66);
-      ctx.strokeStyle = this.volumeUl === 200 ? ENDESGA32.healGreen : ENDESGA32.amber;
-      ctx.strokeRect(72, 145, 126, 66);
-
-      ctx.fillStyle = this.volumeUl === 200 ? ENDESGA32.healGreen : ENDESGA32.gold;
-      ctx.font = '16px PixelUI, monospace';
-      ctx.fillText(`${this.volumeUl} uL`, 100, 186);
-
-      // -20 and +20 buttons
-      ctx.fillStyle = ENDESGA32.slate;
-      ctx.fillRect(24, 245, 102, 76);
-      ctx.strokeStyle = ENDESGA32.mistLight;
-      ctx.strokeRect(24, 245, 102, 76);
+      ctx.fillRect(20, 372, 230, 56);
+      ctx.strokeStyle = ENDESGA32.cyanGlow;
+      ctx.strokeRect(20, 372, 230, 56);
       ctx.fillStyle = ENDESGA32.white;
-      ctx.font = '12px PixelUI, monospace';
-      ctx.fillText('- 20 uL', 45, 290);
-
-      ctx.fillStyle = ENDESGA32.slate;
-      ctx.fillRect(144, 245, 102, 76);
-      ctx.strokeRect(144, 245, 102, 76);
-      ctx.fillStyle = ENDESGA32.white;
-      ctx.fillText('+ 20 uL', 165, 290);
-
-      // Confirm button
-      ctx.fillStyle = this.volumeUl === 200 ? ENDESGA32.seaDeep : ENDESGA32.panel;
-      ctx.fillRect(24, 365, 222, 58);
-      ctx.strokeStyle = this.volumeUl === 200 ? ENDESGA32.cyanGlow : ENDESGA32.slate;
-      ctx.strokeRect(24, 365, 222, 58);
-      ctx.fillStyle = ENDESGA32.white;
-      ctx.font = '10px PixelUI, monospace';
-      ctx.fillText('ASPIRAR 200 uL DE AHL', 46, 399);
-    } else {
-      ctx.fillStyle = ENDESGA32.sandLight;
       ctx.font = '9px PixelUI, monospace';
+      ctx.fillText(`Ingredientes no frasco: ${addedCount}/3`, 48, 405);
+    } else {
+      ctx.fillStyle = ENDESGA32.bg;
+      ctx.fillRect(14, 224, 242, 20);
+      ctx.fillStyle = this.phase === 'done' ? ENDESGA32.cyanGlow : ENDESGA32.gold;
+      ctx.font = '8px PixelUI, monospace';
       ctx.fillText(
         this.phase === 'done'
-          ? 'OPERON luxCDABEG ACESO! (450–490 nm)'
-          : 'PASSO 2: Pipete nos 3 poços!',
+          ? 'MAR BRILHANTE ACESO! Pronto pro Soren!'
+          : `PASSO 2: Agite no brilho central! (${this.waveProgress}/3)`,
         20,
-        118,
-        232,
+        237,
+        230,
       );
 
-      // Moving micropipette tip
-      const px = Math.round(this.cursorX);
-      ctx.fillStyle = ENDESGA32.seaBright;
-      ctx.fillRect(px - 6, 140, 12, 30);
-      ctx.fillStyle = ENDESGA32.white;
-      ctx.fillRect(px - 3, 170, 6, 18);
-      ctx.fillStyle = ENDESGA32.cyanGlow;
-      ctx.fillRect(px - 1, 188, 2, 6);
+      // Wave rhythm bar
+      ctx.fillStyle = ENDESGA32.bg;
+      ctx.fillRect(26, 260, 218, 28);
+      ctx.fillStyle = ENDESGA32.seaDeep;
+      ctx.fillRect(93, 262, 84, 24);
+      ctx.strokeStyle = ENDESGA32.cyanGlow;
+      ctx.strokeRect(93, 262, 84, 24);
 
-      // 3 Culture Wells
-      const wellsX = [68, 135, 202];
-      const pulse = Math.sin(timeMs / 180) > 0;
+      const px = Math.round(this.cursorX);
+      ctx.fillStyle = ENDESGA32.gold;
+      ctx.fillRect(px - 4, 256, 8, 36);
+      ctx.fillStyle = ENDESGA32.white;
+      ctx.fillRect(px - 1, 258, 2, 32);
+
+      // 3 Glowing Shell indicators
       for (let i = 0; i < 3; i++) {
-        const wx = wellsX[i];
-        const lit = this.wellStates[i];
-        ctx.fillStyle = lit ? (pulse ? ENDESGA32.cyanGlow : ENDESGA32.seaBright) : ENDESGA32.panel;
-        ctx.fillRect(wx - 22, 220, 44, 48);
+        const sx = 54 + i * 70;
+        const lit = i < this.waveProgress;
+        ctx.fillStyle = lit ? ENDESGA32.cyanGlow : ENDESGA32.panel;
+        ctx.fillRect(sx, 300, 24, 20);
         ctx.strokeStyle = lit ? ENDESGA32.white : ENDESGA32.mistLight;
-        ctx.strokeRect(wx - 22, 220, 44, 48);
-        ctx.fillStyle = lit ? ENDESGA32.bg : ENDESGA32.mistLight;
-        ctx.font = '8px PixelUI, monospace';
-        ctx.fillText(lit ? 'ACESO!' : `POÇO ${i + 1}`, wx - 16, 248);
+        ctx.strokeRect(sx, 300, 24, 20);
       }
 
       ctx.fillStyle = this.phase === 'done' ? ENDESGA32.seaDeep : ENDESGA32.panel;
-      ctx.fillRect(24, 345, 222, 74);
+      ctx.fillRect(20, 344, 230, 74);
       ctx.strokeStyle = this.phase === 'done' ? ENDESGA32.gold : ENDESGA32.cyanGlow;
-      ctx.strokeRect(24, 345, 222, 74);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(20, 344, 230, 74);
       ctx.fillStyle = ENDESGA32.white;
       ctx.font = '10px PixelUI, monospace';
       ctx.fillText(
-        this.phase === 'done' ? 'LEVAR KIT PARA O SOREN' : 'TOQUE AQUI P/ DISPENSAR',
-        42,
-        388,
+        this.phase === 'done' ? 'LEVAR FRASCO AO SOREN' : 'TOQUE P/ AGITAR NA ONDA!',
+        38,
+        386,
       );
     }
   }

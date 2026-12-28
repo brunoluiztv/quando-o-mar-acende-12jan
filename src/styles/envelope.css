@@ -1,5 +1,5 @@
 #envelope-overlay {
-  background: radial-gradient(circle at 50% 35%, #262b44 0%, #181425 85%);
+  background: radial-gradient(circle at 50% 35%, #124e89 0%, #181425 78%);
   padding: 14px;
   justify-content: center;
   align-items: center;
@@ -27,18 +27,18 @@
 .env-back {
   position: absolute;
   inset: 0;
-  background: #c28569;
-  border: 2px solid #733e39;
+  background: #124e89;
+  border: 2px solid #2ce8f5;
   border-radius: 6px;
 }
 
 .env-front {
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, #ead4aa 0%, #e4a672 100%);
-  border: 2px solid #733e39;
+  background: linear-gradient(135deg, #181425 0%, #124e89 65%, #262b44 100%);
+  border: 2px solid #2ce8f5;
   border-radius: 6px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 26px rgba(44, 232, 245, 0.25), 0 10px 24px rgba(0, 0, 0, 0.65);
 }
 
 .env-flap {
@@ -47,12 +47,12 @@
   left: 0;
   right: 0;
   height: 102px;
-  background: #e4a672;
+  background: linear-gradient(180deg, #262b44 0%, #124e89 100%);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
   transform-origin: top center;
   transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 3;
-  border-top: 2px solid #733e39;
+  border-top: 2px solid #2ce8f5;
 }
 
 .envelope-3d.opened .env-flap {
@@ -69,7 +69,7 @@
   height: 96px;
   border-radius: 50%;
   border: 3px solid #fee761;
-  background: radial-gradient(circle at 35% 30%, #e43b44 0%, #a22633 70%, #733e39 100%);
+  background: radial-gradient(circle at 35% 30%, #2ce8f5 0%, #124e89 62%, #181425 100%);
   color: #fee761;
   font-family: 'BelleEpoque', Georgia, serif;
   display: flex;
@@ -77,7 +77,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 18px rgba(44, 232, 245, 0.55), 0 6px 14px rgba(0, 0, 0, 0.6);
   transition: transform 0.25s ease, opacity 0.3s ease;
 }
 
@@ -90,6 +90,7 @@
   font-family: 'PixelUI', sans-serif;
   font-size: 8px;
   margin-top: 3px;
+  color: #ffffff;
 }
 
 .wax-seal.cracked {
@@ -98,7 +99,7 @@
   pointer-events: none;
 }
 
-/* Digital Belle Époque Calligraphic Card */
+/* Digital Nocturnal Bioluminescent Mar Brilhante Card */
 .card-viewport {
   width: 100%;
   flex: 1;
@@ -107,9 +108,10 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  border: 1px solid rgba(234, 212, 170, 0.35);
+  border: 1px solid rgba(44, 232, 245, 0.45);
   border-radius: 8px;
-  background: rgba(24, 20, 37, 0.5);
+  background: rgba(24, 20, 37, 0.72);
+  box-shadow: inset 0 0 24px rgba(44, 232, 245, 0.16);
   padding: 8px;
 }
 
@@ -139,11 +141,11 @@
   inset: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  background: linear-gradient(165deg, #f5e9cf 0%, #ead4aa 60%, #e4c690 100%);
-  color: #261b18;
+  background: linear-gradient(165deg, #181425 0%, #124e89 58%, #181425 100%);
+  color: #ffffff;
   border-radius: 10px;
   padding: 12px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 24px rgba(44, 232, 245, 0.32), 0 12px 30px rgba(0, 0, 0, 0.7);
   font-family: 'BelleEpoque', Georgia, serif;
 }
 
@@ -154,8 +156,8 @@
 .belle-border {
   width: 100%;
   height: 100%;
-  border: 2px solid #733e39;
-  outline: 1px solid #b86f50;
+  border: 2px solid #2ce8f5;
+  outline: 1px solid #fee761;
   outline-offset: -5px;
   border-radius: 6px;
   padding: 14px 12px;
@@ -163,6 +165,7 @@
   flex-direction: column;
   justify-content: center;
   overflow-y: auto;
+  background: radial-gradient(circle at 80% 18%, rgba(44, 232, 245, 0.12) 0%, transparent 55%);
 }
 
 .card-front .belle-border {
@@ -186,7 +189,7 @@
   font-size: 13px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #733e39;
+  color: #2ce8f5;
   margin-bottom: 10px;
 }
 
@@ -194,14 +197,15 @@
   margin: 0 0 8px;
   font-size: 30px;
   font-style: italic;
-  color: #181425;
+  color: #ffffff;
+  text-shadow: 0 0 12px rgba(44, 232, 245, 0.5);
 }
 
 .card-subtitle {
   margin: 0 0 18px;
   font-size: 15px;
   font-style: italic;
-  color: #3e2731;
+  color: #ead4aa;
 }
 
 .card-filigree-art {
@@ -219,12 +223,13 @@
 .card-filigree {
   font-size: 18px;
   margin-bottom: 18px;
+  color: #fee761;
 }
 
 .card-badge {
   font-size: 11px;
-  color: #733e39;
-  border-top: 1px solid #b86f50;
+  color: #fee761;
+  border-top: 1px solid rgba(44, 232, 245, 0.45);
   padding-top: 8px;
 }
 
@@ -241,31 +246,77 @@
   font-weight: 700;
   font-style: italic;
   font-size: 16px;
+  color: #fee761;
 }
 
+.letter-paragraphs,
 .letter-paragraphs p {
   margin: 0 0 7px;
+  color: #ffffff;
 }
 
 .letter-closing {
   margin: 6px 0 2px;
   font-style: italic;
+  color: #ead4aa;
 }
 
 .letter-signature {
-  margin: 0 0 6px;
-  font-size: 20px;
-  font-weight: 700;
-  font-style: italic;
-  color: #a22633;
+  margin: 2px 0 6px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+}
+
+.handwritten-signature-svg {
+  width: 174px;
+  height: 36px;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 0 6px rgba(44, 232, 245, 0.38));
+}
+
+.modal-sun .handwritten-signature-svg {
+  width: 196px;
+  height: 40px;
+  margin-top: 4px;
+  filter: none;
+}
+
+.letter-ps-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px dashed rgba(44, 232, 245, 0.45);
+  padding-top: 6px;
 }
 
 .letter-ps {
   margin: 0;
   font-size: 11.5px;
-  color: #3e2731;
-  border-top: 1px dashed #b86f50;
-  padding-top: 6px;
+  color: #ead4aa;
+  flex: 1;
+}
+
+.molly-paw-stamp {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px dashed #fee761;
+  background: rgba(24, 20, 37, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-10deg);
+  box-shadow: 0 0 10px rgba(254, 231, 97, 0.35);
+}
+
+.molly-paw-stamp svg {
+  width: 24px;
+  height: 24px;
+  display: block;
 }
 
 .card-toolbar {
@@ -277,9 +328,9 @@
 
 .tool-btn {
   min-height: 44px;
-  border: 1px solid var(--parchment);
+  border: 1px solid #2ce8f5;
   background: #262b44;
-  color: var(--parchment);
+  color: #ffffff;
   font-family: 'PixelUI', sans-serif;
   font-size: 10px;
   border-radius: 6px;
@@ -296,7 +347,7 @@
 .tool-party {
   grid-column: span 2;
   background: #124e89;
-  border-color: var(--cyan);
-  color: var(--cyan);
+  border-color: #fee761;
+  color: #fee761;
   font-weight: 700;
 }

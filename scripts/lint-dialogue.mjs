@@ -35,6 +35,38 @@ if (/destinazione\s+proxima/i.test(combined)) {
   process.exit(1);
 }
 
+const storyCombined = inkText + '\n' + cartaText;
+if (/feliz\s+(dia\s+)?12\s+de\s+janeiro/i.test(storyCombined)) {
+  console.error('ERROR: Prohibited greeting "Feliz [dia] 12 de janeiro" found in story/carta! Use "Feliz aniversário".');
+  process.exit(1);
+}
+if (
+  /quase\s+nunca\s+faz\s+festa/i.test(storyCombined) ||
+  /n[aã]o\s+fazia\s+festa\s+desde\s+crian[cç]a/i.test(storyCombined) ||
+  /nunca\s+esteve\s+sozinha/i.test(storyCombined) ||
+  /anivers[aá]rio\s+sozinha/i.test(storyCombined) ||
+  /passa(r|ndo)?\s+anivers[aá]rios?\s+sozinha/i.test(storyCombined)
+) {
+  console.error('ERROR: Prohibited loneliness / no-birthday-party-since-childhood phrase found in story/carta!');
+  process.exit(1);
+}
+if (/\bSAVE\s+POINT\b/i.test(storyCombined)) {
+  console.error('ERROR: Untranslated "SAVE POINT" found in story/carta! Use "Ponto de Memória".');
+  process.exit(1);
+}
+if (/\bTREATY\s+LINE\b/i.test(storyCombined)) {
+  console.error('ERROR: Untranslated "Treaty Line" found in story/carta! Use "Linha do Tratado".');
+  process.exit(1);
+}
+if (/\b(FIGHT|ACT|ITEM|MERCY)\b/.test(storyCombined)) {
+  console.error('ERROR: Untranslated English battle menu word (FIGHT/ACT/ITEM/MERCY) found in story/carta!');
+  process.exit(1);
+}
+if (/\bReset\s+Zoom\b/i.test(storyCombined)) {
+  console.error('ERROR: Untranslated "Reset Zoom" found in story/carta!');
+  process.exit(1);
+}
+
 let errors = 0;
 const lines = inkText.split(/\r?\n/);
 lines.forEach((line, idx) => {
@@ -62,4 +94,4 @@ if (errors > 0) {
   process.exit(1);
 }
 
-console.log('✓ Editorial & mobile dialogue linter passed (0 "veterana", 0 "Destinazione Proxima", all lines <= 135 visible chars)');
+console.log('✓ Editorial & mobile dialogue linter passed (0 prohibited terms/phrases, 0 untranslated leftovers, all lines <= 135 visible chars)');

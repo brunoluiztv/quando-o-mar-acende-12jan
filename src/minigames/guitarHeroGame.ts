@@ -1,7 +1,7 @@
 import { ENDESGA32 } from '../engine/palette';
 import { audioManager } from '../audio/audioManager';
 import { drawOverworldCharacter } from '../overworld/sprites';
-import { MinigameResult } from './types';
+import { MinigameResult, StageMode } from './types';
 
 interface ChartNote {
   t: number;
@@ -26,13 +26,65 @@ const LANE_COLORS = [
   ENDESGA32.blossom,
   ENDESGA32.gold,
 ];
-const LANE_KEYS = ['D', 'F', 'J', 'K'];
+const PLAY_KEYS = ['D', 'F', 'J', 'K'];
+const DANCE_KEYS = ['←', '↓', '↑', '→'];
 const HIT_Y = 408;
 const SCROLL_SPEED = 165; // px per second
+
+const STAGE_BANDS: Record<string, Array<{ sprite: string; x: number; y: number }>> = {
+  astra_garrafa_klein: [
+    { sprite: 'alvaro_astra', x: 18, y: 100 },
+    { sprite: 'isabela_astra', x: 66, y: 98 },
+    { sprite: 'caetano_astra', x: 114, y: 100 },
+    { sprite: 'astra_baterista', x: 162, y: 96 },
+    { sprite: 'astra_guitarrista', x: 210, y: 100 },
+  ],
+  pier_jam_pelas_maos: [
+    { sprite: 'alvaro_astra', x: 18, y: 100 },
+    { sprite: 'isabela_astra', x: 66, y: 98 },
+    { sprite: 'caetano_astra', x: 114, y: 100 },
+    { sprite: 'astra_baterista', x: 162, y: 96 },
+    { sprite: 'astra_guitarrista', x: 210, y: 100 },
+  ],
+  qeva_anjo_azul: [
+    { sprite: 'milena_qeva', x: 54, y: 100 },
+    { sprite: 'conrad_qeva', x: 122, y: 100 },
+    { sprite: 'vitor_qeva', x: 190, y: 98 },
+  ],
+  qeva_tempo_maos: [
+    { sprite: 'milena_qeva', x: 54, y: 100 },
+    { sprite: 'conrad_qeva', x: 122, y: 100 },
+    { sprite: 'vitor_qeva', x: 190, y: 98 },
+  ],
+  warpaint_undertow_blue: [
+    { sprite: 'emily_kokal', x: 34, y: 100 },
+    { sprite: 'jenny_lee', x: 94, y: 100 },
+    { sprite: 'stella_mozgawa', x: 154, y: 96 },
+    { sprite: 'theresa_wayman', x: 214, y: 100 },
+  ],
+  warpaint_undertow: [
+    { sprite: 'emily_kokal', x: 34, y: 100 },
+    { sprite: 'jenny_lee', x: 94, y: 100 },
+    { sprite: 'stella_mozgawa', x: 154, y: 96 },
+    { sprite: 'theresa_wayman', x: 214, y: 100 },
+  ],
+};
+
+function buildFallbackNotes(bpm: number, durationSec: number): ChartNote[] {
+  const step = 60 / Math.max(60, bpm);
+  const notes: ChartNote[] = [];
+  let idx = 0;
+  for (let t = 1.8; t < Math.min(durationSec - 2, 75); t += step) {
+    notes.push({ t: Number(t.toFixed(2)), lane: idx % 4, dur: idx % 5 === 0 ? 0.4 : 0 });
+    idx++;
+  }
+  return notes;
+}
 
 export class GuitarHeroGame {
   public active = false;
   private trackId = 'astra_garrafa_klein';
+  private mode: StageMode = 'play';
   private chart: ChartData | null = null;
   private notes: ChartNote[] = [];
   private lanePressed = [false, false, false, false];
@@ -49,8 +101,16 @@ export class GuitarHeroGame {
   private trackReady = false;
   private onDone: ((res: MinigameResult) => void) | null = null;
 
-  public async start(trackId: string, onDone: (res: MinigameResult) => void): Promise<void> {
+  public async start(
+    trackId: string,
+    modeOrOnDone: StageMode | ((res: MinigameResult) => void),
+    maybeOnDone?: (res: MinigameResult) => void,
+  ): Promise<void> {
+    const mode: StageMode = typeof modeOrOnDone === 'string' ? modeOrOnDone : 'play';
+    const onDone = typeof modeOrOnDone === 'function' ? modeOrOnDone : maybeOnDone!;
+
     this.trackId = trackId;
+    this.mode = mode;
     this.active = true;
     this.finished = false;
     this.trackReady = false;
@@ -59,7 +119,7 @@ export class GuitarHeroGame {
     this.maxCombo = 0;
     this.hits = 0;
     this.elapsed = 0;
-    this.feedbackText = 'TOQUE NAS PISTAS!';
+    this.feedbackText = mode === 'dance' ? 'SIGA AS SETAS E DANCE!' : 'TOQUE NAS PISTAS!';
     this.feedbackTimer = 1400;
     this.lanePressed = [false, false, false, false];
     this.laneFlash = [0, 0, 0, 0];
@@ -69,21 +129,47 @@ export class GuitarHeroGame {
       const res = await fetch('assets/audio/tracks.json');
       const json = await res.json();
       const chart = json.guitarHero?.[trackId] as ChartData | undefined;
-      if (chart) {
+      if (chart && Array.isArray(chart.notes) && chart.notes.length > 0) {
         this.chart = chart;
         this.notes = chart.notes.map((n) => ({ ...n, hit: false, missed: false }));
         this.totalNotes = Math.max(1, this.notes.length);
+      } else {
+        const meta = audioManager.getTrackMeta(trackId);
+        this.chart = {
+          id: trackId,
+          title: `${meta.artist} — ${meta.title}`,
+          subtitle: meta.artist,
+          bpm: 92,
+          durationSec: 60,
+          notes: buildFallbackNotes(92, 60),
+        };
+        this.notes = this.chart.notes.map((n) => ({ ...n, hit: false, missed: false }));
+        this.totalNotes = Math.max(1, this.notes.length);
       }
     } catch {
-      this.chart = null;
-      this.notes = [];
+      const meta = audioManager.getTrackMeta(trackId);
+      this.chart = {
+        id: trackId,
+        title: `${meta.artist} — ${meta.title}`,
+        subtitle: meta.artist,
+        bpm: 92,
+        durationSec: 60,
+        notes: buildFallbackNotes(92, 60),
+      };
+      this.notes = this.chart.notes.map((n) => ({ ...n, hit: false, missed: false }));
+      this.totalNotes = Math.max(1, this.notes.length);
     }
 
-    await audioManager.playBgm(this.trackId, false, () => {
-      if (this.active && !this.finished) {
-        this.finished = true;
-      }
-    });
+    await audioManager.playBgm(
+      this.trackId,
+      false,
+      () => {
+        if (this.active && !this.finished) {
+          this.finished = true;
+        }
+      },
+      true,
+    );
     this.trackReady = true;
   }
 
@@ -138,8 +224,7 @@ export class GuitarHeroGame {
     if (!this.active) return;
     if (this.finished && down) {
       if (ny >= 340 && ny <= 395) {
-        // Replay
-        void this.start(this.trackId, this.onDone!);
+        void this.start(this.trackId, this.mode, this.onDone!);
       } else if (ny >= 275 && ny <= 332) {
         this.finishAndExit();
       }
@@ -153,7 +238,6 @@ export class GuitarHeroGame {
       const lane = Math.max(0, Math.min(3, Math.floor(nx / 67.5)));
       this.pressLane(lane);
     } else if (nx >= 210 && ny <= 32) {
-      // Skip/Finish early button
       this.finished = true;
     }
   }
@@ -188,14 +272,15 @@ export class GuitarHeroGame {
     const rank = this.getRank();
     const score = this.score;
     const trackId = this.trackId;
+    const mode = this.mode;
     this.stop();
-    cb?.({ completed: true, score, rank, trackId });
+    cb?.({ completed: true, score, rank, trackId, mode });
   }
 
   public update(dtMs: number): void {
     if (!this.active || this.finished || !this.trackReady) return;
     const audioT = audioManager.getTrackTime();
-    this.elapsed = audioT > 0.02 ? audioT : this.elapsed + dtMs / 1000;
+    this.elapsed = !audioManager.isPaused && audioT > 0.02 ? audioT : this.elapsed + (audioManager.isPaused ? 0 : dtMs / 1000);
 
     for (let i = 0; i < 4; i++) {
       if (this.laneFlash[i] > 0) this.laneFlash[i] = Math.max(0, this.laneFlash[i] - dtMs);
@@ -207,7 +292,6 @@ export class GuitarHeroGame {
         n.missed = true;
         this.combo = 0;
       }
-      // Sustain bonus while holding
       if (n.hit && n.dur > 0 && this.lanePressed[n.lane] && this.elapsed >= n.t && this.elapsed <= n.t + n.dur) {
         this.score += Math.round(dtMs * 0.25);
       }
@@ -226,7 +310,6 @@ export class GuitarHeroGame {
     ctx.fillStyle = ENDESGA32.bg;
     ctx.fillRect(0, 0, 270, 480);
 
-    // Pulsing stained-glass beams
     const bpm = this.chart?.bpm || 84;
     const beatPulse = 0.1 + 0.12 * Math.max(0, Math.sin((this.elapsed * bpm * Math.PI) / 30));
     ctx.fillStyle = `rgba(181, 80, 136, ${beatPulse.toFixed(2)})`;
@@ -240,22 +323,23 @@ export class GuitarHeroGame {
     ctx.fillStyle = ENDESGA32.woodDark;
     ctx.fillRect(0, 118, 270, 3);
 
-    // Band sprites animated on stage!
+    // Band sprites animated on stage without clipping
     const bandAnimMs = timeMs + this.combo * 12;
-    if (this.trackId === 'astra_garrafa_klein') {
-      drawOverworldCharacter(ctx, 'alvaro_astra', 64, 102, bandAnimMs);
-      drawOverworldCharacter(ctx, 'isabela_astra', 124, 100, bandAnimMs);
-      drawOverworldCharacter(ctx, 'nathalia', 184, 104, bandAnimMs);
-    } else if (this.trackId === 'warpaint_undertow_blue') {
-      drawOverworldCharacter(ctx, 'emily_kokal', 50, 102, bandAnimMs);
-      drawOverworldCharacter(ctx, 'jenny_lee', 105, 102, bandAnimMs);
-      drawOverworldCharacter(ctx, 'stella_mozgawa', 160, 98, bandAnimMs);
-      drawOverworldCharacter(ctx, 'theresa_wayman', 212, 102, bandAnimMs);
-    } else {
-      drawOverworldCharacter(ctx, 'alvaro_astra', 38, 102, bandAnimMs);
-      drawOverworldCharacter(ctx, 'emily_kokal', 92, 102, bandAnimMs);
-      drawOverworldCharacter(ctx, 'jenny_lee', 148, 102, bandAnimMs);
-      drawOverworldCharacter(ctx, 'stella_mozgawa', 206, 98, bandAnimMs);
+    const bandMembers = STAGE_BANDS[this.trackId] || STAGE_BANDS.astra_garrafa_klein;
+    for (const member of bandMembers) {
+      drawOverworldCharacter(
+        ctx,
+        member.sprite,
+        member.x,
+        this.mode === 'dance' ? member.y - 10 : member.y,
+        bandAnimMs,
+        { moving: true },
+      );
+    }
+
+    // In dance mode, Nathália dances centered at x = 127
+    if (this.mode === 'dance') {
+      drawOverworldCharacter(ctx, 'nathalia_dance_down', 127, 108, bandAnimMs, { moving: true });
     }
 
     // Header HUD
@@ -265,9 +349,13 @@ export class GuitarHeroGame {
     ctx.font = '8px PixelUI, monospace';
     ctx.fillText(this.chart?.title || 'Palco 12/01', 8, 13, 198);
     ctx.fillStyle = ENDESGA32.cyanGlow;
-    ctx.fillText(`PTS: ${this.score}   COMBO: ${this.combo}x`, 8, 26);
+    ctx.fillText(
+      `${this.mode === 'dance' ? '💃' : '🎸'} PTS: ${this.score}   COMBO: ${this.combo}x`,
+      8,
+      26,
+    );
 
-    // Concluir / Pular button
+    // Pular button
     ctx.fillStyle = ENDESGA32.panel;
     ctx.fillRect(212, 6, 52, 20);
     ctx.strokeStyle = ENDESGA32.mistLight;
@@ -287,7 +375,6 @@ export class GuitarHeroGame {
       ctx.fillRect(lx, 146, 1, 334);
     }
 
-    // Beat lines
     const secPerBeat = 60 / bpm;
     const firstBeat = Math.floor(this.elapsed / secPerBeat);
     for (let b = firstBeat; b < firstBeat + 8; b++) {
@@ -299,7 +386,9 @@ export class GuitarHeroGame {
       }
     }
 
-    // Notes
+    const labels = this.mode === 'dance' ? DANCE_KEYS : PLAY_KEYS;
+
+    // Notes (or Dance Arrows in dance mode)
     for (const n of this.notes) {
       if (n.hit && n.dur <= 0) continue;
       const ny = HIT_Y - (n.t - this.elapsed) * SCROLL_SPEED;
@@ -323,12 +412,18 @@ export class GuitarHeroGame {
         ctx.fillRect(cx - 17, Math.round(ny) - 8, 34, 16);
         ctx.fillStyle = col;
         ctx.fillRect(cx - 15, Math.round(ny) - 6, 30, 12);
-        ctx.fillStyle = ENDESGA32.white;
-        ctx.fillRect(cx - 11, Math.round(ny) - 3, 22, 4);
+        if (this.mode === 'dance') {
+          ctx.fillStyle = ENDESGA32.bg;
+          ctx.font = '10px PixelUI, monospace';
+          ctx.fillText(labels[n.lane], cx - 5, Math.round(ny) + 4);
+        } else {
+          ctx.fillStyle = ENDESGA32.white;
+          ctx.fillRect(cx - 11, Math.round(ny) - 3, 22, 4);
+        }
       }
     }
 
-    // Receptors & Touch Pads (y: 396..480)
+    // Receptors & Touch Pads
     for (let l = 0; l < 4; l++) {
       const lx = Math.round(l * 67.5);
       const col = LANE_COLORS[l];
@@ -339,8 +434,8 @@ export class GuitarHeroGame {
       ctx.lineWidth = 2;
       ctx.strokeRect(lx + 4, HIT_Y - 8, 59, 64);
       ctx.fillStyle = activePad ? ENDESGA32.bg : col;
-      ctx.font = '10px PixelUI, monospace';
-      ctx.fillText(LANE_KEYS[l], lx + 29, HIT_Y + 28);
+      ctx.font = '11px PixelUI, monospace';
+      ctx.fillText(labels[l], lx + 28, HIT_Y + 28);
     }
 
     if (this.feedbackTimer > 0) {
@@ -361,7 +456,7 @@ export class GuitarHeroGame {
       const rank = this.getRank();
       ctx.fillStyle = ENDESGA32.gold;
       ctx.font = '11px PixelUI, monospace';
-      ctx.fillText('SHOW ENCERRADO!', 58, 168);
+      ctx.fillText(this.mode === 'dance' ? 'DANÇA ENCERRADA!' : 'SHOW ENCERRADO!', 54, 168);
       ctx.fillStyle = ENDESGA32.white;
       ctx.font = '9px PixelUI, monospace';
       ctx.fillText(`Pontuação: ${this.score}`, 44, 200);
@@ -384,7 +479,7 @@ export class GuitarHeroGame {
       ctx.strokeStyle = ENDESGA32.amber;
       ctx.strokeRect(42, 340, 186, 44);
       ctx.fillStyle = ENDESGA32.amber;
-      ctx.fillText('TOCAR NOVAMENTE', 64, 367);
+      ctx.fillText(this.mode === 'dance' ? 'DANÇAR NOVAMENTE' : 'TOCAR NOVAMENTE', 56, 367);
     }
   }
 }

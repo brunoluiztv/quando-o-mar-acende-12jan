@@ -4,7 +4,7 @@
     {
       "id": "cap1_praia_restinga",
       "filename": "cap1_praia_restinga.png",
-      "aspectRatio": "3:2",
+      "aspectRatio": "9:16",
       "cols": 1,
       "rows": 1,
       "slots": [
@@ -15,7 +15,7 @@
     {
       "id": "cap2_penhasco_gahoole",
       "filename": "cap2_penhasco_gahoole.png",
-      "aspectRatio": "3:2",
+      "aspectRatio": "9:16",
       "cols": 1,
       "rows": 1,
       "slots": [
@@ -26,7 +26,7 @@
     {
       "id": "cap3_lapush_bioluminescencia",
       "filename": "cap3_lapush_bioluminescencia.png",
-      "aspectRatio": "3:2",
+      "aspectRatio": "9:16",
       "cols": 1,
       "rows": 1,
       "slots": [
@@ -37,7 +37,7 @@
     {
       "id": "cap4_palco_bandas",
       "filename": "cap4_palco_bandas.png",
-      "aspectRatio": "3:2",
+      "aspectRatio": "9:16",
       "cols": 1,
       "rows": 1,
       "slots": [
@@ -48,7 +48,7 @@
     {
       "id": "cap_lotr_terra_media",
       "filename": "cap_lotr_terra_media.png",
-      "aspectRatio": "3:2",
+      "aspectRatio": "9:16",
       "cols": 1,
       "rows": 1,
       "slots": [
@@ -59,7 +59,7 @@
     {
       "id": "cap5_verona_sacada",
       "filename": "cap5_verona_sacada",
-      "aspectRatio": "3:2",
+      "aspectRatio": "9:16",
       "cols": 1,
       "rows": 1,
       "slots": [
@@ -70,13 +70,13 @@
     {
       "id": "cap6_pier_12jan",
       "filename": "cap6_pier_12jan.png",
-      "aspectRatio": "3:2",
+      "aspectRatio": "9:16",
       "cols": 1,
       "rows": 1,
       "slots": [
         "cap6_pier_12jan"
       ],
-      "prompt": "Authentic 16-bit GBA pixel art finale cutscene illustration, 3:2 aspect ratio, crisp pixel grid, strict Endesga-32 color palette, zero blur, zero anti-aliasing, zero text. A grand weathered coastal wooden pier with brass lanterns extending over dark ocean waves glowing with electric #2ce8f5 bioluminescence, beneath a starry #181425 night sky and a distant coastal lighthouse sweeping a warm #fee761 golden beam across the water. In the center of the pier deck, a festive wooden table holds a cream-and-berry birthday cake (#ead4aa/#f6757a) lit by glowing #2ce8f5 cyan-blue candles casting dual cyan and warm amber rim light. Smiling warmly beside the cake is Bruno (young Brazilian man with curly dark-brown hair, rectangular glasses, red hoodie #e43b44 with cute white cat print on chest, red sneakers), accompanied by Molly, a sleek short-haired black Bombay cat rendered with #262b44/#3a4466/#5a6988 satin fur shading and crisp #fee761 golden rim light so her silhouette pops cleanly against the night, huge vivid golden-yellow eyes, and red collar #e43b44. Across from them, Nathalia (straight dark-brown hair, warm joyful birthday smile) celebrates alongside Soren (white Barn Owl with heart-shaped face and silver Ga'Hoole helm) and cheering friends with warm camaraderie."
+      "prompt": "Authentic 16-bit GBA pixel art finale cutscene illustration, 3:2 aspect ratio, crisp pixel grid, strict Endesga-32 color palette, zero blur, zero anti-aliasing, zero text. A grand weathered coastal wooden pier with brass lanterns extending over dark ocean waves glowing with electric #2ce8f5 bioluminescence, beneath a starry #181425 night sky and a distant coastal lighthouse sweeping a warm #fee761 golden beam across the water. In the center of the pier deck, a festive wooden table holds a cream-and-berry birthday cake (#ead4aa/#f6757a) lit by glowing #2ce8f5 cyan-blue candles casting dual cyan and warm amber rim light. Smiling warmly beside the cake is Bruno (young Brazilian man with wavy shoulder-length dark-brown hair, thin round wireframe glasses, full dark mustache and trimmed jaw beard, black over-ear headphones around neck, red hoodie #e43b44 with cute tan cat print on chest, red sneakers), accompanied by Molly, a sleek short-haired black Bombay cat rendered with #262b44/#3a4466/#5a6988 satin fur shading and crisp #fee761 golden rim light so her silhouette pops cleanly against the night, huge vivid golden-yellow eyes, and red collar #e43b44. Across from them, Nathalia (straight dark-brown hair, warm joyful birthday smile) celebrates alongside Soren (white Barn Owl with heart-shaped face and silver Ga'Hoole helm), while Pikachu, Eevee, and Rowlet celebrate beside colorful wrapped gift boxes at the far end of the table."
     },
     {
       "id": "portraits_sheet_1",
@@ -102,7 +102,7 @@
         "ezylryb_sabio",
         "gylfie_estrelas"
       ],
-      "prompt": "Exact 4x4 grid of 16 individual 16-bit GBA RPG character dialogue bust portraits (64x64 pixel density per cell) on a solid flat #181425 dark purple-navy background separated by crisp 1px dark #181425 divider lines, strict Endesga-32 palette, crisp 1px outlines, 3-4 tone cel pixel shading, ONE character per cell with ZERO overlapping across cells, ZERO text labels. Row 0: [0] Nathalia ironica (young Brazilian woman, straight dark-brown shoulder-length hair #3e2731/#733e39, cream tank top #ead4aa, brown crossbody bag strap, arched eyebrow witty half-smirk); [1] Nathalia derretida (same hair/outfit, pink pixel blush #f6757a, tender open smile, crisp white/gold starlight sparkles in brown irises—NO heart-shaped eyes); [2] Nathalia cientista (focused eyes examining a blue P200 micropipette with yellow tip #fee761 held near chin, cyan #2ce8f5 reflection on cheek); [3] Nathalia emocionada (glossy bright eyes, heartfelt birthday smile, golden #fee761 sunlight rim on hair). Row 1: [4] Bruno sorrindo (curly dark-brown hair, rectangular glasses, red cat-print hoodie #e43b44, warm genuine smile); [5] Bruno emocionado (touched glistening eyes behind glasses, gentle smile, amber rim light); [6] Bruno susto_pulo (comical startled jump, wide eyes behind crooked glasses, tiny cyan pixel sweat drops); [7] Bruno rindo (hearty laughing grin, happily squinted eyes behind glasses). Row 2: [8] Bruno desconfiado (playfully suspicious one-eyebrow smirk, glasses glint); [9] Molly curiosa (sleek black Bombay cat with #262b44/#3a4466/#5a6988 glossy fur and crisp #2ce8f5/#fee761 rim light separating silhouette from #181425, huge golden eyes #fee761, black nose, red collar #e43b44 with gold bell, curious head tilt); [10] Molly ronronando (Bombay cat with #fee761 rim light, blissful closed curved golden-lidded purring eyes, red collar, tiny gold music sparkles); [11] Soren solene (Tyto alba Barn Owl, white heart-shaped facial disc, brushed silver Ga'Hoole Guardian battle helmet with gold trim, noble gaze). Row 3: [12] Soren feliz (Barn Owl in silver-gold helmet with warm happy owl eyes); [13] Soren sem_elmo (Barn Owl completely WITHOUT helmet, ruffled golden-white crown feathers from head-pats, shy peach blush); [14] Ezylryb sabio (Whiskered Screech Owl, heavily ruffled russet-gray plumage, long whisker bristles, scarred closed left eye, fierce amber right eye); [15] Gylfie estrelas (tiny round-headed Elf Owl with NO ear tufts, crisp white eyebrows, bright pale-yellow eyes #fee761 with star reflections)."
+      "prompt": "Exact 4x4 grid of 16 individual 16-bit GBA RPG character dialogue bust portraits (64x64 pixel density per cell) on a solid flat #181425 dark purple-navy background separated by crisp 1px dark #181425 divider lines, strict Endesga-32 palette, crisp 1px outlines, 3-4 tone cel pixel shading, ONE character per cell with ZERO overlapping across cells, ZERO text labels. Row 0: [0] Nathalia ironica (young Brazilian woman, wavy layered dark-brown shoulder-length hair #3e2731/#733e39 with full soft wispy bangs covering forehead to expressive dark eyebrows, smooth warm tan skin #e8b796/#c28569, thin black choker, cream tank top #ead4aa, brown crossbody bag strap, arched eyebrow witty half-smirk); [1] Nathalia derretida (same hair with bangs/outfit/choker, pink pixel blush #f6757a, tender smile, crisp starlight sparkles in dark-brown irises—NO heart-shaped eyes); [2] Nathalia cientista (same hair with bangs/choker, focused dark-brown eyes holding a glowing cyan #2ce8f5 bioluminescent glass flask at chest level, subtle cyan reflection on cheek); [3] Nathalia emocionada (same hair with bangs/choker, bright glossy dark-brown eyes, beaming joyful birthday smile showing white teeth, golden #fee761 sunlight rim on hair). Row 1: [4] Bruno sorrindo (wavy shoulder-length dark-brown hair, thin round wireframe glasses, full dark mustache and trimmed jaw beard, black over-ear headphones around neck, red cat-print hoodie #e43b44, warm genuine smile); [5] Bruno emocionado (same wavy hair, thin round glasses, beard, headphones, and red cat-print hoodie, touched glistening eyes behind glasses, gentle smile, amber rim light); [6] Bruno susto_pulo (same wavy hair, thin round glasses, beard, headphones, and red cat-print hoodie, comical startled jump, wide eyes behind tilted glasses, tiny cyan pixel sweat drop); [7] Bruno rindo (same wavy hair, thin round glasses, beard, headphones, and red cat-print hoodie, hearty laughing grin, happily squinted eyes behind glasses). Row 2: [8] Bruno desconfiado (same wavy hair, thin round glasses, beard, headphones, and red cat-print hoodie, playfully suspicious one-eyebrow smirk, glasses glint); [9] Molly curiosa (sleek black Bombay cat with #262b44/#3a4466/#5a6988 glossy fur and crisp #2ce8f5/#fee761 rim light separating silhouette from #181425, huge golden eyes #fee761, black nose, red collar #e43b44 with gold bell, curious head tilt); [10] Molly ronronando (Bombay cat with #fee761 rim light, blissful closed curved golden-lidded purring eyes, red collar, tiny gold music sparkles); [11] Soren solene (Tyto alba Barn Owl, white heart-shaped facial disc, brushed silver Ga'Hoole Guardian battle helmet with gold trim, noble gaze). Row 3: [12] Soren feliz (Barn Owl in silver-gold helmet with warm happy owl eyes); [13] Soren sem_elmo (Barn Owl completely WITHOUT helmet, ruffled golden-white crown feathers from head-pats, shy peach blush); [14] Ezylryb sabio (Whiskered Screech Owl, heavily ruffled russet-gray plumage, long whisker bristles, scarred closed left eye, fierce amber right eye); [15] Gylfie estrelas (tiny round-headed Elf Owl with NO ear tufts, crisp white eyebrows, bright pale-yellow eyes #fee761 with star reflections)."
     },
     {
       "id": "portraits_sheet_2",
@@ -148,11 +148,11 @@
         "aragorn_passolargo",
         "legolas_elfo",
         "gimli_anao",
-        null,
-        null,
-        null,
-        null,
-        null
+        "jacob_lobo",
+        "caetano_astra",
+        "milena_qeva",
+        "conrad_qeva",
+        "vitor_qeva"
       ],
       "prompt": "Exact 4x4 grid on a solid flat #181425 dark purple-navy background separated by crisp 1px dark #181425 grid lines, strict Endesga-32 palette, crisp 1px outlines, 3-4 tone cel pixel shading, ONE character per cell with ZERO overlapping across cells, ZERO text labels. Rows 0 to 2 hold 11 individual 16-bit GBA RPG dialogue bust portraits (64x64 pixel density per cell), and cells 11 through 15 are completely blank empty #181425 dark navy background squares to preserve exact 4x4 grid alignment: Row 0: [0] Romeu teatral (tousled dark hair, cobalt-blue velvet Renaissance doublet #124e89/#0099db, ivory linen collar, hand pressed over heart gazing upward dramatically); [1] Mercuccio sagaz (tilted plum velvet Renaissance cap #68386c with golden feather #fee761, witty sideways grin, steel rapier hilt peeking at shoulder); [2] Lagartixa diretora (cute Brazilian house gecko, Hemidactylus mabouia, dappled olive-beige/mossy-green skin #63c74d/#3e8948/#ead4aa, big golden eyes with crisp vertical black slit pupils, tiny black director beret, holding a miniature silver-and-black retro camera); [3] Futuro amigo (SINGLE clear foreground Biotech university friend bust—NEVER merge two faces—warm welcoming smile, dark teal/cream campus sweater #193c3e/#ead4aa with tiny golden owl pin, subtle distant lantern bokeh dots). Row 1: [4] Gandalf sabio (tall pointed wide-brimmed slate-grey hat #5a6988, bushy silver brows, long white beard, silver scarf, subtle pale pipe smoke wisp, calm knowing smile); [5] Gandalf fogos (same grey hat and white beard laughing joyfully, lit by emerald-green #63c74d and golden #fee761 firework reflections); [6] Frodo bolseiro (curly dark-brown hobbit hair, earthy brown-and-pine-green Shire cloak, tiny cyan #2ce8f5 Sting hilt glint near shoulder); [7] Sam leal (messy sandy-blonde curls #e4a672, rosy cheeks, russet gardener waistcoat, cast-iron skillet handle #3a4466 behind shoulder). Row 2: [8] Aragorn passolargo (shoulder-length dark hair, weathered stubble, dark pine-green ranger cloak #193c3e/#265c42, holding green athelas sprig with tiny white flowers); [9] Legolas elfo (long straight pale-blonde hair with side braids, pointed ears, ice-blue eyes, forest-green cloak with silver leaf brooch, wooden bow tip); [10] Gimli anao (thick braided auburn-copper beard #be4a2f/#d77643 with bronze rings, winged steel-and-brass dwarven helm, broad steel axe blade edge behind shoulder); [11] blank solid #181425 square. Row 3: [12] blank solid #181425 square; [13] blank solid #181425 square; [14] blank solid #181425 square; [15] blank solid #181425 square."
     },
@@ -206,7 +206,7 @@
         "mercuccio_idle",
         "gandalf_idle"
       ],
-      "prompt": "2D top-down 16-bit SNES/GBA RPG chibi overworld character sprite sheet in an exact 4x4 grid (16 front-facing idle sprites) on a pure solid flat neon chroma-green #00FF00 background with ZERO grid lines, ZERO text, and ZERO ground drop shadows. Crisp #181425 1px outlines, 2.5-head RPG chibi proportions, strict Endesga-32 palette, any green clothing uses deep pine/olive green (#193c3e/#265c42) and NEVER bright lime green. Row 0: [0] bruno_idle (curly dark hair, glasses, red cat-print hoodie #e43b44, dark pants, red sneakers); [1] bella_idle (straight brown hair, deep olive-green hooded parka #265c42, jeans); [2] edward_idle (tousled bronze hair, porcelain pale skin, dark charcoal peacoat #262b44); [3] jacob_idle (2008 long straight dark hair, warm russet skin, russet-maroon hoodie #be4a2f). Row 1: [4] alice_idle (spiky black pixie hair, patterned scarf, plum jacket #68386c); [5] charlie_idle (brown mustache, Forks Police khaki-navy uniform with gold badge); [6] emily_kokal_idle (wavy brown hair, dark vintage top, tiny white guitar strap); [7] jenny_lee_idle (sleek dark hair with dark bangs, black-slate art-rock jacket). Row 2: [8] theresa_wayman_idle (layered dark-brown hair, dark tee with tiny red guitar hint); [9] stella_mozgawa_idle (short tucked hair, dark sleeveless shirt, drumsticks); [10] alvaro_astra_idle (short tousled dark hair, open indigo overshirt); [11] isabela_astra_idle (long wavy brown hair, plum velvet top). Row 3: [12] julieta_idle (brown hair with gold ribbon, crimson-and-gold Renaissance gown); [13] romeu_idle (dark hair, cobalt-blue Renaissance doublet #124e89/#0099db); [14] mercuccio_idle (plum tunic, feathered Renaissance cap, steel rapier); [15] gandalf_idle (tall pointed slate-grey hat, long white beard, grey cloak, wooden staff with glowing amber #fee761 crystal)."
+      "prompt": "2D top-down 16-bit SNES/GBA RPG chibi overworld character sprite sheet in an exact 4x4 grid (16 front-facing idle sprites) on a pure solid flat neon chroma-green #00FF00 background with ZERO grid lines, ZERO text, and ZERO ground drop shadows. Crisp #181425 1px outlines, 2.5-head RPG chibi proportions, strict Endesga-32 palette, any green clothing uses deep pine/olive green (#193c3e/#265c42) and NEVER bright lime green. Row 0: [0] bruno_idle (wavy shoulder-length dark-brown hair, thin round glasses, full mustache and beard, black headphones around neck, red cat-print hoodie #e43b44, dark indigo pants, red sneakers); [1] bella_idle (straight brown hair, deep olive-green hooded parka #265c42, jeans); [2] edward_idle (tousled bronze hair, porcelain pale skin, dark charcoal peacoat #262b44); [3] jacob_idle (2008 long straight dark hair, warm russet skin, russet-maroon hoodie #be4a2f). Row 1: [4] alice_idle (spiky black pixie hair, patterned scarf, plum jacket #68386c); [5] charlie_idle (brown mustache, Forks Police khaki-navy uniform with gold badge); [6] emily_kokal_idle (wavy brown hair, dark vintage top, tiny white guitar strap); [7] jenny_lee_idle (sleek dark hair with dark bangs, black-slate art-rock jacket). Row 2: [8] theresa_wayman_idle (layered dark-brown hair, dark tee with tiny red guitar hint); [9] stella_mozgawa_idle (short tucked hair, dark sleeveless shirt, drumsticks); [10] alvaro_astra_idle (short tousled dark hair, open indigo overshirt); [11] isabela_astra_idle (long wavy brown hair, plum velvet top). Row 3: [12] julieta_idle (brown hair with gold ribbon, crimson-and-gold Renaissance gown); [13] romeu_idle (dark hair, cobalt-blue Renaissance doublet #124e89/#0099db); [14] mercuccio_idle (plum tunic, feathered Renaissance cap, steel rapier); [15] gandalf_idle (tall pointed slate-grey hat, long white beard, grey cloak, wooden staff with glowing amber #fee761 crystal)."
     },
     {
       "id": "overworld_sprites_2",
@@ -280,7 +280,7 @@
           "outlineCleanup": true
         }
       ],
-      "prompt": "Exact 4x4 grid of 16 individual 16-bit HD pixel art collectible keepsake cards and Belle Epoque ornaments (each cell cleanly separated inside thin #181425 borders, strict Endesga-32 palette, zero anti-aliasing blur, zero garbled text). Row 0 (Gifts 1-4): [0] gift_1: dark field workbench with realistic blue-slate P200 micropipette (yellow tip #fee761), Petri dish and Erlenmeyer flask glowing cyan Aliivibrio fischeri (#2ce8f5), and yellow sticky note; [1] gift_2: dark oak tabletop with antique brass Gizzard Compass (glowing cyan wind rose), silver Guardian owl feather, golden ribbon, and folded note; [2] gift_3: wet dark slate rock with iridescent glass Klein bottle glowing cyan bioluminescence (#2ce8f5), striped La Push shell, and spruce sprig; [3] gift_4: wooden tabletop with double black vinyl record in pink-and-cyan (#b55088/#2ce8f5) Klein stained-glass sleeve, tortoiseshell Fender pick, and tiny white Jaguar pin. Row 1 (Gifts 5-7 + Photo 1): [4] gift_5: plum velvet cloth with crimson-and-gold Verona theater mask, miniature 3-step oak ladder, and open leather-bound book tied with red ribbon and gold confetti; [5] gift_6: wooden pier planks with cream cotton Belle Epoque envelope, gold filigree corners, crimson wax seal, and black Bombay cat Molly enamel brooch; [6] gift_7: dark oak table with fresh green athelas sprig (white blossoms), emerald-and-gold dragon firework rocket, and Shire wooden pipe with smoke ring; [7] photo_1: sunny Polaroid beach card showing Soren (helmet), Gylfie, Rowlet, Pikachu, and Eevee resting on striped canga beside pink restinga flowers. Row 2 (Photos 2-5): [8] photo_2: Polaroid cliff flight snapshot of Soren and ruffled one-eyed Ezylryb soaring on cyan wind currents over deep ocean; [9] photo_3: Polaroid La Push twilight snapshot with sea stacks, Treaty Line post, warm orange bonfire, and glowing cyan surf; [10] photo_4: Polaroid Cidade Baixa concert snapshot with pink/cyan Klein stained-glass stage, bands, and tiny gecko clapperboard corner; [11] photo_5: Polaroid Verona night courtyard with Juliet waving from limestone balcony, Romeo pointing at 3-step ladder, Mercutio tossing confetti, and Nathalia giving thumbs-up. Row 3 (Photos 6-7 + Card Crest + Filigree): [12] photo_6: Polaroid starry pier birthday snapshot with glowing cyan-candle cake, Nathalia, Soren, Bruno, Molly, and cheering friends; [13] photo_7: Middle-earth twilight snapshot with Hobbiton round door, golden Mallorn trees, glowing cyan stone arch, silver brook, emerald-gold firework dragon, Fellowship, Nathalia, and Soren; [14] card_crest: centered symmetrical Art Nouveau gold-leaf medallion (#feae34/#fee761) on PURE SOLID #181425 background combining spread-wing Barn Owl at top, continuous cyan glass Klein bottle (#2ce8f5) in center, and curling cyan wave with whiplash curves; [15] card_filigree: centered horizontal Art Nouveau gold-leaf scrollwork divider bar (#feae34/#fee761) on PURE SOLID #181425 background with mirrored vine tendrils and central cyan diamond jewel."
+      "prompt": "Exact 4x4 grid of 16 individual 16-bit HD pixel art collectible keepsake cards and Belle Epoque ornaments (each cell cleanly separated inside thin #181425 borders, strict Endesga-32 palette, zero anti-aliasing blur, zero garbled text). Row 0 (Gifts 1-4): [0] gift_1: dark field workbench with realistic blue-slate P200 micropipette (yellow tip #fee761), Petri dish and Erlenmeyer flask glowing cyan Aliivibrio fischeri (#2ce8f5), and yellow sticky note; [1] gift_2: dark oak tabletop with antique brass Gizzard Compass (glowing cyan wind rose), silver Guardian owl feather, golden ribbon, and folded note; [2] gift_3: wet dark slate rock with iridescent glass Klein bottle glowing cyan bioluminescence (#2ce8f5), striped La Push shell, and spruce sprig; [3] gift_4: wooden tabletop with double black vinyl record in pink-and-cyan (#b55088/#2ce8f5) Klein stained-glass sleeve, tortoiseshell Fender pick, and tiny white Jaguar pin. Row 1 (Gifts 5-7 + Photo 1): [4] gift_5: plum velvet cloth with crimson-and-gold Verona theater mask, miniature 3-step oak ladder, and open leather-bound book tied with red ribbon and gold confetti; [5] gift_6: wooden pier planks with cream cotton Belle Epoque envelope, gold filigree corners, crimson wax seal, and black Bombay cat Molly enamel brooch; [6] gift_7: dark oak table with fresh green athelas sprig (white blossoms), emerald-and-gold dragon firework rocket, and Shire wooden pipe with smoke ring; [7] photo_1: sunny Polaroid beach card showing Soren (helmet), Gylfie, Rowlet, Pikachu, and Eevee resting on striped canga beside pink restinga flowers. Row 2 (Photos 2-5): [8] photo_2: Polaroid cliff flight snapshot of Soren and ruffled one-eyed Ezylryb soaring on cyan wind currents over deep ocean; [9] photo_3: Polaroid La Push twilight snapshot with sea stacks, Treaty Line post, warm orange bonfire, and glowing cyan surf; [10] photo_4: Polaroid Cidade Baixa concert snapshot with pink/cyan Klein stained-glass stage, bands, and tiny gecko clapperboard corner; [11] photo_5: Polaroid Verona night courtyard with Juliet waving from limestone balcony, Romeo pointing at 3-step ladder, Mercutio tossing confetti, and Nathalia giving thumbs-up. Row 3 (Photos 6-7 + Card Crest + Filigree): [12] photo_6: Polaroid starry pier birthday snapshot with glowing cyan-candle cake, Nathalia, Soren, Bruno, Molly, Pikachu, Eevee, and Rowlet; [13] photo_7: Middle-earth twilight snapshot with Hobbiton round door, golden Mallorn trees, glowing cyan stone arch, silver brook, emerald-gold firework dragon, Fellowship, Nathalia, and Soren; [14] card_crest: centered symmetrical Art Nouveau gold-leaf medallion (#feae34/#fee761) on PURE SOLID #181425 background combining spread-wing Barn Owl at top, continuous cyan glass Klein bottle (#2ce8f5) in center, and curling cyan wave with whiplash curves; [15] card_filigree: centered horizontal Art Nouveau gold-leaf scrollwork divider bar (#feae34/#fee761) on PURE SOLID #181425 background with mirrored vine tendrils and central cyan diamond jewel."
     },
     {
       "id": "bosses_and_title_grid",
@@ -299,7 +299,7 @@
         "title_molly_desk",
         "soren_idle"
       ],
-      "prompt": "Exact 3x3 grid of 9 individual 16-bit pixel art sprites centered with generous margin inside each cell on a COMPLETELY SOLID FLAT #181425 dark purple-black background (ZERO background gradients, stars, or edge particles for clean exterior flood-fill), strict Endesga-32 palette, binary crisp pixel clusters, zero blur, zero text. Row 0: [0] boss_twilight_owl: full-body Great Gray Owl bard with completely round tuftless head, concentric silver-gray facial disc, yellow eyes, white bow-tie, half-spread barred wings, and BOTH talons firmly gripping a 4-string wooden lute with leather strap (no floating lute); [1] boss_quorum_tide: towering curling Pacific wave crest (#124e89/#0099db/#2ce8f5/#ffffff) twisting into a glowing circular Petri-dish vortex of luminous rod-shaped Aliivibrio fischeri bacteria; [2] boss_lotr_council: Gandalf the Grey in tall pointed hat and billowing cloak raising his ash staff with glowing amber-white crystal as emerald-green and gold dragon-firework sparks swirl alongside two pale smoke rings. Row 1: [3] boss_verona_tragedy: ornate crimson-and-gold Venetian theater mask cracking into comedy over a shattered antique brass hourglass spilling golden sand, wrapped in dark-green Verona ivy; [4] boss_molly_gifts: sleek black Bombay cat Molly sitting proudly atop colorful stacked birthday gift boxes with satin ribbons (#e43b44/#0099db/#63c74d/#fee761)—CRITICAL CONTRAST: Molly's jet-black fur MUST use #262b44/#3a4466/#5a6988 highlights plus a continuous crisp 1-2px #fee761/#5a6988 rim highlight around her ears, cheeks, back, and tail so she POPS off #181425 cleanly, with huge golden eyes and red collar; [5] title_bruno_coding_1: Bruno (curly dark hair, glasses reflecting cyan glow, red cat-print hoodie) happily coding at an open glowing cyan laptop on a wooden desk, pose 1. Row 2: [6] title_bruno_coding_2: Bruno typing at the glowing cyan laptop on the wooden desk with cheerful subtle head-nod and hand movement, pose 2; [7] title_molly_desk: sleek black Bombay cat Molly (#262b44/#3a4466/#5a6988 with #fee761/#2ce8f5 rim highlight, golden eyes, red collar) curled cozily on a wooden desk beside a ceramic mug and tiny glowing cyan bottle; [8] soren_idle: perched Barn Owl Soren (Tyto alba) with white heart-shaped facial disc, golden-buff wings, and brushed silver-and-gold Ga'Hoole Guardian helmet on solid #181425."
+      "prompt": "Exact 3x3 grid of 9 individual 16-bit pixel art sprites centered with generous margin inside each cell on a COMPLETELY SOLID FLAT #181425 dark purple-black background (ZERO background gradients, stars, or edge particles for clean exterior flood-fill), strict Endesga-32 palette, binary crisp pixel clusters, zero blur, zero text. Row 0: [0] boss_twilight_owl: full-body Great Gray Owl bard with completely round tuftless head, concentric silver-gray facial disc, yellow eyes, white bow-tie, half-spread barred wings, and BOTH talons firmly gripping a 4-string wooden lute with leather strap (no floating lute); [1] boss_quorum_tide: towering curling Pacific wave crest (#124e89/#0099db/#2ce8f5/#ffffff) twisting into a glowing circular Petri-dish vortex of luminous rod-shaped Aliivibrio fischeri bacteria; [2] boss_lotr_council: Gandalf the Grey in tall pointed hat and billowing cloak raising his ash staff with glowing amber-white crystal as emerald-green and gold dragon-firework sparks swirl alongside two pale smoke rings. Row 1: [3] boss_verona_tragedy: ornate crimson-and-gold Venetian theater mask cracking into comedy over a shattered antique brass hourglass spilling golden sand, wrapped in dark-green Verona ivy; [4] boss_molly_gifts: sleek black Bombay cat Molly sitting proudly atop colorful stacked birthday gift boxes with satin ribbons (#e43b44/#0099db/#63c74d/#fee761)—CRITICAL CONTRAST: Molly's jet-black fur MUST use #262b44/#3a4466/#5a6988 highlights plus a continuous crisp 1-2px #fee761/#5a6988 rim highlight around her ears, cheeks, back, and tail so she POPS off #181425 cleanly, with huge golden eyes and red collar; [5] title_bruno_coding_1: Bruno (wavy shoulder-length dark-brown hair, thin round glasses reflecting cyan glow, full mustache and beard, black headphones around neck, red cat-print hoodie) happily coding at an open glowing cyan laptop on a wooden desk, pose 1. Row 2: [6] title_bruno_coding_2: Bruno typing at the glowing cyan laptop on the wooden desk with cheerful subtle head-nod and hand movement, pose 2; [7] title_molly_desk: sleek black Bombay cat Molly (#262b44/#3a4466/#5a6988 with #fee761/#2ce8f5 rim highlight, golden eyes, red collar) curled cozily on a wooden desk beside a ceramic mug and tiny glowing cyan bottle; [8] soren_idle: perched Barn Owl Soren (Tyto alba) with white heart-shaped facial disc, golden-buff wings, and brushed silver-and-gold Ga'Hoole Guardian helmet on solid #181425."
     },
     {
       "id": "tileset_pixel_sheet",
@@ -374,6 +374,58 @@
         "firework_crate_1"
       ],
       "prompt": "Top-down 2D 16-bit SNES/GBA RPG pixel art tileset sheet arranged in an exact seamless 8x8 grid (64 square 16x16 tiles, zero padding gaps, zero grid lines, strict Endesga-32 color palette, zero anti-aliasing, crisp integer pixel clusters). Row 0: coastal restinga grass (#3e8948/#265c42/#63c74d), creeping bilobed Ipomoea pes-caprae vines with magenta flowers (#b55088/#f6757a), pitanga shrub with red berries (#e43b44), wind-bent eastern cliff grass, and tiny gold/white wildflowers (#fee761/#ffffff). Row 1: warm beach sand (#ead4aa/#e4a672/#b86f50) with wind ripples and seashells, wet tidal shoreline sand, and animated white seafoam edges. Row 2: deep Atlantic ocean (#124e89/#0099db) with rolling wave crests, plus 4 frames of electric #2ce8f5/#ffffff bioluminescent Aliivibrio fischeri water glow. Row 3: La Push misty Sitka spruce pine quadrants (#193c3e/#265c42/#3e8948/#5a6988), wet volcanic slate pebbles (#3a4466/#5a6988/#262b44), dark indigo tide sand, and cyan bioluminescent shore swirl. Row 4: Cidade Baixa staggered cobblestone street (#262b44/#3a4466/#5a6988), worn bohemian wooden stage planks (#3e2731/#733e39/#b86f50), Belle Epoque plum velvet-and-gold diamond floor (#68386c/#b55088/#feae34), and weathered terracotta brick wall (#be4a2f/#d77643/#733e39). Row 5: coastal wooden pier planks with #feae34 brass nails, barnacle-wrapped pier pilings, fractured slate cliff rock walls (#181425/#3a4466/#5a6988), and windswept packed dirt trail (#733e39/#b86f50/#e4a672). Row 6: Middle-earth Shire meadow with daisies, rounded Elven/Hobbiton mossy cobblestone, sparkling silver-cyan Lothlorien starlight brook (#124e89/#0099db/#2ce8f5/#ffffff), and carved stone arch pillars etched with glowing cyan #2ce8f5 rune accents. Row 7: golden Mallorn canopy clusters (#fee761/#feae34/#f77622), smooth silver Mallorn bark trunk (#c0cbdc/#8b9bb4), bleached coastal driftwood log, brass pier lanterns on iron posts (2 flicker frames), and Gandalf wooden firework crates with colorful emerald/gold/crimson rockets."
+    },
+    {
+      "id": "overworld_sprites_3",
+      "filename": "overworld_sprites_3.png",
+      "aspectRatio": "4:3",
+      "cols": 4,
+      "rows": 3,
+      "slots": [
+        "caetano_astra_idle",
+        "astra_baterista_idle",
+        "astra_guitarrista_idle",
+        "milena_qeva_idle",
+        "conrad_qeva_idle",
+        "vitor_qeva_idle",
+        "jacob_lobo_idle",
+        "soren_fly_a",
+        "soren_fly_b",
+        "bico_metal_idle",
+        null,
+        null
+      ],
+      "prompt": "2D top-down 16-bit SNES/GBA RPG chibi overworld sprites in a 4x3 grid (256x192, 64x64 cells) on chroma-green #00FF00 background with #181425 1px outlines and Endesga-32 palette: Astra Centauri members (Caetano w/ blonde-streaked curls + chimarrao, drummer, guitarist), QEVA? trio (Milena, Conrad, Vitor), cute Jacob wolf, 2-frame flying Soren, and iron-masked Bico de Metal owl."
+    },
+    {
+      "id": "scene_props_sheet",
+      "filename": "scene_props_sheet.png",
+      "aspectRatio": "4:5",
+      "cols": 4,
+      "rows": 5,
+      "slots": [
+        "save_point",
+        "gift",
+        "fogueira",
+        "garrafa_klein",
+        "bancada_bio",
+        "bolo_12jan",
+        "firework_crate",
+        "canga",
+        "placa_treaty",
+        "brilho_2008",
+        "vitral_klein",
+        "poster_gloria",
+        "mesa_som",
+        "placa_moria_enigmas",
+        "mesa_lembas",
+        "escada_madeira",
+        "balcao_pedra",
+        "tripod_foto",
+        "prop_generic",
+        null
+      ],
+      "prompt": "Hand-crafted 16-bit Endesga-32 scene props sheet (192x240, 4x5 grid, 48x48 cells, transparent exterior) with #181425 1px outlines and 3-4 tone cel shading."
     }
   ]
 }

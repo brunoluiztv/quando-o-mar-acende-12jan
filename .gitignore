@@ -6,3 +6,6 @@ dist-archive/
 assets-raw/tmp/
 assets-raw/generated/
 assets-raw/custom-audio/
+__pycache__/
+*.pyc
+dialogos-e-textos-completos.txt

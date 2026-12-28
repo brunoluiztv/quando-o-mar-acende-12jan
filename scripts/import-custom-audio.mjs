@@ -10,40 +10,115 @@ const TRACK_TRIMS = {
   astra_garrafa_klein: {
     startSec: 5,
     endSec: 95,
-    title: 'Astra Centauri — Garrafa de Klein',
+    title: 'Garrafa de Klein',
+    artist: 'Astra Centauri',
+    bpm: 78,
+    ghTitle: 'Astra Centauri — Garrafa de Klein',
     ghSubtitle: '78 BPM • Garrafa de Klein (0:05–1:35)',
-  },
-  warpaint_undertow_blue: {
-    startSec: 15,
-    endSec: 105,
-    title: 'Warpaint — Common Blue',
-    ghSubtitle: '92 BPM • Common Blue (0:15–1:45)',
+    playable: true,
   },
   pier_jam_pelas_maos: {
     startSec: 0,
     endSec: 90,
-    title: 'Astra Centauri — Pelas Minhas Mãos',
+    title: 'Pelas Minhas Mãos',
+    artist: 'Astra Centauri',
+    bpm: 104,
+    ghTitle: 'Astra Centauri — Pelas Minhas Mãos',
     ghSubtitle: '104 BPM • Pelas Minhas Mãos (0:00–1:30)',
+    playable: true,
   },
-  lotr_valfenda_caminhos: {
-    startSec: 0,
+  qeva_anjo_azul: {
+    startSec: 15,
     endSec: 90,
-    title: 'Howard Shore — Concerning Hobbits',
+    title: 'Anjo Azul',
+    artist: 'QEVA?',
+    bpm: 128,
+    ghTitle: 'QEVA? — Anjo Azul',
+    ghSubtitle: '128 BPM • Anjo Azul (0:15–1:30)',
+    playable: true,
   },
-  la_push_lullaby_rain: {
-    startSec: 0,
-    endSec: 90,
-    title: "Carter Burwell — Bella's Lullaby",
+  qeva_tempo_maos: {
+    startSec: 15,
+    endSec: 106,
+    title: 'O Tempo nas Minhas Mãos',
+    artist: 'QEVA?',
+    bpm: 87,
+    ghTitle: 'QEVA? — O Tempo nas Minhas Mãos',
+    ghSubtitle: '87 BPM • O Tempo nas Minhas Mãos (0:15–1:46)',
+    playable: true,
+  },
+  warpaint_undertow_blue: {
+    startSec: 15,
+    endSec: 105,
+    title: 'Common Blue',
+    artist: 'Warpaint',
+    bpm: 92,
+    ghTitle: 'Warpaint — Common Blue',
+    ghSubtitle: '92 BPM • Common Blue (0:15–1:45)',
+    playable: true,
+  },
+  warpaint_undertow: {
+    startSec: 15,
+    endSec: 105,
+    title: 'Undertow',
+    artist: 'Warpaint',
+    bpm: 102,
+    ghTitle: 'Warpaint — Undertow',
+    ghSubtitle: '102 BPM • Undertow (0:15–1:45)',
+    playable: true,
   },
   gahoole_ventos: {
     startSec: 25,
     endSec: 115,
-    title: 'David Hirschfelder — Flight Home',
+    title: 'Flight Home',
+    artist: 'David Hirschfelder',
+    bpm: 108,
+    playable: false,
+  },
+  la_push_lullaby_rain: {
+    startSec: 0,
+    endSec: 90,
+    title: "Bella's Lullaby",
+    artist: 'Carter Burwell',
+    bpm: 76,
+    playable: false,
+  },
+  lotr_valfenda_caminhos: {
+    startSec: 0,
+    endSec: 90,
+    title: 'Concerning Hobbits',
+    artist: 'Howard Shore',
+    bpm: 78,
+    playable: false,
   },
   verona_belle_epoque: {
     startSec: 0,
     endSec: 90,
-    title: 'Nino Rota — A Time for Us',
+    title: 'A Time for Us',
+    artist: 'Nino Rota',
+    bpm: 84,
+    playable: false,
+  },
+};
+
+const SYNTH_TRACKS = {
+  praia_12jan: {
+    title: 'Quando o Mar Acende',
+    artist: 'Praia 12/01',
+    bpm: 90,
+    playable: false,
+  },
+  battle_quorum_groove: {
+    title: 'Ritmo do Mar Acendendo',
+    artist: 'Batalha 12/01',
+    bpm: 124,
+    playable: false,
+  },
+  mare_respiro: {
+    title: 'Respiro do Mar',
+    artist: 'Píer 12/01',
+    bpm: 64,
+    playable: false,
   },
 };
 
@@ -168,18 +243,26 @@ for (const file of fs.readdirSync(CUSTOM_DIR)) {
   }
 }
 
+manifest.tracks ??= {};
+manifest.guitarHero ??= {};
+
 if (latestById.size === 0) {
-  console.log('No custom audio files found in assets-raw/custom-audio/. Keeping synthesized studio tracks.');
-  process.exit(0);
+  console.log('No custom audio files found in assets-raw/custom-audio/. Syncing track metadata only.');
 }
 
 for (const [id, entry] of latestById.entries()) {
-  if (!manifest.tracks[id]) {
-    console.warn(`Skipping unknown track ID "${id}" (expected one of: ${Object.keys(manifest.tracks).join(', ')})`);
+  const trim = TRACK_TRIMS[id];
+  if (!manifest.tracks[id] && !trim) {
+    console.warn(`Skipping unknown track ID "${id}" (expected one of: ${Object.keys(TRACK_TRIMS).join(', ')})`);
     continue;
   }
 
-  const trim = TRACK_TRIMS[id];
+  manifest.tracks[id] ??= {
+    bpm: trim?.bpm ?? 90,
+    durationSec: 0,
+    custom: true,
+  };
+
   const srcDur = probeDurationSec(entry.fullPath);
   const rawStart = trim ? trim.startSec : 0;
   const startSec = srcDur > 15 ? Math.max(0, Math.min(rawStart, Math.max(0, srcDur - 12))) : rawStart;
@@ -218,20 +301,40 @@ for (const [id, entry] of latestById.entries()) {
   );
 
   const dur = Math.max(10, probeDurationSec(outPath) || clipDur);
+  if (trim?.bpm) manifest.tracks[id].bpm = trim.bpm;
   manifest.tracks[id].durationSec = Number(dur.toFixed(3));
   manifest.tracks[id].custom = true;
   manifest.tracks[id].trimStartSec = startSec;
   manifest.tracks[id].trimEndSec = Number((startSec + dur).toFixed(3));
-  if (trim?.title) {
-    manifest.tracks[id].title = trim.title;
-  }
+  if (trim?.title) manifest.tracks[id].title = trim.title;
+  if (trim?.artist) manifest.tracks[id].artist = trim.artist;
+  manifest.tracks[id].playable = Boolean(trim?.playable);
 
-  if (manifest.guitarHero[id]) {
-    const chart = manifest.guitarHero[id];
-    if (trim?.title) chart.title = trim.title;
-    if (trim?.ghSubtitle) chart.subtitle = trim.ghSubtitle;
-    chart.durationSec = Number(dur.toFixed(3));
-    chart.notes = buildOnsetBeatmap(outPath, dur, chart.bpm);
+  if (trim?.playable || manifest.guitarHero[id]) {
+    const bpm = trim?.bpm || manifest.tracks[id].bpm || 90;
+    const chartTitle = trim?.ghTitle || (trim?.artist && trim?.title ? `${trim.artist} — ${trim.title}` : manifest.guitarHero[id]?.title || id);
+    const chartSubtitle = trim?.ghSubtitle || manifest.guitarHero[id]?.subtitle || `${bpm} BPM • ${trim?.title || id}`;
+    manifest.guitarHero[id] = {
+      id,
+      title: chartTitle,
+      subtitle: chartSubtitle,
+      bpm,
+      durationSec: Number(dur.toFixed(3)),
+      notes: buildOnsetBeatmap(outPath, dur, bpm),
+    };
+  }
+}
+
+// Backfill separate title, artist, bpm, and playable flags across all 13 tracks (including synthesized tracks)
+for (const [id, meta] of [...Object.entries(TRACK_TRIMS), ...Object.entries(SYNTH_TRACKS)]) {
+  if (!manifest.tracks[id]) continue;
+  if (!manifest.tracks[id].bpm && meta.bpm) manifest.tracks[id].bpm = meta.bpm;
+  manifest.tracks[id].title = meta.title;
+  manifest.tracks[id].artist = meta.artist;
+  manifest.tracks[id].playable = Boolean(meta.playable);
+  if (meta.playable && manifest.guitarHero[id]) {
+    manifest.guitarHero[id].title = meta.ghTitle || `${meta.artist} — ${meta.title}`;
+    if (meta.ghSubtitle) manifest.guitarHero[id].subtitle = meta.ghSubtitle;
   }
 }
 

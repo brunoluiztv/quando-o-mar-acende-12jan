@@ -314,12 +314,13 @@ function makeIdleCycle(base, w, h, { blink = null, dir = 'down' } = {}) {
   const { minX, minY, maxX, maxY } = getOpaqueBounds(base, w, h);
   const f1 = cloneBuf(base);
 
-  // Subtle 1px breathing pixel movement on upper torso/hair (never breaking outline)
+  // Keep head, face, eyes, mouth, and choker 100% LOCKED across idle frames (no face/mouth pixel shift!)
+  // Only subtle 1px hem/cuff micro-breath well below the chest (y ~ 68% body height)
   if (maxY > minY) {
-    const shoulderY = minY + Math.round((maxY - minY) * 0.42);
-    for (let x = minX + 2; x <= maxX - 2; x++) {
-      const si = (shoulderY * w + x) * 4;
-      const above = ((shoulderY - 1) * w + x) * 4;
+    const breathY = minY + Math.round((maxY - minY) * 0.68);
+    for (let x = minX + 3; x <= maxX - 3; x++) {
+      const si = (breathY * w + x) * 4;
+      const above = ((breathY - 1) * w + x) * 4;
       if (base[si + 3] > 0 && base[above + 3] > 0) {
         f1[si] = base[above];
         f1[si + 1] = base[above + 1];
@@ -328,33 +329,95 @@ function makeIdleCycle(base, w, h, { blink = null, dir = 'down' } = {}) {
     }
   }
 
-  let f2;
-  if (blink) {
-    f2 = cloneBuf(blink);
-  } else if (dir === 'down') {
-    // Synthesize blink over eye row (~31% height inside head)
-    f2 = cloneBuf(base);
-    if (maxY > minY) {
-      const eyeY = minY + Math.round((maxY - minY) * 0.31);
-      for (let y = eyeY - 1; y <= eyeY + 1; y++) {
+  let f2 = cloneBuf(f0);
+  if (dir === 'down' && maxY > minY) {
+    const eyeY0 = minY + Math.round((maxY - minY) * 0.24);
+    const eyeY1 = minY + Math.round((maxY - minY) * 0.37);
+    if (blink) {
+      // Copy ONLY the eye band from blink frame so mouth/chin/hair/shoulders stay 100% pixel-locked!
+      for (let y = eyeY0; y <= eyeY1; y++) {
         for (let x = minX + 3; x <= maxX - 3; x++) {
           const i = (y * w + x) * 4;
-          if (f2[i + 3] === 0) continue;
-          const lum = f2[i] * 0.3 + f2[i + 1] * 0.59 + f2[i + 2] * 0.11;
-          if (lum < 65 && y === eyeY) {
-            // Eyelid tone (warm skin #c28569 / #e8b796)
-            f2[i] = 194;
-            f2[i + 1] = 133;
-            f2[i + 2] = 105;
+          if (blink[i + 3] > 0 && f2[i + 3] > 0) {
+            f2[i] = blink[i];
+            f2[i + 1] = blink[i + 1];
+            f2[i + 2] = blink[i + 2];
           }
         }
       }
+    } else {
+      const eyeY = minY + Math.round((maxY - minY) * 0.31);
+      for (let x = minX + 3; x <= maxX - 3; x++) {
+        const i = (eyeY * w + x) * 4;
+        if (f2[i + 3] === 0) continue;
+        const lum = f2[i] * 0.3 + f2[i + 1] * 0.59 + f2[i + 2] * 0.11;
+        if (lum < 65) {
+          f2[i] = 194;
+          f2[i + 1] = 133;
+          f2[i + 2] = 105;
+        }
+      }
     }
-  } else {
-    f2 = cloneBuf(f0);
   }
 
   return [f0, f1, f2, cloneBuf(f0)];
+}
+
+function synthesizeDanceDown(base, w, h) {
+  const { minX, minY, maxX, maxY } = getOpaqueBounds(base, w, h);
+  if (maxX < minX) return [cloneBuf(base), cloneBuf(base), cloneBuf(base), cloneBuf(base)];
+
+  const cx = Math.round((minX + maxX) / 2);
+  const bodyH = maxY - minY + 1;
+  const armY = minY + Math.round(bodyH * 0.48);
+  const hipY = minY + Math.round(bodyH * 0.67);
+
+  const makePose = (swayX, bounceY, leftArmUp, rightArmUp) => {
+    const out = new Uint8Array(w * h * 4);
+    // Lower legs & feet with groove knee bounce / alternating step
+    for (let y = hipY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const si = (y * w + x) * 4;
+        if (base[si + 3] === 0) continue;
+        const isLeft = x < cx;
+        let dx = Math.round(swayX * 0.5);
+        let dy = bounceY;
+        if (leftArmUp && !isLeft && y >= hipY + 3) dy -= 1;
+        if (rightArmUp && isLeft && y >= hipY + 3) dy -= 1;
+        setPx(out, w, h, x + dx, y + dy, base[si], base[si + 1], base[si + 2]);
+      }
+    }
+    // Upper torso & head swaying cheerfully
+    for (let y = minY; y < hipY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const si = (y * w + x) * 4;
+        if (base[si + 3] === 0) continue;
+        const isLeftArm = y >= armY && x <= cx - 6;
+        const isRightArm = y >= armY && x >= cx + 6;
+        let dy = bounceY;
+        let dx = swayX;
+        if (isLeftArm && leftArmUp) {
+          dy -= 4;
+          dx -= 1;
+        } else if (isRightArm && rightArmUp) {
+          dy -= 4;
+          dx += 1;
+        } else if (y >= armY && (isLeftArm || isRightArm)) {
+          dy -= 1;
+        }
+        setPx(out, w, h, x + dx, y + dy, base[si], base[si + 1], base[si + 2]);
+      }
+    }
+    sealOutline(out, w, h);
+    return out;
+  };
+
+  return [
+    makePose(-1, 0, true, false),   // groove left arm up
+    makePose(0, 1, true, true),     // beat drop both arms up
+    makePose(1, 0, false, true),    // groove right arm up
+    makePose(0, 1, false, false),   // beat bounce
+  ];
 }
 
 export async function buildNathaliaSprites(context) {
@@ -397,9 +460,10 @@ export async function buildNathaliaSprites(context) {
   const idleUp = makeIdleCycle(idleUpRaw, 40, 52, { dir: 'up' });
   const idleRight = makeIdleCycle(idleRightRaw, 40, 52, { dir: 'right' });
   const idleLeft = idleRight.map((f) => flipHorizontal(f, 40, 52));
+  const danceDown = synthesizeDanceDown(idleDownRaw, 40, 52);
 
   console.log(
-    `✓ Nathália 4-dir sprites verified (down diff=${downMetrics.diffPixels}, up diff=${upMetrics.diffPixels}, right diff=${rightMetrics.diffPixels})`,
+    `✓ Nathália 4-dir + dance sprites verified (down diff=${downMetrics.diffPixels}, up diff=${upMetrics.diffPixels}, right diff=${rightMetrics.diffPixels})`,
   );
 
   return {
@@ -412,6 +476,7 @@ export async function buildNathaliaSprites(context) {
       { key: 'nathalia_walk_up', w: 40, h: 52, frames: walkUp, direct: true },
       { key: 'nathalia_walk_right', w: 40, h: 52, frames: walkRight, direct: true },
       { key: 'nathalia_walk_left', w: 40, h: 52, frames: walkLeft, direct: true },
+      { key: 'nathalia_dance_down', w: 40, h: 52, frames: danceDown, direct: true },
     ],
   };
 }

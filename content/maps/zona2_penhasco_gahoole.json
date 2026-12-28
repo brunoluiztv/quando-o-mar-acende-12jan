@@ -1155,6 +1155,29 @@
         },
         {
           "id": 6,
+          "name": "tripod_cap2",
+          "type": "prop",
+          "x": 320,
+          "y": 240,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "sprite",
+              "value": "tripod_foto"
+            },
+            {
+              "name": "knot",
+              "value": "z2_lagartixa"
+            },
+            {
+              "name": "icon",
+              "value": "camera"
+            }
+          ]
+        },
+        {
+          "id": 7,
           "name": "rampa_voo",
           "type": "portal",
           "x": 208,

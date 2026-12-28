@@ -230,11 +230,13 @@ export class TitleScene {
     timeMs: number,
     scale = 1,
   ): boolean {
-    if (!this.atlasReady) return false;
+    if (!this.atlasReady || !this.atlasImg.complete || this.atlasImg.naturalWidth <= 0) return false;
     const frames = ATLAS_FRAMES[key];
     if (!frames || frames.length === 0) return false;
-    const idx = Math.floor(timeMs / 280) % frames.length;
+    const safeTime = Math.max(0, timeMs);
+    const idx = Math.floor(safeTime / 280) % frames.length;
     const f = frames[idx];
+    if (!f || f.w <= 0 || f.h <= 0) return false;
     ctx.drawImage(
       this.atlasImg,
       f.x,
@@ -301,7 +303,7 @@ export class TitleScene {
         drawIcon: (ctx, cx, cy, t) => {
           // Soren owl from title_desk_sheet (128,128) or characters_atlas soren_idle + silver helmet glint
           let drew = false;
-          if (this.deskReady) {
+          if (this.deskReady && this.deskImg.complete && this.deskImg.naturalWidth >= 256) {
             ctx.drawImage(this.deskImg, 128, 128, 128, 128, cx - 18, cy - 17, 36, 36);
             drew = true;
           } else {
@@ -503,7 +505,7 @@ export class TitleScene {
     if (!ctx) return;
 
     ctx.imageSmoothingEnabled = false;
-    const elapsed = now - this.startTime;
+    const elapsed = Math.max(0, now - this.startTime);
 
     // 1. Full Night Sky Backdrop (y ∈ [0, 480], bottom [414, 480] stays dark starry sky)
     ctx.fillStyle = ENDESGA32.bg;
@@ -749,7 +751,7 @@ export class TitleScene {
   private renderBrunoAndLaptop(ctx: CanvasRenderingContext2D, elapsed: number): void {
     const typingPhase = Math.floor(elapsed / 210) % 2;
 
-    if (this.deskReady) {
+    if (this.deskReady && this.deskImg.complete && this.deskImg.naturalWidth >= 256) {
       // 256x256 sheet: (0,0) Bruno pose 1, (128,0) Bruno pose 2.
       // Crop cleanly at y=16..107 (right at the bottom of the laptop base) so there is no desk-on-desk rim.
       const sx = (typingPhase === 0 ? 0 : 128) + 6;
@@ -917,7 +919,7 @@ export class TitleScene {
   }
 
   private renderMollyOnDesk(ctx: CanvasRenderingContext2D, elapsed: number): void {
-    if (this.deskReady) {
+    if (this.deskReady && this.deskImg.complete && this.deskImg.naturalWidth >= 256) {
       // 256x256 sheet: (0,128) Molly + ceramic mug + glowing cyan bottle.
       // Crop y=30..97 (sy=158, sh=67) so Molly rests directly on the main desk without lower table legs.
       const dx = 150;
@@ -1036,10 +1038,14 @@ export class TitleScene {
   }
 
   private renderThoughtBubble(ctx: CanvasRenderingContext2D, elapsed: number): void {
-    const idx = Math.floor(elapsed / VIGNETTE_DURATION_MS) % this.vignettes.length;
+    if (this.vignettes.length === 0) return;
+    const safeElapsed = Math.max(0, elapsed);
+    const rawIdx = Math.floor(safeElapsed / VIGNETTE_DURATION_MS);
+    const idx = ((rawIdx % this.vignettes.length) + this.vignettes.length) % this.vignettes.length;
     const vig = this.vignettes[idx];
-    const phaseMs = elapsed % VIGNETTE_DURATION_MS;
-    const bob = Math.round(Math.sin(elapsed / 420) * 1.5);
+    if (!vig) return;
+    const phaseMs = safeElapsed % VIGNETTE_DURATION_MS;
+    const bob = Math.round(Math.sin(safeElapsed / 420) * 1.5);
 
     // Rising thought puffs (o -> O) from Bruno's head up to the bubble
     const puffWave = (elapsed / 400) % 2;

@@ -7,7 +7,7 @@ const SPEAKER_NAMES: Record<string, string> = {
   soren: "Soren (Ga'Hoole)",
   ezylryb: 'Ezylryb',
   gylfie: 'Gylfie',
-  twilight_coruja: "Twilight (Corujão Bardo)",
+  twilight_coruja: 'Twilight (Corujão Bardo)',
   rowlet: 'Rowlet',
   pikachu: 'Pikachu',
   eevee: 'Eevee',
@@ -18,6 +18,10 @@ const SPEAKER_NAMES: Record<string, string> = {
   charlie: 'Charlie Swan',
   alvaro_astra: 'Álvaro (Astra Centauri)',
   isabela_astra: 'Isabela (Astra Centauri)',
+  caetano_astra: 'Caetano (Astra Centauri)',
+  milena_qeva: 'Milena Vardaramatos (QEVA?)',
+  conrad_qeva: 'Conrad Fleck (QEVA?)',
+  vitor_qeva: 'Vitor Pires (QEVA?)',
   warpaint_emily: 'Emily Kokal (Warpaint)',
   warpaint_jenny: 'Jenny Lee (Warpaint)',
   warpaint_theresa: 'Theresa Wayman (Warpaint)',
@@ -61,10 +65,15 @@ const PORTRAIT_MAP: Record<string, string> = {
   'bella:ironica': 'assets/portraits/bella_ironica.webp',
   'edward:treaty': 'assets/portraits/edward_treaty.webp',
   'jacob:fogueira': 'assets/portraits/jacob_fogueira.webp',
+  'jacob:lobo': 'assets/portraits/jacob_lobo.webp',
   'alice:visao': 'assets/portraits/alice_visao.webp',
   'charlie:pai': 'assets/portraits/charlie_pai.webp',
   'alvaro_astra:poa': 'assets/portraits/alvaro_astra.webp',
   'isabela_astra:poa': 'assets/portraits/isabela_astra.webp',
+  'caetano_astra:poa': 'assets/portraits/caetano_astra.webp',
+  'milena_qeva:qeva': 'assets/portraits/milena_qeva.webp',
+  'conrad_qeva:qeva': 'assets/portraits/conrad_qeva.webp',
+  'vitor_qeva:qeva': 'assets/portraits/vitor_qeva.webp',
   'warpaint_emily:emily': 'assets/portraits/warpaint_emily.webp',
   'warpaint_jenny:jenny': 'assets/portraits/warpaint_jennylee.webp',
   'warpaint_theresa:theresa': 'assets/portraits/warpaint_theresa.webp',
@@ -112,6 +121,8 @@ export class DialogueBox {
   private speakerEl = document.getElementById('dlg-speaker')!;
   private textEl = document.getElementById('dlg-text')!;
   private choicesEl = document.getElementById('dlg-choices')!;
+  private cutsceneSpeakerEl = document.getElementById('cutscene-speaker');
+  private cutsceneCaptionEl = document.getElementById('cutscene-caption');
 
   private segments: TextSegment[] = [];
   private totalVisibleChars = 0;
@@ -136,7 +147,9 @@ export class DialogueBox {
     this.choicesEl.innerHTML = '';
     this.overlay.classList.remove('hidden');
 
-    this.speakerEl.textContent = SPEAKER_NAMES[line.speaker] || line.speaker;
+    const speakerName = SPEAKER_NAMES[line.speaker] || line.speaker;
+    this.speakerEl.textContent = speakerName;
+    if (this.cutsceneSpeakerEl) this.cutsceneSpeakerEl.textContent = speakerName;
     this.currentVoice = line.voice || line.speaker;
 
     const pKey = `${line.speaker}:${line.expr}`;
@@ -213,23 +226,29 @@ export class DialogueBox {
     }
     this.overlay.classList.add('hidden');
     this.choicesEl.innerHTML = '';
+    if (this.cutsceneSpeakerEl) this.cutsceneSpeakerEl.textContent = '';
+    if (this.cutsceneCaptionEl) this.cutsceneCaptionEl.textContent = '';
   }
 
   private renderPartial(): void {
-    let remaining = this.revealedChars;
-    this.textEl.innerHTML = '';
-    for (const seg of this.segments) {
-      if (remaining <= 0) break;
-      const slice = seg.text.slice(0, remaining);
-      remaining -= slice.length;
-      if (seg.cls) {
-        const span = document.createElement('span');
-        span.className = seg.cls;
-        span.textContent = slice;
-        this.textEl.appendChild(span);
-      } else {
-        this.textEl.appendChild(document.createTextNode(slice));
+    const renderInto = (target: HTMLElement) => {
+      let remaining = this.revealedChars;
+      target.innerHTML = '';
+      for (const seg of this.segments) {
+        if (remaining <= 0) break;
+        const slice = seg.text.slice(0, remaining);
+        remaining -= slice.length;
+        if (seg.cls) {
+          const span = document.createElement('span');
+          span.className = seg.cls;
+          span.textContent = slice;
+          target.appendChild(span);
+        } else {
+          target.appendChild(document.createTextNode(slice));
+        }
       }
-    }
+    };
+    renderInto(this.textEl);
+    if (this.cutsceneCaptionEl) renderInto(this.cutsceneCaptionEl);
   }
 }

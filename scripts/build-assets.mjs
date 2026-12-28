@@ -805,6 +805,11 @@ async function tryCustomNathaliaModule(context) {
 
 const CREATURE_KEYS = new Set([
   'soren_idle',
+  'soren_fly',
+  'soren_fly_a',
+  'soren_fly_b',
+  'bico_metal_idle',
+  'jacob_lobo_idle',
   'ezylryb_idle',
   'gylfie_idle',
   'twilight_coruja_idle',
@@ -814,6 +819,95 @@ const CREATURE_KEYS = new Set([
   'eevee_idle',
   'lagartixa_idle',
 ]);
+
+async function extractPropCell(srcPath, cols, rows, col, row, targetW, targetH) {
+  const meta = await sharp(srcPath).metadata();
+  const cellW = Math.floor(meta.width / cols);
+  const cellH = Math.floor(meta.height / rows);
+  // Standard 32x32 props sit centered at [8..40] inside 48x48 cell; 48x48 props (vitral_klein) fill the full cell
+  const inset = targetW === 48 && cellW === 48 ? 0 : Math.floor((cellW - targetW) / 2);
+  const extractW = targetW === 48 ? cellW : Math.min(cellW - inset * 2, targetW);
+  const extractH = targetH === 48 ? cellH : Math.min(cellH - inset * 2, targetH);
+
+  const { data, info } = await sharp(srcPath)
+    .extract({
+      left: col * cellW + Math.max(0, inset),
+      top: row * cellH + Math.max(0, inset),
+      width: extractW,
+      height: extractH,
+    })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  const snapped = (info.width === targetW && info.height === targetH)
+    ? new Uint8Array(data)
+    : resampleNearestCenter(data, info.width, info.height, targetW, targetH, { fit: 'contain' });
+
+  for (let i = 0; i < snapped.length; i += 4) {
+    if (snapped[i + 3] < 128) {
+      snapped[i] = 0; snapped[i + 1] = 0; snapped[i + 2] = 0; snapped[i + 3] = 0;
+    } else {
+      snapped[i + 3] = 255;
+    }
+  }
+  anchorToEndesga32(snapped, targetW, targetH, { strength: 0.4 });
+  return snapped;
+}
+
+function animatePropFrame(baseBuf, w, h, kind, frame) {
+  const out = new Uint8Array(baseBuf);
+  if (frame === 0) return out;
+  const setPx = (x, y, hex) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const [r, g, b] = hexToRgb(hex);
+    const i = (y * w + x) * 4;
+    out[i] = r; out[i + 1] = g; out[i + 2] = b; out[i + 3] = 255;
+  };
+  if (kind === 'save_point' || kind === 'brilho_2008') {
+    if (frame % 2 === 1) {
+      setPx(6, 6, '#ffffff');
+      setPx(25, 8, '#2ce8f5');
+      setPx(16, 15, '#ffffff');
+    }
+  } else if (kind === 'fogueira') {
+    if (frame === 1) {
+      setPx(15, 6, '#fee761');
+      setPx(18, 9, '#ffffff');
+    } else if (frame === 2) {
+      setPx(17, 5, '#feae34');
+      setPx(14, 10, '#fee761');
+    } else if (frame === 3) {
+      setPx(16, 7, '#ffffff');
+    }
+  } else if (kind === 'garrafa_klein' || kind === 'bancada_bio') {
+    if (frame % 2 === 1) {
+      setPx(14, 12, '#ffffff');
+      setPx(17, 14, '#2ce8f5');
+    }
+  } else if (kind === 'bolo_12jan') {
+    const dy = frame % 2 === 1 ? -1 : 0;
+    for (const cx of [11, 16, 21]) {
+      setPx(cx, 7 + dy, '#ffffff');
+    }
+  } else if (kind === 'vitral_klein') {
+    if (frame % 2 === 1) {
+      setPx(21, 19, '#2ce8f5');
+      setPx(27, 30, '#f6757a');
+    }
+  } else if (kind === 'mesa_som') {
+    if (frame % 2 === 1) {
+      setPx(8, 21, '#fee761');
+      setPx(16, 21, '#ffffff');
+    }
+  } else if (kind === 'firework_crate') {
+    if (frame === 2) {
+      setPx(10, 4, '#fee761');
+      setPx(17, 3, '#2ce8f5');
+    }
+  }
+  return out;
+}
 
 async function buildCharactersAtlasLegacy() {
   const s1 = resolveGeneratedFile('overworld_sprites_1.jpg', { required: true });
@@ -1048,10 +1142,12 @@ function entryFile(entry, fallbackStem) {
   return entry?.filename || entry?.file || entry?.outputFile || entry?.output || fallbackStem;
 }
 
-async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, ow2Entry, bossEntry) {
+async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, ow2Entry, ow3Entry, propsEntry, bossEntry) {
   const nathPath = resolveGeneratedFile(entryFile(nathEntry, 'nathalia_4dir_sheet'), { required: true });
   const s1Path = resolveGeneratedFile(entryFile(ow1Entry, 'overworld_sprites_1'), { required: true });
   const s2Path = resolveGeneratedFile(entryFile(ow2Entry, 'overworld_sprites_2'), { required: true });
+  const s3Path = resolveGeneratedFile(entryFile(ow3Entry, 'overworld_sprites_3'), { required: false });
+  const propsPath = resolveGeneratedFile(entryFile(propsEntry, 'scene_props_sheet'), { required: false });
 
   const helperCtx = {
     genDir: GEN_DIR,
@@ -1147,6 +1243,20 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
   await collectSheet(s1Path, ow1Cols, ow1Rows, ow1Slots);
   await collectSheet(s2Path, ow2Cols, ow2Rows, ow2Slots);
 
+  if (s3Path) {
+    const defaultOw3Slots = [
+      'caetano_astra_idle', 'astra_baterista_idle', 'astra_guitarrista_idle', 'milena_qeva_idle',
+      'conrad_qeva_idle', 'vitor_qeva_idle', 'jacob_lobo_idle', 'soren_fly_a',
+      'soren_fly_b', 'bico_metal_idle', null, null,
+    ];
+    const ow3Slots = (ow3Entry?.slots || defaultOw3Slots).map((slot) => {
+      const k = typeof slot === 'string' ? slot : slot?.key || slot?.name;
+      if (k === 'soren_fly_a' || k === 'soren_fly_b') return 'soren_fly';
+      return slot;
+    });
+    await collectSheet(s3Path, ow3Entry?.cols || 4, ow3Entry?.rows || 3, ow3Slots);
+  }
+
   // Guarantee soren_idle is extracted (from bosses_and_title_grid cell 8 if not present in ow1/ow2)
   if (!extractedEntries.some((e) => e.key === 'soren_idle') && bossEntry) {
     const bossPath = resolveGeneratedFile(entryFile(bossEntry, 'bosses_and_title_grid'), { required: true });
@@ -1178,12 +1288,35 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
     byKey.get(item.key).push(item);
   }
 
-  const propKinds = [
+  const defaultPropSlots = [
     'save_point', 'gift', 'fogueira', 'garrafa_klein',
-    'bancada_bio', 'bolo_12jan', 'firework_crate', 'prop_generic',
+    'bancada_bio', 'bolo_12jan', 'firework_crate', 'canga',
+    'placa_treaty', 'brilho_2008', 'vitral_klein', 'poster_gloria',
+    'mesa_som', 'placa_moria_enigmas', 'mesa_lembas', 'escada_madeira',
+    'balcao_pedra', 'tripod_foto', 'prop_generic', null,
   ];
+  const propSlots = propsEntry?.slots || defaultPropSlots;
+  const propCols = propsEntry?.cols || 4;
+  const propRows = propsEntry?.rows || 5;
+  const propEntries = [];
+  if (propsPath) {
+    for (let r = 0; r < propRows; r++) {
+      for (let c = 0; c < propCols; c++) {
+        const slot = propSlots[r * propCols + c];
+        if (!slot) continue;
+        const pk = typeof slot === 'string' ? slot : slot.key || slot.name;
+        if (!pk) continue;
+        const sz = pk === 'vitral_klein' ? 48 : 32;
+        propEntries.push({ kind: pk, c, r, w: sz, h: sz });
+      }
+    }
+  } else {
+    for (const pk of ['save_point', 'gift', 'fogueira', 'garrafa_klein', 'bancada_bio', 'bolo_12jan', 'firework_crate', 'prop_generic']) {
+      propEntries.push({ kind: pk, c: -1, r: -1, w: 32, h: 32 });
+    }
+  }
 
-  const atlasW = 160;
+  const atlasW = 192; // 4 * 48px to fit vitral_klein_idle (48x48) cleanly
   const rowsMeta = [];
   let totalH = 0;
   const pushRow = (key, w, h) => {
@@ -1193,7 +1326,7 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
 
   for (const nr of nathRows) pushRow(nr.key, nr.w, nr.h);
   for (const [k, items] of byKey.entries()) pushRow(k, items[0].w, items[0].h);
-  for (const pk of propKinds) pushRow(`${pk}_idle`, 32, 32);
+  for (const pe of propEntries) pushRow(`${pe.kind}_idle`, pe.w, pe.h);
 
   const atlasBuf = new Uint8Array(atlasW * totalH * 4);
   const frames = {};
@@ -1223,17 +1356,31 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
     for (let f = 0; f < 4; f++) {
       const fx = f * row.w;
       const src = f % 2 === 1 && cellB ? cellB : cellA;
-      blitAnimatedFrame(atlasBuf, atlasW, fx, row.y, src, row.w, row.h, f, false);
+      if (k === 'soren_fly') {
+        blitDirectFrame(atlasBuf, atlasW, fx, row.y, src, row.w, row.h);
+      } else {
+        blitAnimatedFrame(atlasBuf, atlasW, fx, row.y, src, row.w, row.h, f, false);
+      }
       frames[k].push({ x: fx, y: row.y, w: row.w, h: row.h });
     }
   }
 
-  for (const pk of propKinds) {
+  for (const pe of propEntries) {
     const row = rowsMeta[rIdx++];
     frames[row.key] = [];
-    drawPropRow(atlasBuf, atlasW, row.y, pk);
-    for (let f = 0; f < 4; f++) {
-      frames[row.key].push({ x: f * 32, y: row.y, w: 32, h: 32 });
+    if (propsPath && pe.c >= 0) {
+      const baseProp = await extractPropCell(propsPath, propCols, propRows, pe.c, pe.r, pe.w, pe.h);
+      for (let f = 0; f < 4; f++) {
+        const fx = f * pe.w;
+        const animBuf = animatePropFrame(baseProp, pe.w, pe.h, pe.kind, f);
+        blitDirectFrame(atlasBuf, atlasW, fx, row.y, animBuf, pe.w, pe.h);
+        frames[row.key].push({ x: fx, y: row.y, w: pe.w, h: pe.h });
+      }
+    } else {
+      drawPropRow(atlasBuf, atlasW, row.y, pe.kind);
+      for (let f = 0; f < 4; f++) {
+        frames[row.key].push({ x: f * 32, y: row.y, w: 32, h: 32 });
+      }
     }
   }
 
@@ -1263,7 +1410,7 @@ async function buildFromManifest() {
     throw new Error(`STRICT MANIFEST CHECK FAILED — missing ${missing.length} Nano Banana sheet(s) in ${GEN_DIR}/:\n  - ${missing.join('\n  - ')}`);
   }
 
-  // 1. 7 Cutscenes (480x320)
+  // 1. 7 Cutscenes (9:16 vertical 270x480)
   const cutsceneDefaults = [
     'cap1_praia_restinga',
     'cap2_penhasco_gahoole',
@@ -1276,7 +1423,7 @@ async function buildFromManifest() {
   for (const name of cutsceneDefaults) {
     const entry = byKey.get(name);
     const srcPath = resolveGeneratedFile(entryFile(entry, name), { required: true });
-    await processSingleImage(srcPath, 480, 320, `public/assets/cutscenes/${name}.webp`, {
+    await processSingleImage(srcPath, 270, 480, `public/assets/cutscenes/${name}.webp`, {
       anchorStrength: 0.3,
     });
   }
@@ -1306,7 +1453,8 @@ async function buildFromManifest() {
       slots: [
         'romeu_teatral', 'mercuccio_sagaz', 'lagartixa_diretora', 'futuro_amigo',
         'gandalf_sabio', 'gandalf_fogos', 'frodo_bolseiro', 'sam_leal',
-        'aragorn_passolargo', 'legolas_elfo', 'gimli_anao',
+        'aragorn_passolargo', 'legolas_elfo', 'gimli_anao', 'jacob_lobo',
+        'caetano_astra', 'milena_qeva', 'conrad_qeva', 'vitor_qeva',
       ],
     },
   ];
@@ -1453,12 +1601,14 @@ async function buildFromManifest() {
     JSON.stringify({ width: titleSheetW, height: titleSheetH, frames: titleFrames }, null, 2),
   );
 
-  // 5. Nathália 4-Dir & Overworld Sprites 1 & 2 (+ Soren fallback from bosses_and_title_grid)
+  // 5. Nathália 4-Dir & Overworld Sprites 1, 2, 3 & Scene Props (+ Soren fallback from bosses_and_title_grid)
   await buildCharactersAtlasFromManifest(
     rawManifest,
     byKey.get('nathalia_4dir_sheet'),
     byKey.get('overworld_sprites_1'),
     byKey.get('overworld_sprites_2'),
+    byKey.get('overworld_sprites_3'),
+    byKey.get('scene_props_sheet'),
     byKey.get('bosses_and_title_grid'),
   );
 

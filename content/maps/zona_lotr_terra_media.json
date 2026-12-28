@@ -1578,7 +1578,7 @@
         {
           "id": 12,
           "name": "lagartixa_lotr",
-          "type": "npc",
+          "type": "prop",
           "x": 384,
           "y": 432,
           "width": 16,
@@ -1586,7 +1586,7 @@
           "properties": [
             {
               "name": "sprite",
-              "value": "lagartixa"
+              "value": "tripod_foto"
             },
             {
               "name": "knot",

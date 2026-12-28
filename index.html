@@ -9,9 +9,18 @@
     <meta name="theme-color" content="#181425" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta property="og:title" content="Feliz Aniversário, Nathália!" />
+    <meta
+      property="og:description"
+      content="Quando o Mar Acende — 12 de Janeiro: uma aventura interativa de aniversário para Nathália."
+    />
+    <meta property="og:url" content="https://brunoluiztv.github.io/feliz-aniversario-nathalia/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="icons/icon-512.png" />
+    <meta property="og:locale" content="pt_BR" />
     <link rel="icon" type="image/png" href="icons/icon-192.png" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <title>Quando o Mar Acende — 12 de Janeiro</title>
+    <title>Feliz Aniversário, Nathália!</title>
   </head>
   <body>
     <main id="app-root">
@@ -23,7 +32,7 @@
           height="480"
           aria-label="Bruno programando o presente de aniversário da Nathália"
         ></canvas>
-        <button id="btn-start-game" class="btn-start-minimal" type="button">Start</button>
+        <button id="btn-start-game" class="btn-start-minimal" type="button">Começar</button>
       </section>
 
       <!-- Game Stage (touch-action: none confined strictly here) -->
@@ -34,11 +43,8 @@
             <span id="hud-objective" class="hud-obj">Explore livremente</span>
           </div>
           <div class="hud-buttons">
-            <button id="btn-camera" class="hud-btn hidden" type="button" aria-label="Abrir Câmera Lagartixa">
-              📷
-            </button>
-            <button id="btn-biopedex" class="hud-btn" type="button" aria-label="Abrir Mochila, Álbum e Recordes">
-              Biopédex
+            <button id="btn-biopedex" class="hud-btn" type="button" aria-label="Abrir Pokédex, Álbum e Palco">
+              Pokédex
             </button>
             <button id="btn-quick-card" class="hud-btn hidden" type="button" aria-label="Rever Cartão 12/01">
               Carta 12/01
@@ -46,8 +52,42 @@
           </div>
         </header>
 
+        <!-- Compact Slide-Down Now Playing Music Bar -->
+        <div id="now-playing-bar" class="now-playing-bar hidden" aria-label="Tocando agora">
+          <button id="np-compact-btn" class="np-compact-btn" type="button" aria-expanded="false">
+            <span id="np-compact-text" class="np-compact-text">🎵 Tocando agora: —</span>
+            <span id="np-chevron" class="np-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div id="np-drawer" class="np-drawer hidden">
+            <div class="np-controls">
+              <button id="np-play-pause" class="np-ctrl-btn" type="button" aria-label="Pausar ou retomar música">
+                ⏯
+              </button>
+              <button id="np-next" class="np-ctrl-btn" type="button" aria-label="Próxima música">
+                ⏭ Próxima
+              </button>
+              <button id="np-mute" class="np-ctrl-btn" type="button" aria-label="Silenciar ou ativar som">
+                🔊
+              </button>
+            </div>
+            <div id="np-track-list" class="np-track-list" role="listbox" aria-label="Músicas do Palco"></div>
+          </div>
+        </div>
+
         <div id="canvas-wrap">
           <canvas id="game-canvas" width="270" height="480"></canvas>
+
+          <!-- Full 9:16 Cutscene Overlay -->
+          <div id="cutscene-overlay" class="cutscene-overlay hidden" role="dialog" aria-label="Cena do Capítulo">
+            <img id="cutscene-img" class="cutscene-img" alt="Ilustração de abertura do capítulo" />
+            <div class="cutscene-bottom">
+              <div class="cutscene-caption-box">
+                <div id="cutscene-speaker" class="cutscene-speaker"></div>
+                <p id="cutscene-caption" class="cutscene-caption"></p>
+              </div>
+              <button id="btn-cutscene-next" class="cutscene-next-btn" type="button">Prosseguir →</button>
+            </div>
+          </div>
 
           <div id="keepsake-overlay" class="keepsake-overlay hidden" role="dialog" aria-label="Ilustração Desbloqueada">
             <div class="keepsake-card">
@@ -70,11 +110,14 @@
 
           <div id="battle-ui" class="hidden">
             <div id="battle-submenu" class="battle-submenu hidden"></div>
+            <div id="battle-defeat-bar" class="battle-defeat-bar hidden">
+              <button id="btn-battle-retry" class="b-retry-btn" type="button">Recomeçar Turno</button>
+            </div>
             <div id="battle-menu" class="battle-menu">
-              <button data-act="FIGHT" class="b-btn b-fight" type="button">FIGHT</button>
-              <button data-act="ACT" class="b-btn b-act" type="button">ACT</button>
-              <button data-act="ITEM" class="b-btn b-item" type="button">ITEM</button>
-              <button data-act="MERCY" class="b-btn b-mercy" type="button">MERCY</button>
+              <button data-act="FIGHT" class="b-btn b-fight" type="button">Lutar</button>
+              <button data-act="ACT" class="b-btn b-act" type="button">Agir</button>
+              <button data-act="ITEM" class="b-btn b-item" type="button">Mochila</button>
+              <button data-act="MERCY" class="b-btn b-mercy" type="button">Celebrar</button>
             </div>
             <div id="battle-trackpad" class="battle-trackpad">
               <span>Arraste aqui para mover a ALMA</span>
@@ -93,7 +136,7 @@
         </div>
       </section>
 
-      <!-- CSS 3D Envelope & Digital Calligraphic Belle Époque Card -->
+      <!-- CSS 3D Envelope & Digital Calligraphic Mar Brilhante Card -->
       <section id="envelope-overlay" class="screen" aria-label="Cartão de Aniversário">
         <div class="envelope-stage">
           <div id="envelope-3d" class="envelope-3d">
@@ -138,7 +181,10 @@
                     <div class="letter-paragraphs" id="letter-paragraphs"></div>
                     <p class="letter-closing" id="letter-closing"></p>
                     <p class="letter-signature" id="letter-signature"></p>
-                    <p class="letter-ps" id="letter-ps"></p>
+                    <div class="letter-ps-row">
+                      <p class="letter-ps" id="letter-ps"></p>
+                      <div id="molly-paw-stamp" class="molly-paw-stamp" aria-label="Carimbo da Molly" title="Patinha da Molly"></div>
+                    </div>
                   </div>
                 </article>
               </div>
@@ -147,7 +193,7 @@
 
           <div id="card-toolbar" class="card-toolbar hidden">
             <button id="btn-flip-card" class="tool-btn" type="button">Virar Frente/Verso</button>
-            <button id="btn-reset-zoom" class="tool-btn" type="button">Reset Zoom</button>
+            <button id="btn-reset-zoom" class="tool-btn" type="button">Ajustar Zoom</button>
             <button id="btn-sun-mode" class="tool-btn tool-sun" type="button">Modo Sol (AAA)</button>
             <button id="btn-enter-party" class="tool-btn tool-party" type="button">
               Ir para a Festa Livre & Presentes
@@ -156,18 +202,24 @@
         </div>
       </section>
 
-      <!-- Biopédex & Album Modal -->
-      <dialog id="biopedex-dialog" class="modal-dark">
-        <div class="modal-head">
-          <h2>Caderno de Campo — 12/01</h2>
-          <button id="btn-close-biopedex" class="modal-close" type="button">Fechar</button>
+      <!-- Classic Red Portable Pokédex, Álbum & Palco Modal -->
+      <dialog id="biopedex-dialog" class="modal-pokedex">
+        <div class="pokedex-top-bezel">
+          <div class="pokedex-lights">
+            <span class="pokedex-lens" aria-hidden="true"></span>
+            <span class="pokedex-led led-red" aria-hidden="true"></span>
+            <span class="pokedex-led led-gold" aria-hidden="true"></span>
+            <span class="pokedex-led led-green" aria-hidden="true"></span>
+          </div>
+          <h2>Pokédex — 12/01</h2>
+          <button id="btn-close-biopedex" class="modal-close pokedex-close" type="button">Fechar</button>
         </div>
-        <div class="modal-tabs" role="tablist">
-          <button class="tab-btn active" data-tab="bio" type="button">Biopédex</button>
+        <div class="modal-tabs pokedex-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="bio" type="button">Pokédex</button>
           <button class="tab-btn" data-tab="album" type="button">Álbum</button>
           <button class="tab-btn" data-tab="music" type="button">Palco</button>
         </div>
-        <div id="biopedex-content" class="modal-body"></div>
+        <div id="biopedex-content" class="modal-body pokedex-screen"></div>
       </dialog>
 
       <!-- Modo Sol AAA High-Contrast Reading Modal (#000000 on #FFFFFF = 21:1) -->

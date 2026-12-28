@@ -11,12 +11,14 @@ import { BiopedexModal } from './ui/biopedex';
 import { BattleScene, BattleKind } from './battle/battleScene';
 import { Envelope3DView } from './ui/envelope3d';
 import { TitleScene } from './ui/titleScene';
+import { NowPlayingBar } from './ui/nowPlayingBar';
 import { GuitarHeroGame } from './minigames/guitarHeroGame';
 import { BiotechLabGame } from './minigames/biotechLabGame';
 import { OwlFlightGame } from './minigames/owlFlightGame';
 import { GeckoPhotoGame } from './minigames/geckoPhotoGame';
+import { PhotoFilterId, StageMode } from './minigames/types';
 
-const STORAGE_KEY = 'quando_o_mar_acende_12jan_v3';
+const STORAGE_KEY = 'quando_o_mar_acende_12jan_v5';
 const VIEW_W = 270;
 const VIEW_H = 480;
 
@@ -26,7 +28,10 @@ const ctx = canvas.getContext('2d')!;
 const hudZone = document.getElementById('hud-zone')!;
 const hudObjective = document.getElementById('hud-objective')!;
 const btnQuickCard = document.getElementById('btn-quick-card')!;
-const btnCamera = document.getElementById('btn-camera')!;
+
+const cutsceneOverlay = document.getElementById('cutscene-overlay')!;
+const cutsceneImg = document.getElementById('cutscene-img') as HTMLImageElement;
+const btnCutsceneNext = document.getElementById('btn-cutscene-next')!;
 
 const keepsakeOverlay = document.getElementById('keepsake-overlay')!;
 const keepsakeImg = document.getElementById('keepsake-img') as HTMLImageElement;
@@ -38,6 +43,7 @@ const biopedex = new BiopedexModal();
 const battle = new BattleScene();
 const envelope = new Envelope3DView();
 const titleScene = new TitleScene();
+const nowPlaying = new NowPlayingBar();
 const follower = new Follower();
 
 const guitarHero = new GuitarHeroGame();
@@ -52,17 +58,109 @@ let camX = 100;
 let camY = 100;
 let playerDir: 'down' | 'up' | 'left' | 'right' = 'down';
 let playerMoving = false;
-let tapTarget: { x: number; y: number; knot?: string } | null = null;
+let tapTarget: { x: number; y: number; obj?: MapObject } | null = null;
 let twilightTint = false;
-let activeCutsceneImg: HTMLImageElement | null = null;
 let portalCooldownMs = 0;
+let cardUnlocked = false;
 
 const openedGifts = new Set<string>();
 const unlockedPhotos = new Set<string>();
+const savedPhotos: Record<string, PhotoFilterId> = {};
+const discoveredDex = new Set<string>(['nathalia']);
 const ghScores: Record<string, { score: number; rank: string }> = {};
 
 const joy = { dx: 0, dy: 0 };
 const keys = new Set<string>();
+
+interface PersistedState {
+  unlocked?: boolean;
+  savedPhotos?: Record<string, PhotoFilterId>;
+  discoveredDex?: string[];
+}
+
+function loadPersistedState(): void {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw) as PersistedState;
+    if (data.unlocked) {
+      cardUnlocked = true;
+      btnQuickCard.classList.remove('hidden');
+    }
+    if (data.savedPhotos) {
+      for (const [pid, filter] of Object.entries(data.savedPhotos)) {
+        unlockedPhotos.add(pid);
+        savedPhotos[pid] = filter;
+      }
+    }
+    if (Array.isArray(data.discoveredDex)) {
+      for (const id of data.discoveredDex) {
+        discoveredDex.add(id);
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+}
+
+function savePersistedState(): void {
+  try {
+    const payload: PersistedState = {
+      unlocked: cardUnlocked || Boolean(runner.getVar('festa_liberada')),
+      savedPhotos,
+      discoveredDex: Array.from(discoveredDex),
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+const SPEAKER_TO_DEX: Record<string, string> = {
+  nathalia: 'nathalia',
+  rowlet: 'rowlet',
+  pikachu: 'pikachu',
+  eevee: 'eevee',
+  soren: 'soren',
+  gylfie: 'gylfie',
+  ezylryb: 'ezylryb',
+  twilight_coruja: 'twilight_coruja',
+  edward: 'edward',
+  alice: 'alice',
+  bella: 'bella',
+  jacob: 'jacob',
+  charlie: 'charlie',
+  alvaro_astra: 'alvaro_astra',
+  isabela_astra: 'isabela_astra',
+  caetano_astra: 'caetano_astra',
+  milena_qeva: 'milena_qeva',
+  conrad_qeva: 'conrad_qeva',
+  vitor_qeva: 'vitor_qeva',
+  warpaint_emily: 'warpaint',
+  warpaint_jenny: 'warpaint',
+  warpaint_theresa: 'warpaint',
+  warpaint_stella: 'warpaint',
+  gandalf: 'gandalf',
+  frodo: 'frodo',
+  sam: 'frodo',
+  aragorn: 'aragorn',
+  legolas: 'aragorn',
+  gimli: 'aragorn',
+  julieta: 'julieta',
+  romeu: 'julieta',
+  mercuccio: 'julieta',
+  lagartixa: 'lagartixa',
+  molly: 'molly',
+  bruno: 'bruno',
+};
+
+function discoverFromSpeaker(speaker: string): void {
+  const dexId = SPEAKER_TO_DEX[speaker];
+  if (dexId && !discoveredDex.has(dexId)) {
+    discoveredDex.add(dexId);
+    savePersistedState();
+  }
+}
 
 function isMinigameActive(): boolean {
   return guitarHero.active || biotechLab.active || owlFlight.active || geckoPhoto.active;
@@ -71,6 +169,7 @@ function isMinigameActive(): boolean {
 function updateFullscreenClass(): void {
   const full = battle.active || isMinigameActive();
   gameStage.classList.toggle('fullscreen-stage', full);
+  nowPlaying.setLocked(full);
 }
 
 // Silent PWA offline registration
@@ -79,6 +178,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => undefined);
 }
 
+loadPersistedState();
 titleScene.start();
 
 function setScreen(id: string): void {
@@ -90,7 +190,7 @@ function updateObjectiveHint(): void {
   if (currentZoneId === 'zona1') {
     hudObjective.textContent = runner.getVar<boolean>('bioprocess_calibrated')
       ? 'Siga ao norte até o Penhasco'
-      : 'Calibre o kit na Bancada e fale com Soren';
+      : 'Prepare o frasco na Mesa de Praia e fale com Soren';
   } else if (currentZoneId === 'zona2') {
     hudObjective.textContent = runner.getVar<boolean>('twilight_owl_befriended')
       ? 'Voe pela rampa ao norte rumo a La Push'
@@ -102,7 +202,7 @@ function updateObjectiveHint(): void {
   } else if (currentZoneId === 'zona4') {
     hudObjective.textContent = runner.getVar<boolean>('played_stage_show')
       ? 'Portão norte aberto para Terra-média'
-      : 'Toque no Palco (Guitar Hero) com as bandas';
+      : 'Toque ou dance no Palco com as bandas';
   } else if (currentZoneId === 'zona_lotr') {
     hudObjective.textContent = runner.getVar<boolean>('lotr_fellowship_sealed')
       ? 'Estrada norte aberta rumo a Verona!'
@@ -134,27 +234,48 @@ function switchZone(zoneId: string): void {
   portalCooldownMs = 1200;
   tapTarget = null;
   updateObjectiveHint();
-  audioManager.playBgm(z.bgm);
+  void audioManager.playBgm(z.bgm);
 }
 
 function showCutscene(name: string): void {
-  const img = new Image();
-  img.src = `assets/cutscenes/${name}.webp`;
-  activeCutsceneImg = img;
+  cutsceneImg.src = `assets/cutscenes/${name}.webp`;
+  cutsceneOverlay.classList.remove('hidden');
 }
 
+function hideCutscene(): void {
+  cutsceneOverlay.classList.add('hidden');
+}
+
+btnCutsceneNext.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (dialogue.isOpen()) {
+    dialogue.handleTap();
+  } else {
+    hideCutscene();
+  }
+});
+
+cutsceneOverlay.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('button')) return;
+  if (dialogue.isOpen()) {
+    dialogue.handleTap();
+  } else {
+    hideCutscene();
+  }
+});
+
 const KEEPSAKE_CAPTIONS: Record<string, string> = {
-  gift_1: 'Presente #1: Frasco eterno de Aliivibrio fischeri (450–490 nm)',
+  gift_1: 'Presente #1: Frasco eterno de Mar Brilhante da Mesa de Praia',
   gift_2: "Presente #2: Miniatura do elmo de Ga'Hoole + bilhete do Ezylryb",
   gift_3: 'Presente #3: Salvo-conduto de La Push + gravata de folha do Rowlet',
-  gift_4: 'Presente #4: Vinil duplo Garrafa de Klein & Undertow / Common Blue',
+  gift_4: 'Presente #4: Vinil duplo Garrafa de Klein, QEVA? & Warpaint',
   gift_5: 'Presente #5: Romeu & Julieta com final feliz reescrito à mão',
   gift_6: 'Presente #6: Broche da Molly (olhos amarelos) + abraço do Bruno',
   gift_7: 'Presente #7: Chave de Mithril + luz de Eärendil e fogos de Gandalf',
   photo_1: 'Álbum #1: Clareira da Restinga — Rowlet, Pikachu & Eevee',
   photo_2: "Álbum #2: Voo Noturno sobre o Penhasco de Ga'Hoole",
-  photo_3: 'Álbum #3: Treaty Line & Fogueira de La Push (2008)',
-  photo_4: 'Álbum #4: Palco Vitral — Astra Centauri & Warpaint',
+  photo_3: 'Álbum #3: Linha do Tratado & Fogueira de La Push (2008)',
+  photo_4: 'Álbum #4: Palco Vitral — Astra Centauri, QEVA? & Warpaint',
   photo_5: 'Álbum #5: Sacada de Verona sem Tragédia',
   photo_6: 'Álbum #6: Todo Mundo no Píer Estrelado (12/01)',
   photo_7: 'Álbum #7: Sociedade na Terra-média sob as Árvores Douradas',
@@ -164,7 +285,11 @@ let pendingKeepsakeCb: (() => void) | null = null;
 function showKeepsake(id: string, cb: () => void): void {
   keepsakeImg.src = `assets/keepsakes/${id}.webp`;
   keepsakeCaption.textContent = KEEPSAKE_CAPTIONS[id] || id;
-  if (id.startsWith('photo_')) unlockedPhotos.add(id);
+  if (id.startsWith('photo_')) {
+    unlockedPhotos.add(id);
+    if (!savedPhotos[id]) savedPhotos[id] = 'natural';
+    savePersistedState();
+  }
   pendingKeepsakeCb = cb;
   keepsakeOverlay.classList.remove('hidden');
 }
@@ -177,45 +302,74 @@ document.getElementById('btn-close-keepsake')?.addEventListener('click', () => {
 });
 
 function handleLineEffects(line: StoryLine): void {
+  if (line.speaker) discoverFromSpeaker(line.speaker);
   if (line.zone && line.zone !== currentZoneId) switchZone(line.zone);
   if (line.sfx) audioManager.playSfx(line.sfx);
-  if (line.bgm) audioManager.playBgm(line.bgm);
+  if (line.bgm) void audioManager.playBgm(line.bgm);
   if (line.fx === 'twilight_tint') twilightTint = true;
   if (line.fx === 'clear_tint') twilightTint = false;
-  if (line.fx === 'clear_cutscene' || line.fx === 'decompression_tide') activeCutsceneImg = null;
+  if (line.fx === 'clear_cutscene' || line.fx === 'decompression_tide') hideCutscene();
   if (line.cutscene) showCutscene(line.cutscene);
   if (runner.getVar<boolean>('soren_following')) follower.active = true;
-  if (runner.getVar<boolean>('camera_unlocked')) btnCamera.classList.remove('hidden');
   if (runner.getVar<boolean>('festa_liberada')) {
+    cardUnlocked = true;
     btnQuickCard.classList.remove('hidden');
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ unlocked: true }));
+    savePersistedState();
   }
   updateObjectiveHint();
 }
 
+const STAGE_MINIGAME_MAP: Record<string, { trackId: string; mode: StageMode }> = {
+  guitar_astra: { trackId: 'astra_garrafa_klein', mode: 'play' },
+  guitar_pelas_maos: { trackId: 'pier_jam_pelas_maos', mode: 'play' },
+  guitar_pier: { trackId: 'pier_jam_pelas_maos', mode: 'play' },
+  guitar_qeva_anjo: { trackId: 'qeva_anjo_azul', mode: 'play' },
+  guitar_qeva_tempo: { trackId: 'qeva_tempo_maos', mode: 'play' },
+  guitar_warpaint_common: { trackId: 'warpaint_undertow_blue', mode: 'play' },
+  guitar_warpaint: { trackId: 'warpaint_undertow_blue', mode: 'play' },
+  guitar_warpaint_undertow: { trackId: 'warpaint_undertow', mode: 'play' },
+  dance_astra: { trackId: 'astra_garrafa_klein', mode: 'dance' },
+  dance_pelas_maos: { trackId: 'pier_jam_pelas_maos', mode: 'dance' },
+  dance_qeva_anjo: { trackId: 'qeva_anjo_azul', mode: 'dance' },
+  dance_qeva_tempo: { trackId: 'qeva_tempo_maos', mode: 'dance' },
+  dance_warpaint_common: { trackId: 'warpaint_undertow_blue', mode: 'dance' },
+  dance_warpaint_undertow: { trackId: 'warpaint_undertow', mode: 'dance' },
+};
+
 function launchMinigame(id: string, afterCb: () => void): void {
   dialogue.hide();
-  activeCutsceneImg = null;
+  hideCutscene();
 
-  const doneWrap = (res: { score: number; rank: string; photoId?: string; trackId?: string }) => {
+  const doneWrap = (res: {
+    score: number;
+    rank: string;
+    photoId?: string;
+    filter?: PhotoFilterId;
+    trackId?: string;
+  }) => {
     if (res.trackId) {
       const prev = ghScores[res.trackId];
       if (!prev || res.score > prev.score) {
         ghScores[res.trackId] = { score: res.score, rank: res.rank };
       }
       runner.setVar('played_stage_show', true);
-      audioManager.playBgm(ZONES[currentZoneId].bgm);
+      void audioManager.playBgm(ZONES[currentZoneId].bgm, true, undefined, true);
     }
-    if (res.photoId) unlockedPhotos.add(res.photoId);
+    if (res.photoId) {
+      unlockedPhotos.add(res.photoId);
+      savedPhotos[res.photoId] = res.filter || 'natural';
+      discoveredDex.add('lagartixa');
+      savePersistedState();
+    }
     updateFullscreenClass();
     updateObjectiveHint();
     afterCb();
   };
 
-  if (id === 'guitar_astra') void guitarHero.start('astra_garrafa_klein', doneWrap);
-  else if (id === 'guitar_warpaint') void guitarHero.start('warpaint_undertow_blue', doneWrap);
-  else if (id === 'guitar_pier') void guitarHero.start('pier_jam_pelas_maos', doneWrap);
-  else if (id === 'biotech_lab') {
+  const stageCfg = STAGE_MINIGAME_MAP[id];
+  if (stageCfg) {
+    void guitarHero.start(stageCfg.trackId, stageCfg.mode, doneWrap);
+  } else if (id === 'biotech_lab') {
     biotechLab.start((res) => {
       runner.setVar('bioprocess_calibrated', true);
       doneWrap(res);
@@ -227,13 +381,19 @@ function launchMinigame(id: string, afterCb: () => void): void {
     });
   } else if (id === 'gecko_photo') {
     const pid =
-      currentZoneId === 'zona1' ? 'photo_1'
-      : currentZoneId === 'zona2' ? 'photo_2'
-      : currentZoneId === 'zona3' ? 'photo_3'
-      : currentZoneId === 'zona4' ? 'photo_4'
-      : currentZoneId === 'zona_lotr' ? 'photo_7'
-      : currentZoneId === 'zona5' ? 'photo_5'
-      : 'photo_6';
+      currentZoneId === 'zona1'
+        ? 'photo_1'
+        : currentZoneId === 'zona2'
+          ? 'photo_2'
+          : currentZoneId === 'zona3'
+            ? 'photo_3'
+            : currentZoneId === 'zona4'
+              ? 'photo_4'
+              : currentZoneId === 'zona_lotr'
+                ? 'photo_7'
+                : currentZoneId === 'zona5'
+                  ? 'photo_5'
+                  : 'photo_6';
     geckoPhoto.start(pid, doneWrap);
   }
   updateFullscreenClass();
@@ -241,7 +401,7 @@ function launchMinigame(id: string, afterCb: () => void): void {
 
 function launchBattle(kind: BattleKind, afterCb: () => void): void {
   dialogue.hide();
-  activeCutsceneImg = null;
+  hideCutscene();
   battle.start(kind, Boolean(runner.getVar('seen_genocide_fakeout')), (res) => {
     if (res.fightRenamed) runner.setVar('seen_genocide_fakeout', true);
     if (res.fightAttempted > 0) {
@@ -252,7 +412,7 @@ function launchBattle(kind: BattleKind, afterCb: () => void): void {
     if (kind === 'lotr_council') runner.setVar('lotr_fellowship_sealed', true);
     if (kind === 'verona_tragedy') runner.setVar('verona_rewritten', true);
     updateFullscreenClass();
-    audioManager.playBgm(ZONES[currentZoneId].bgm);
+    void audioManager.playBgm(ZONES[currentZoneId].bgm, true, undefined, true);
     updateObjectiveHint();
     afterCb();
   });
@@ -294,7 +454,7 @@ function runStoryStep(): void {
 
     if (line.screen === 'envelope_3d') {
       dialogue.hide();
-      activeCutsceneImg = null;
+      hideCutscene();
       envelope.show(() => {
         if (currentZoneId !== 'zona6') switchZone('zona6');
         continueChain();
@@ -312,13 +472,14 @@ function runStoryStep(): void {
 
   const choices = runner.getChoices();
   if (choices.length > 0) {
+    hideCutscene();
     dialogue.showChoices(choices, (idx) => {
       audioManager.playSfx('menu');
       runner.choose(idx);
       runStoryStep();
     });
   } else {
-    activeCutsceneImg = null;
+    hideCutscene();
     dialogue.hide();
   }
 }
@@ -329,6 +490,33 @@ function startKnot(knot: string): void {
   }
   runner.jumpToKnot(knot);
   runStoryStep();
+}
+
+function isObjectHidden(obj: MapObject): boolean {
+  return obj.name === 'soren_npc' && Boolean(runner.getVar<boolean>('soren_following'));
+}
+
+function triggerMapObject(obj: MapObject): void {
+  if (obj.type === 'portal') {
+    if (obj.props.gateVar && !runner.getVar<boolean>(obj.props.gateVar)) {
+      const pushed = resolveMovement(ZONES[currentZoneId], playerX, playerY, 0, 16);
+      playerX = pushed.x;
+      playerY = pushed.y;
+      tapTarget = null;
+      portalCooldownMs = 1500;
+      startKnot(`${currentZoneId}_portal_bloqueado`);
+      return;
+    }
+    if (obj.props.knot) {
+      portalCooldownMs = 1500;
+      tapTarget = null;
+      startKnot(obj.props.knot);
+    }
+    return;
+  }
+  if (obj.props.knot) {
+    startKnot(obj.props.knot);
+  }
 }
 
 function interactNearest(): void {
@@ -342,19 +530,15 @@ function interactNearest(): void {
   let closest: MapObject | null = null;
   let bestDist = 38;
   for (const obj of zone.objects) {
-    if (obj.type === 'spawn' || obj.type === 'trigger') continue;
+    if (obj.type === 'spawn' || obj.type === 'trigger' || isObjectHidden(obj)) continue;
     const d = Math.hypot(obj.x - playerX, obj.y - playerY);
     if (d < bestDist) {
       bestDist = d;
       closest = obj;
     }
   }
-  if (closest?.props.knot) {
-    if (closest.type === 'portal' && closest.props.gateVar && !runner.getVar<boolean>(closest.props.gateVar)) {
-      startKnot(`${currentZoneId}_portal_bloqueado`);
-      return;
-    }
-    startKnot(closest.props.knot);
+  if (closest) {
+    triggerMapObject(closest);
   }
 }
 
@@ -372,11 +556,6 @@ btnQuickCard.addEventListener('click', () => {
   envelope.show(() => undefined);
 });
 
-btnCamera.addEventListener('click', () => {
-  if (dialogue.isOpen() || battle.active || isMinigameActive()) return;
-  launchMinigame('gecko_photo', () => undefined);
-});
-
 document.getElementById('btn-biopedex')?.addEventListener('click', () => {
   audioManager.playSfx('menu');
   biopedex.open({
@@ -386,6 +565,8 @@ document.getElementById('btn-biopedex')?.addEventListener('click', () => {
     brunoScares: Number(runner.getVar('bruno_scare_count') || 0),
     mollyPets: Number(runner.getVar('molly_pets') || 0),
     photos: Array.from(unlockedPhotos),
+    savedPhotos: { ...savedPhotos },
+    discoveredDex: Array.from(discoveredDex),
     ghScores,
   });
 });
@@ -394,11 +575,27 @@ document.getElementById('btn-action')?.addEventListener('click', () => {
   interactNearest();
 });
 
+function clientToLogical(clientX: number, clientY: number): { lx: number; ly: number; inside: boolean } {
+  const rect = canvas.getBoundingClientRect();
+  const scale = Math.min(rect.width / VIEW_W, rect.height / VIEW_H) || 1;
+  const drawW = VIEW_W * scale;
+  const drawH = VIEW_H * scale;
+  const offsetX = (rect.width - drawW) / 2;
+  const offsetY = (rect.height - drawH) / 2;
+  const rawX = ((clientX - rect.left - offsetX) / drawW) * VIEW_W;
+  const rawY = ((clientY - rect.top - offsetY) / drawH) * VIEW_H;
+  const inside = rawX >= 0 && rawX <= VIEW_W && rawY >= 0 && rawY <= VIEW_H;
+  return {
+    lx: Math.max(0, Math.min(VIEW_W, rawX)),
+    ly: Math.max(0, Math.min(VIEW_H, rawY)),
+    inside,
+  };
+}
+
 // Canvas pointer handling (routes to minigames or free-roam tap-to-walk/interact)
 canvas.addEventListener('pointerdown', (e) => {
-  const rect = canvas.getBoundingClientRect();
-  const lx = ((e.clientX - rect.left) / rect.width) * VIEW_W;
-  const ly = ((e.clientY - rect.top) / rect.height) * VIEW_H;
+  const { lx, ly, inside } = clientToLogical(e.clientX, e.clientY);
+  if (!inside) return;
 
   if (guitarHero.active) {
     guitarHero.handlePointer(lx, ly, true);
@@ -409,7 +606,7 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   if (owlFlight.active) {
-    owlFlight.handlePointer(ly, true);
+    owlFlight.handlePointer(lx, ly, true);
     return;
   }
   if (geckoPhoto.active) {
@@ -425,7 +622,7 @@ canvas.addEventListener('pointerdown', (e) => {
   let hit: MapObject | null = null;
   let best = 30;
   for (const obj of zone.objects) {
-    if (obj.type === 'spawn' || obj.type === 'trigger') continue;
+    if (obj.type === 'spawn' || obj.type === 'trigger' || isObjectHidden(obj)) continue;
     const d = Math.hypot(obj.x + 8 - worldX, obj.y + 8 - worldY);
     if (d < best) {
       best = d;
@@ -434,7 +631,7 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   if (hit) {
-    tapTarget = { x: hit.x, y: hit.y + 18, knot: hit.props.knot };
+    tapTarget = { x: hit.x, y: hit.y + 18, obj: hit };
   } else {
     tapTarget = { x: worldX - 8, y: worldY - 8 };
   }
@@ -442,16 +639,13 @@ canvas.addEventListener('pointerdown', (e) => {
 
 canvas.addEventListener('pointermove', (e) => {
   if (!owlFlight.active) return;
-  const rect = canvas.getBoundingClientRect();
-  const ly = ((e.clientY - rect.top) / rect.height) * VIEW_H;
-  if (e.buttons > 0) owlFlight.handlePointer(ly, true);
+  const { lx, ly } = clientToLogical(e.clientX, e.clientY);
+  if (e.buttons > 0 && ly < 404) owlFlight.handlePointer(lx, ly, true);
 });
 
 canvas.addEventListener('pointerup', (e) => {
   if (guitarHero.active) {
-    const rect = canvas.getBoundingClientRect();
-    const lx = ((e.clientX - rect.left) / rect.width) * VIEW_W;
-    const ly = ((e.clientY - rect.top) / rect.height) * VIEW_H;
+    const { lx, ly } = clientToLogical(e.clientX, e.clientY);
     guitarHero.handlePointer(lx, ly, false);
   }
 });
@@ -515,7 +709,7 @@ window.addEventListener('keyup', (e) => {
 // Main 60fps Pixel-Perfect Loop (270x480)
 let lastTime = performance.now();
 function loop(now: number): void {
-  const dt = Math.min(50, now - lastTime);
+  const dt = Math.min(50, Math.max(0, now - lastTime));
   lastTime = now;
   if (portalCooldownMs > 0) portalCooldownMs = Math.max(0, portalCooldownMs - dt);
 
@@ -538,16 +732,16 @@ function loop(now: number): void {
     geckoPhoto.update(dt);
   } else if (battle.active) {
     battle.moveSoul(vx * 1.9, vy * 1.9);
-    battle.update(dt, Boolean(runner.getVar('bioprocess_solve')));
+    battle.update(dt, battle.kind === 'quorum_tide' && Boolean(runner.getVar('bioprocess_solve')));
   } else if (!dialogue.isOpen() && keepsakeOverlay.classList.contains('hidden')) {
     if (tapTarget && Math.abs(vx) < 0.05 && Math.abs(vy) < 0.05) {
       const dx = tapTarget.x - playerX;
       const dy = tapTarget.y - playerY;
       const d = Math.hypot(dx, dy);
       if (d < 8) {
-        const knot = tapTarget.knot;
+        const targetObj = tapTarget.obj;
         tapTarget = null;
-        if (knot) startKnot(knot);
+        if (targetObj) triggerMapObject(targetObj);
       } else {
         vx = dx / d;
         vy = dy / d;
@@ -582,13 +776,7 @@ function loop(now: number): void {
         const ox = obj.x + 8;
         const oy = obj.y + 8;
         if (obj.type === 'portal' && Math.abs(ox - fx) < 36 && Math.abs(oy - fy) < 30) {
-          if (obj.props.gateVar && !runner.getVar<boolean>(obj.props.gateVar)) {
-            portalCooldownMs = 1500;
-            startKnot(`${currentZoneId}_portal_bloqueado`);
-          } else if (obj.props.knot) {
-            portalCooldownMs = 1500;
-            startKnot(obj.props.knot);
-          }
+          triggerMapObject(obj);
           break;
         }
         if (obj.type === 'trigger' && Math.hypot(ox - fx, oy - fy) < Number(obj.props.radius || 32)) {
@@ -624,9 +812,17 @@ function loop(now: number): void {
     const renderList: Array<{ y: number; draw: () => void }> = [];
     let giftIdx = 0;
     for (const obj of zone.objects) {
-      if (obj.type === 'spawn' || obj.type === 'portal' || obj.type === 'trigger') continue;
-      const spriteKind =
+      if (obj.type === 'spawn' || obj.type === 'portal' || obj.type === 'trigger' || isObjectHidden(obj)) continue;
+      let spriteKind =
         obj.type === 'gift' ? 'gift' : obj.type === 'save_point' ? 'save_point' : obj.props.sprite || obj.name;
+      const jacobWolfPetted = Boolean(runner.getVar<boolean>('jacob_wolf_petted'));
+      if (
+        jacobWolfPetted &&
+        ((currentZoneId === 'zona3' && obj.name === 'jacob_npc') ||
+          (currentZoneId === 'zona6' && obj.name === 'jacob_pier'))
+      ) {
+        spriteKind = 'jacob_lobo';
+      }
       const gIdx = obj.type === 'gift' ? giftIdx++ : 0;
       const isNear = !dialogue.isOpen() && Math.hypot(obj.x - playerX, obj.y - playerY) < 34;
       renderList.push({
@@ -665,12 +861,6 @@ function loop(now: number): void {
 
     renderAmbientOverlay(ctx, zone, now, bioLit);
 
-    if (activeCutsceneImg && activeCutsceneImg.complete) {
-      ctx.drawImage(activeCutsceneImg, 15, 20, 240, 160);
-      ctx.strokeStyle = ENDESGA32.gold;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(14, 19, 242, 162);
-    }
     if (twilightTint) {
       ctx.fillStyle = 'rgba(25, 60, 62, 0.35)';
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);

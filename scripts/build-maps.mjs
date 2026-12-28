@@ -151,7 +151,8 @@ function obj(id, name, type, tileX, tileY, props = {}) {
     obj(8, 'soren_npc', 'npc', 14, 8, { sprite: 'soren', knot: 'z1_soren_intro', icon: 'owl' }),
     obj(9, 'gylfie_npc', 'npc', 16, 7, { sprite: 'gylfie', knot: 'z1_gylfie_intro', icon: 'owl' }),
     obj(10, 'ondas_exilio', 'trigger', 14, 26, { knot: 'z1_tentar_fugir_mar', radius: '36' }),
-    obj(11, 'to_zona2', 'portal', 14, 1, { targetZone: 'zona2', knot: 'zona2_entrada', gateVar: 'bioprocess_calibrated' }),
+    obj(11, 'tripod_cap1', 'prop', 16, 22, { sprite: 'tripod_foto', knot: 'z1_lagartixa', icon: 'camera' }),
+    obj(12, 'to_zona2', 'portal', 14, 1, { targetZone: 'zona2', knot: 'zona2_entrada', gateVar: 'bioprocess_calibrated' }),
   ]);
 }
 
@@ -173,7 +174,8 @@ function obj(id, name, type, tileX, tileY, props = {}) {
     obj(3, 'gylfie_luneta', 'npc', 19, 22, { sprite: 'gylfie', knot: 'z2_gylfie_luneta', icon: 'owl' }),
     obj(4, 'twilight_owl_npc', 'npc', 14, 14, { sprite: 'twilight_coruja', knot: 'z2_twilight_owl', icon: 'music' }),
     obj(5, 'save_penhasco', 'save_point', 7, 27, { knot: 'z2_save_point', icon: 'star' }),
-    obj(6, 'rampa_voo', 'portal', 13, 5, { targetZone: 'zona3', knot: 'z2_rampa_voo', gateVar: 'twilight_owl_befriended' }),
+    obj(6, 'tripod_cap2', 'prop', 20, 15, { sprite: 'tripod_foto', knot: 'z2_lagartixa', icon: 'camera' }),
+    obj(7, 'rampa_voo', 'portal', 13, 5, { targetZone: 'zona3', knot: 'z2_rampa_voo', gateVar: 'twilight_owl_befriended' }),
   ]);
 }
 
@@ -188,7 +190,7 @@ function obj(id, name, type, tileX, tileY, props = {}) {
   fillRect(g, w, 16, 8, 4, 5, 12); // Path transition into clearing
   fillRect(g, w, 0, 26, w, 6, 7);  // Dark unlit bioluminescent shore
   fillRect(g, w, 0, 32, w, 6, 4);  // Deep ocean
-  saveMap('zona3_lapush.json', 'zona3', 'Cap. 3 — Treaty Line, La Push', 'la_push_lullaby_rain', 'mist', w, h, g, [
+  saveMap('zona3_lapush.json', 'zona3', 'Cap. 3 — Linha do Tratado, La Push', 'la_push_lullaby_rain', 'mist', w, h, g, [
     obj(1, 'spawn_start', 'spawn', 18, 18),
     obj(2, 'placa_treaty', 'prop', 14, 15, { sprite: 'placa_treaty', knot: 'z3_treaty_line', icon: 'chat' }),
     obj(3, 'edward_npc', 'npc', 9, 14, { sprite: 'edward', knot: 'z3_edward', icon: 'chat' }),
@@ -198,7 +200,7 @@ function obj(id, name, type, tileX, tileY, props = {}) {
     obj(7, 'jacob_npc', 'npc', 21, 17, { sprite: 'jacob', knot: 'z3_jacob', icon: 'chat' }),
     obj(8, 'bella_npc', 'npc', 25, 17, { sprite: 'bella', knot: 'z3_bella', icon: 'chat' }),
     obj(9, 'charlie_npc', 'npc', 24, 21, { sprite: 'charlie', knot: 'z3_charlie', icon: 'chat' }),
-    obj(10, 'lagartixa_npc', 'npc', 18, 11, { sprite: 'lagartixa', knot: 'z3_lagartixa', icon: 'camera' }),
+    obj(10, 'lagartixa_npc', 'prop', 18, 11, { sprite: 'tripod_foto', knot: 'z3_lagartixa', icon: 'camera' }),
     obj(11, 'garrafa_klein_prop', 'prop', 27, 11, { sprite: 'garrafa_klein', knot: 'z3_garrafa_klein', icon: 'chat' }),
     obj(12, 'mare_escura_npc', 'npc', 18, 28, { sprite: 'ezylryb', knot: 'z3_mare_apagada', icon: 'lab' }),
     obj(13, 'to_zona4', 'portal', 17, 2, { targetZone: 'zona4', knot: 'zona4_entrada', gateVar: 'bioprocess_solve' }),
@@ -219,13 +221,17 @@ function obj(id, name, type, tileX, tileY, props = {}) {
     obj(3, 'poster_gloria', 'prop', 5, 25, { sprite: 'poster_gloria', knot: 'z4_bar_gloria', icon: 'chat' }),
     obj(4, 'alvaro_npc', 'npc', 10, 11, { sprite: 'alvaro_astra', knot: 'z4_alvaro', icon: 'music' }),
     obj(5, 'isabela_npc', 'npc', 13, 11, { sprite: 'isabela_astra', knot: 'z4_isabela', icon: 'music' }),
-    obj(6, 'emily_npc', 'npc', 19, 10, { sprite: 'emily_kokal', knot: 'z4_emily', icon: 'music' }),
-    obj(7, 'jennylee_npc', 'npc', 22, 10, { sprite: 'jenny_lee', knot: 'z4_jennylee', icon: 'music' }),
-    obj(8, 'theresa_npc', 'npc', 25, 11, { sprite: 'theresa_wayman', knot: 'z4_theresa', icon: 'music' }),
-    obj(9, 'stella_npc', 'npc', 21, 7, { sprite: 'stella_mozgawa', knot: 'z4_stella', icon: 'music' }),
-    obj(10, 'mesa_som_palco', 'prop', 16, 15, { sprite: 'mesa_som', knot: 'z4_palco_guitar_hero', icon: 'music' }),
-    obj(11, 'lagartixa_palco', 'npc', 28, 25, { sprite: 'lagartixa', knot: 'z4_lagartixa_palco', icon: 'camera' }),
-    obj(12, 'to_lotr', 'portal', 16, 1, { targetZone: 'zona_lotr', knot: 'zona_lotr_entrada', gateVar: 'played_stage_show' }),
+    obj(6, 'caetano_npc', 'npc', 7, 11, { sprite: 'caetano_astra', knot: 'z4_caetano', icon: 'music' }),
+    obj(7, 'milena_npc', 'npc', 10, 8, { sprite: 'milena_qeva', knot: 'z4_milena', icon: 'music' }),
+    obj(8, 'conrad_npc', 'npc', 13, 8, { sprite: 'conrad_qeva', knot: 'z4_conrad', icon: 'music' }),
+    obj(9, 'vitor_npc', 'npc', 16, 8, { sprite: 'vitor_qeva', knot: 'z4_vitor', icon: 'music' }),
+    obj(10, 'emily_npc', 'npc', 19, 10, { sprite: 'emily_kokal', knot: 'z4_emily', icon: 'music' }),
+    obj(11, 'jennylee_npc', 'npc', 22, 10, { sprite: 'jenny_lee', knot: 'z4_jennylee', icon: 'music' }),
+    obj(12, 'theresa_npc', 'npc', 25, 11, { sprite: 'theresa_wayman', knot: 'z4_theresa', icon: 'music' }),
+    obj(13, 'stella_npc', 'npc', 21, 7, { sprite: 'stella_mozgawa', knot: 'z4_stella', icon: 'music' }),
+    obj(14, 'mesa_som_palco', 'prop', 16, 15, { sprite: 'mesa_som', knot: 'z4_palco_guitar_hero', icon: 'music' }),
+    obj(15, 'lagartixa_palco', 'prop', 28, 25, { sprite: 'tripod_foto', knot: 'z4_lagartixa_palco', icon: 'camera' }),
+    obj(16, 'to_lotr', 'portal', 16, 1, { targetZone: 'zona_lotr', knot: 'zona_lotr_entrada', gateVar: 'played_stage_show' }),
   ]);
 }
 
@@ -260,7 +266,7 @@ function obj(id, name, type, tileX, tileY, props = {}) {
     obj(9, 'aragorn_npc', 'npc', 21, 15, { sprite: 'aragorn', knot: 'z_lotr_aragorn', icon: 'lab' }),
     obj(10, 'legolas_npc', 'npc', 22, 18, { sprite: 'legolas', knot: 'z_lotr_legolas_gimli', icon: 'chat' }),
     obj(11, 'gimli_npc', 'npc', 24, 18, { sprite: 'gimli', knot: 'z_lotr_legolas_gimli', icon: 'chat' }),
-    obj(12, 'lagartixa_lotr', 'npc', 24, 27, { sprite: 'lagartixa', knot: 'z_lotr_lagartixa', icon: 'camera' }),
+    obj(12, 'lagartixa_lotr', 'prop', 24, 27, { sprite: 'tripod_foto', knot: 'z_lotr_lagartixa', icon: 'camera' }),
     obj(13, 'to_zona5', 'portal', 16, 1, { targetZone: 'zona5', knot: 'zona5_entrada', gateVar: 'lotr_fellowship_sealed' }),
   ]);
 }
@@ -280,7 +286,8 @@ function obj(id, name, type, tileX, tileY, props = {}) {
     obj(5, 'escada_3degraus', 'prop', 16, 11, { sprite: 'escada_madeira', knot: 'z5_escada', icon: 'chat' }),
     obj(6, 'centro_sacada', 'prop', 14, 13, { sprite: 'balcao_pedra', knot: 'z5_encontro_sacada', icon: 'star' }),
     obj(7, 'save_verona', 'save_point', 7, 23, { knot: 'z5_save_point', icon: 'star' }),
-    obj(8, 'to_zona6', 'portal', 14, 1, { targetZone: 'zona6', knot: 'zona6_entrada', gateVar: 'verona_rewritten' }),
+    obj(8, 'tripod_cap6', 'prop', 22, 23, { sprite: 'tripod_foto', knot: 'z5_lagartixa', icon: 'camera' }),
+    obj(9, 'to_zona6', 'portal', 14, 1, { targetZone: 'zona6', knot: 'zona6_entrada', gateVar: 'verona_rewritten' }),
   ]);
 }
 
@@ -327,11 +334,15 @@ function obj(id, name, type, tileX, tileY, props = {}) {
     obj(29, 'emily_pier', 'npc', 25, 20, { sprite: 'emily_kokal', knot: 'z6_bandas_pier', icon: 'music' }),
     obj(30, 'jennylee_pier', 'npc', 28, 20, { sprite: 'jenny_lee', knot: 'z6_bandas_pier', icon: 'music' }),
     obj(31, 'alvaro_pier', 'npc', 26, 26, { sprite: 'alvaro_astra', knot: 'z6_bandas_pier', icon: 'music' }),
+    obj(32, 'caetano_pier', 'npc', 28, 26, { sprite: 'caetano_astra', knot: 'z6_bandas_pier', icon: 'music' }),
+    obj(33, 'milena_pier', 'npc', 23, 20, { sprite: 'milena_qeva', knot: 'z6_qeva_pier', icon: 'music' }),
+    obj(34, 'conrad_pier', 'npc', 23, 23, { sprite: 'conrad_qeva', knot: 'z6_qeva_pier', icon: 'music' }),
+    obj(35, 'vitor_pier', 'npc', 23, 26, { sprite: 'vitor_qeva', knot: 'z6_qeva_pier', icon: 'music' }),
     // Future Friends at Lighthouse tip
-    obj(32, 'futuro_1', 'npc', 16, 4, { sprite: 'futuro_biotech', knot: 'z6_futuros_amigos', icon: 'chat' }),
-    obj(33, 'futuro_2', 'npc', 19, 3, { sprite: 'futuro_show', knot: 'z6_futuros_amigos', icon: 'chat' }),
-    obj(34, 'futuro_3', 'npc', 21, 5, { sprite: 'futuro_farol', knot: 'z6_futuros_amigos', icon: 'chat' }),
+    obj(36, 'futuro_1', 'npc', 16, 4, { sprite: 'futuro_biotech', knot: 'z6_futuros_amigos', icon: 'chat' }),
+    obj(37, 'futuro_2', 'npc', 19, 3, { sprite: 'futuro_show', knot: 'z6_futuros_amigos', icon: 'chat' }),
+    obj(38, 'futuro_3', 'npc', 21, 5, { sprite: 'futuro_farol', knot: 'z6_futuros_amigos', icon: 'chat' }),
     // Lagartixa camera & Carta
-    obj(35, 'lagartixa_pier', 'npc', 22, 32, { sprite: 'lagartixa', knot: 'z6_lagartixa', icon: 'camera' }),
+    obj(39, 'lagartixa_pier', 'prop', 22, 32, { sprite: 'tripod_foto', knot: 'z6_lagartixa', icon: 'camera' }),
   ]);
 }

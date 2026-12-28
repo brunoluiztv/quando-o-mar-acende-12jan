@@ -19,6 +19,14 @@ interface BossConfig {
   mercyLine: string;
 }
 
+const ZERO_HP_QUOTES: Record<BattleKind, string> = {
+  twilight_owl: 'Ezylryb: "Ei, devagar! Você ainda precisa voar até La Push!"',
+  quorum_tide: 'A maré desacelera rindo: "Calma, o azul já vai acender!"',
+  lotr_council: 'Gandalf: "Um aniversário nunca termina cedo assim! Tenta de novo!"',
+  verona_tragedy: 'Julieta: "Sem drama de 0 HP hoje! Rebota esse turno!"',
+  molly_gifts: 'Molly: "Miau! Proibido cansar antes do bolo e dos presentes!"',
+};
+
 const BOSSES: Record<BattleKind, BossConfig> = {
   twilight_owl: {
     title: 'CORUJÃO TWILIGHT & EZYLRYB',
@@ -58,7 +66,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         bossReply: 'Posso tocar isso no meu alaúde depois?',
       },
       {
-        label: 'Respiro Profundo',
+        label: 'Respiro Profundo (+5 HP)',
         gain: 25,
         narration: 'Você recupera +5 HP ouvindo o mar.',
         bossReply: 'O vento sopra suave entre os pinheiros.',
@@ -69,33 +77,33 @@ const BOSSES: Record<BattleKind, BossConfig> = {
   quorum_tide: {
     title: 'MARÉ ESCURA (Aliivibrio fischeri)',
     sprite: 'assets/sprites/boss_quorum_tide.webp',
-    meterLabel: 'QUÓRUM',
+    meterLabel: 'SINTONIA',
     acts: [
       {
         label: 'Aproximar colônias no escuro',
         gain: 35,
         narration: 'Você agita suavemente a água salina.',
-        bossReply: '...Sinais de AHL detectados na superfície!',
+        bossReply: '...Sinais luminosos detectados na superfície!',
       },
       {
         label: 'Sintonizar ondas a 78 BPM',
         gain: 35,
         narration: 'A maré acompanha o pulso da sua respiração.',
-        bossReply: 'As bactérias começam a responder em coro!',
+        bossReply: 'As colônias começam a responder em coro!',
       },
       {
         label: 'Chamar Soren para sobrevoar',
         gain: 30,
         narration: 'O bater de asas oxigena a crista da onda.',
-        bossReply: 'Oxigênio + luciferina prontos para reagir!',
+        bossReply: 'Oxigênio e brilho prontos para reagir!',
       },
     ],
     items: [
       {
-        label: 'Micropipeta P200 + AHL',
+        label: 'Frasco do Mar Brilhante',
         gain: 45,
-        narration: 'Você pipeta 200 µL de AHL no Meio Marinho 20 g/L!',
-        bossReply: 'Operon luxCDABEG dispara em 450–490 nm!',
+        narration: 'Você derrama a cultura azul da Mesa de Praia!',
+        bossReply: 'A enseada inteira responde com luz azul!',
       },
       {
         label: 'Garrafa de Klein (Vidro)',
@@ -104,9 +112,9 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         bossReply: 'O mar inteiro reflete o brilho azul!',
       },
       {
-        label: 'Água Salina Estéril (+5 HP)',
+        label: 'Brisa Marinha Limpa (+5 HP)',
         gain: 25,
-        narration: 'Você refresca o rosto com brisa limpa.',
+        narration: 'Você refresca o rosto com a brisa do mar.',
         bossReply: 'A maré pulsa em ritmo tranquilo.',
       },
     ],
@@ -127,7 +135,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         label: 'Provar ensopado de batatas do Sam',
         gain: 35,
         narration: 'Ba-ta-tas cozidas, amassadas e num ensopado quente!',
-        bossReply: 'Sam: "Nada supera o sabor do Condado num 12/01!"',
+        bossReply: 'Sam: "Nada supera o sabor do Condado num aniversário!"',
       },
       {
         label: 'Acender fogos de dragão com Gandalf',
@@ -266,6 +274,8 @@ export class BattleScene {
   private ui = document.getElementById('battle-ui')!;
   private menuEl = document.getElementById('battle-menu')!;
   private submenuEl = document.getElementById('battle-submenu')!;
+  private defeatBarEl = document.getElementById('battle-defeat-bar')!;
+  private retryBtn = document.getElementById('btn-battle-retry') as HTMLButtonElement;
   private trackpad = document.getElementById('battle-trackpad')!;
   private fightBtn = this.ui.querySelector('[data-act="FIGHT"]') as HTMLButtonElement;
   private mercyBtn = this.ui.querySelector('[data-act="MERCY"]') as HTMLButtonElement;
@@ -275,16 +285,19 @@ export class BattleScene {
   public maxHp = 20;
   public syncPct = 0;
 
-  private phase: 'MENU' | 'SUBMENU' | 'SPEECH' | 'DODGE' = 'MENU';
-  private kind: BattleKind = 'twilight_owl';
+  public kind: BattleKind = 'twilight_owl';
+  private phase: 'MENU' | 'SUBMENU' | 'SPEECH' | 'DODGE' | 'DEFEAT_TURN' = 'MENU';
   private fightRenamed = false;
   private fightClicks = 0;
   private soulX = 135;
-  private soulY = 235;
-  private box = { x: 45, y: 182, w: 180, h: 106 };
+  private soulY = 229;
+  private box = { x: 12, y: 146, w: 246, h: 166 };
   private projectiles: Projectile[] = [];
   private timerMs = 0;
   private phaseTimerMs = 0;
+  private invulnMs = 0;
+  private dodgeStreak = 0;
+  private hitThisTurn = false;
   private narrationText = '';
   private bossReplyText = '';
   private spriteImg: HTMLImageElement | null = null;
@@ -300,6 +313,12 @@ export class BattleScene {
       });
     });
 
+    this.retryBtn.addEventListener('click', () => {
+      if (!this.active || this.phase !== 'DEFEAT_TURN') return;
+      audioManager.playSfx('quorum_chime');
+      this.restartTurn();
+    });
+
     this.trackpad.addEventListener('pointerdown', (e) => {
       this.trackpad.setPointerCapture(e.pointerId);
       this.lastTouch = { x: e.clientX, y: e.clientY };
@@ -310,10 +329,10 @@ export class BattleScene {
 
     this.trackpad.addEventListener('pointermove', (e) => {
       if (!this.lastTouch || !this.active || this.phase !== 'DODGE') return;
-      const dx = (e.clientX - this.lastTouch.x) * 1.2;
-      const dy = (e.clientY - this.lastTouch.y) * 1.2;
+      const dx = (e.clientX - this.lastTouch.x) * 1.25;
+      const dy = (e.clientY - this.lastTouch.y) * 1.25;
       this.lastTouch = { x: e.clientX, y: e.clientY };
-      this.moveSoul(dx * 0.78, dy * 0.78);
+      this.moveSoul(dx * 0.85, dy * 0.85);
     });
 
     this.trackpad.addEventListener('pointerup', () => {
@@ -334,19 +353,23 @@ export class BattleScene {
     this.fightClicks = 0;
     this.phase = 'MENU';
     this.soulX = 135;
-    this.soulY = 235;
+    this.soulY = 229;
     this.projectiles = [];
     this.timerMs = 0;
     this.phaseTimerMs = 0;
+    this.invulnMs = 0;
+    this.dodgeStreak = 0;
+    this.hitThisTurn = false;
     this.onComplete = onComplete;
 
     const cfg = BOSSES[kind];
     this.narrationText = `${cfg.title} entra em cena!`;
     this.bossReplyText = '';
 
-    this.fightBtn.textContent = fightRenamed ? 'SÓ OLHANDO' : 'FIGHT';
+    this.fightBtn.textContent = fightRenamed ? 'Só Olhando' : 'Lutar';
     this.mercyBtn.classList.remove('ready');
     this.submenuEl.classList.add('hidden');
+    this.defeatBarEl.classList.add('hidden');
     this.menuEl.classList.remove('hidden');
 
     const img = new Image();
@@ -361,7 +384,23 @@ export class BattleScene {
     this.active = false;
     this.ui.classList.add('hidden');
     this.submenuEl.classList.add('hidden');
+    this.defeatBarEl.classList.add('hidden');
     this.onComplete = null;
+  }
+
+  private restartTurn(): void {
+    this.hp = this.maxHp;
+    this.invulnMs = 0;
+    this.dodgeStreak = 0;
+    this.hitThisTurn = false;
+    this.projectiles = [];
+    this.phase = 'MENU';
+    this.defeatBarEl.classList.add('hidden');
+    this.menuEl.classList.remove('hidden');
+    this.mercyBtn.classList.toggle('ready', this.syncPct >= 100);
+    this.bossReplyText = '';
+    this.narrationText =
+      this.syncPct >= 100 ? 'Sintonia 100%! Toque em Celebrar dourado!' : 'Turno reiniciado! Escolha Agir ou Mochila.';
   }
 
   private handleMainAct(act: string): void {
@@ -376,14 +415,14 @@ export class BattleScene {
       }
       if (this.fightClicks === 1) {
         audioManager.playSfx('metal_clink');
-        this.narrationText = 'Você clicou em FIGHT... no aniversário?!';
+        this.narrationText = 'Você clicou em Lutar... no aniversário?!';
         this.bossReplyText = 'Ei! Todo mundo aqui trouxe presente!';
         this.enterSpeech();
       } else {
         this.fightRenamed = true;
-        this.fightBtn.textContent = 'SÓ OLHANDO';
+        this.fightBtn.textContent = 'Só Olhando';
         audioManager.playSfx('tape_rewind');
-        this.narrationText = 'FITA REBOBINADA! FIGHT virou SÓ OLHANDO!';
+        this.narrationText = 'FITA REBOBINADA! Lutar virou Só Olhando!';
         this.bossReplyText = 'Passamos fita crepe nesse botão!';
         this.enterSpeech();
       }
@@ -399,7 +438,7 @@ export class BattleScene {
         this.stop();
         cb?.({ fightAttempted: clicks, fightRenamed: renamed });
       } else {
-        this.narrationText = `Falta Sintonia (${this.syncPct}%/100%). Use ACT ou ITEM!`;
+        this.narrationText = `Falta Sintonia (${this.syncPct}%/100%). Use Agir ou Mochila!`;
         this.bossReplyText = 'Ainda não terminamos nossa cena!';
         this.enterSpeech();
       }
@@ -448,33 +487,35 @@ export class BattleScene {
 
   private enterSpeech(): void {
     this.phase = 'SPEECH';
-    this.phaseTimerMs = 2100;
+    this.phaseTimerMs = 2000;
   }
 
   private startDodgePhase(): void {
     this.phase = 'DODGE';
     this.phaseTimerMs = 5800;
     this.projectiles = [];
-    this.soulX = 135;
-    this.soulY = 235;
+    this.hitThisTurn = false;
+    this.soulX = this.box.x + this.box.w / 2;
+    this.soulY = this.box.y + this.box.h / 2;
   }
 
   public moveSoul(dx: number, dy: number): void {
     if (this.phase !== 'DODGE') return;
-    this.soulX = Math.max(this.box.x + 7, Math.min(this.box.x + this.box.w - 7, this.soulX + dx));
-    this.soulY = Math.max(this.box.y + 7, Math.min(this.box.y + this.box.h - 7, this.soulY + dy));
+    this.soulX = Math.max(this.box.x + 8, Math.min(this.box.x + this.box.w - 8, this.soulX + dx));
+    this.soulY = Math.max(this.box.y + 8, Math.min(this.box.y + this.box.h - 8, this.soulY + dy));
   }
 
   public update(dtMs: number, bioluminescent: boolean): void {
     if (!this.active) return;
     this.timerMs += dtMs;
+    if (this.invulnMs > 0) this.invulnMs = Math.max(0, this.invulnMs - dtMs);
 
     if (this.phase === 'SPEECH') {
       this.phaseTimerMs -= dtMs;
       if (this.phaseTimerMs <= 0) {
         if (this.syncPct >= 100) {
           this.phase = 'MENU';
-          this.narrationText = 'Sintonia 100%! Toque em MERCY dourado!';
+          this.narrationText = 'Sintonia 100%! Toque em Celebrar dourado!';
         } else {
           this.startDodgePhase();
         }
@@ -484,51 +525,46 @@ export class BattleScene {
 
     if (this.phase !== 'DODGE') return;
 
-    this.phaseTimerMs -= dtMs;
-    if (this.phaseTimerMs <= 0) {
-      this.phase = 'MENU';
-      this.projectiles = [];
-      this.narrationText =
-        this.syncPct >= 100
-          ? 'Sintonia 100%! Toque em MERCY para celebrar!'
-          : 'Sua vez! Escolha ACT ou ITEM.';
-      return;
-    }
-
-    // Boss-specific projectile spawning
-    if (Math.random() < 0.085) {
-      const isHeal = bioluminescent || this.hp <= 5 || Math.random() < 0.25;
+    // Boss-specific projectile spawning inside enlarged 2x arena
+    if (Math.random() < 0.095) {
+      const healChance = bioluminescent ? 0.42 : 0.22;
+      const isHeal = Math.random() < healChance;
       if (this.kind === 'verona_tragedy') {
+        const veronaHeal = isHeal || (this.syncPct >= 65 && Math.random() < 0.35);
         this.projectiles.push({
-          x: this.box.x + 12 + Math.random() * (this.box.w - 24),
-          y: this.box.y + 4,
-          vx: (Math.random() - 0.5) * 0.45,
-          vy: 0.75 + Math.random() * 0.35,
-          heal: isHeal || this.syncPct >= 65,
+          x: this.box.x + 14 + Math.random() * (this.box.w - 28),
+          y: this.box.y + 6,
+          vx: (Math.random() - 0.5) * 0.55,
+          vy: 0.9 + Math.random() * 0.45,
+          heal: veronaHeal,
           sparkle: false,
-          color: isHeal || this.syncPct >= 65 ? ENDESGA32.gold : ENDESGA32.blossom,
+          color: veronaHeal ? ENDESGA32.gold : ENDESGA32.blossom,
         });
       } else if (this.kind === 'lotr_council') {
         const isRing = Math.random() < 0.45;
         const fromLeft = Math.random() < 0.5;
-        const fireworkHeal = isHeal || (this.syncPct >= 60 && Math.random() < 0.4);
+        const fireworkHeal = isHeal || (this.syncPct >= 60 && Math.random() < 0.25);
         this.projectiles.push({
-          x: isRing ? (fromLeft ? this.box.x + 4 : this.box.x + this.box.w - 4) : this.box.x + 14 + Math.random() * (this.box.w - 28),
-          y: isRing ? this.box.y + 14 + Math.random() * (this.box.h - 28) : this.box.y + 4,
-          vx: isRing ? (fromLeft ? 0.78 : -0.78) : (Math.random() - 0.5) * 0.85,
-          vy: isRing ? Math.sin(this.timerMs / 210) * 0.35 : 0.72 + Math.random() * 0.4,
+          x: isRing
+            ? fromLeft
+              ? this.box.x + 6
+              : this.box.x + this.box.w - 6
+            : this.box.x + 16 + Math.random() * (this.box.w - 32),
+          y: isRing ? this.box.y + 16 + Math.random() * (this.box.h - 32) : this.box.y + 6,
+          vx: isRing ? (fromLeft ? 0.95 : -0.95) : (Math.random() - 0.5) * 0.9,
+          vy: isRing ? Math.sin(this.timerMs / 210) * 0.4 : 0.85 + Math.random() * 0.45,
           heal: fireworkHeal,
           sparkle: !isRing,
           color: fireworkHeal ? ENDESGA32.cyanGlow : isRing ? ENDESGA32.sandLight : ENDESGA32.gold,
         });
       } else if (this.kind === 'quorum_tide') {
         const fromLeft = Math.random() < 0.5;
-        const canLight = Math.random() < 0.5;
+        const canLight = Math.random() < 0.45;
         this.projectiles.push({
-          x: fromLeft ? this.box.x + 4 : this.box.x + this.box.w - 4,
-          y: this.box.y + 12 + Math.random() * (this.box.h - 24),
-          vx: fromLeft ? 0.75 : -0.75,
-          vy: (Math.random() - 0.5) * 0.35,
+          x: fromLeft ? this.box.x + 6 : this.box.x + this.box.w - 6,
+          y: this.box.y + 14 + Math.random() * (this.box.h - 28),
+          vx: fromLeft ? 0.92 : -0.92,
+          vy: (Math.random() - 0.5) * 0.45,
           heal: canLight,
           sparkle: canLight,
           color: canLight ? ENDESGA32.cyanGlow : ENDESGA32.slate,
@@ -536,10 +572,10 @@ export class BattleScene {
       } else {
         const fromLeft = Math.random() < 0.5;
         this.projectiles.push({
-          x: fromLeft ? this.box.x + 4 : this.box.x + this.box.w - 4,
-          y: this.box.y + 12 + Math.random() * (this.box.h - 24),
-          vx: fromLeft ? 0.9 : -0.9,
-          vy: Math.sin(this.timerMs / 250) * 0.45,
+          x: fromLeft ? this.box.x + 6 : this.box.x + this.box.w - 6,
+          y: this.box.y + 14 + Math.random() * (this.box.h - 28),
+          vx: fromLeft ? 1.05 : -1.05,
+          vy: Math.sin(this.timerMs / 240) * 0.55,
           heal: isHeal,
           sparkle: false,
           color: isHeal ? ENDESGA32.healGreen : this.kind === 'molly_gifts' ? ENDESGA32.amber : ENDESGA32.gold,
@@ -551,27 +587,64 @@ export class BattleScene {
       const p = this.projectiles[i];
       p.x += p.vx * (dtMs / 16);
       p.y += p.vy * (dtMs / 16);
-      if (Math.hypot(p.x - this.soulX, p.y - this.soulY) < 8) {
+      if (Math.hypot(p.x - this.soulX, p.y - this.soulY) < 11) {
         if (p.heal) {
-          this.hp = Math.min(this.maxHp, this.hp + 1);
+          this.hp = Math.min(this.maxHp, this.hp + 2);
           if (p.sparkle) {
             this.syncPct = Math.min(100, this.syncPct + 5);
             if (this.syncPct >= 100) this.mercyBtn.classList.add('ready');
           }
           audioManager.playSfx('quorum_chime');
-        } else {
-          this.hp = Math.max(1, this.hp - 1);
+        } else if (this.invulnMs <= 0) {
+          this.hp = Math.max(0, this.hp - 4);
+          this.invulnMs = 650;
+          this.dodgeStreak = 0;
+          this.hitThisTurn = true;
+          this.narrationText = 'SEQUÊNCIA QUEBRADA!';
+          audioManager.playSfx('metal_clink');
         }
         this.projectiles.splice(i, 1);
         continue;
       }
       if (
-        p.x < this.box.x - 10 ||
-        p.x > this.box.x + this.box.w + 10 ||
-        p.y < this.box.y - 10 ||
-        p.y > this.box.y + this.box.h + 10
+        p.x < this.box.x - 12 ||
+        p.x > this.box.x + this.box.w + 12 ||
+        p.y < this.box.y - 12 ||
+        p.y > this.box.y + this.box.h + 12
       ) {
         this.projectiles.splice(i, 1);
+      }
+    }
+
+    // Check HP <= 0 BEFORE phaseTimerMs <= 0 so 0 HP on final frame never slips past defeat state
+    if (this.hp <= 0) {
+      this.phase = 'DEFEAT_TURN';
+      this.projectiles = [];
+      this.bossReplyText = ZERO_HP_QUOTES[this.kind];
+      this.narrationText = '0 HP! Mas ninguém fica fora da festa.';
+      this.menuEl.classList.add('hidden');
+      this.submenuEl.classList.add('hidden');
+      this.defeatBarEl.classList.remove('hidden');
+      return;
+    }
+
+    this.phaseTimerMs -= dtMs;
+    if (this.phaseTimerMs <= 0) {
+      this.phase = 'MENU';
+      this.projectiles = [];
+      if (!this.hitThisTurn) {
+        this.dodgeStreak++;
+        this.syncPct = Math.min(100, this.syncPct + 5);
+        if (this.syncPct >= 100) this.mercyBtn.classList.add('ready');
+        this.narrationText =
+          this.syncPct >= 100
+            ? 'Sintonia 100%! Toque em Celebrar para celebrar!'
+            : `Sequência ${this.dodgeStreak}x! (+5% Sintonia)`;
+      } else {
+        this.narrationText =
+          this.syncPct >= 100
+            ? 'Sintonia 100%! Toque em Celebrar para celebrar!'
+            : 'Sua vez! Escolha Agir ou Mochila.';
       }
     }
   }
@@ -582,109 +655,151 @@ export class BattleScene {
     ctx.fillStyle = ENDESGA32.bg;
     ctx.fillRect(0, 0, 270, 480);
 
-    // Animated Boss Sprite (128x128)
+    // Animated Boss Sprite (96x96 at y=8..104)
     const bob = Math.round(Math.sin(this.timerMs / 220) * 2);
-    if (this.spriteImg && this.spriteImg.complete) {
-      ctx.drawImage(this.spriteImg, 14, 18 + bob, 112, 112);
+    if (this.spriteImg && this.spriteImg.complete && this.spriteImg.naturalWidth > 0) {
+      ctx.drawImage(this.spriteImg, 14, 8 + bob, 96, 96);
     }
 
-    // Boss Speech Bubble (right of boss sprite)
-    if (this.bossReplyText && (this.phase === 'SPEECH' || this.phase === 'DODGE')) {
+    // Boss Speech Bubble or Sync Meter (right of boss sprite, y=10..100)
+    if (this.bossReplyText && (this.phase === 'SPEECH' || this.phase === 'DODGE' || this.phase === 'DEFEAT_TURN')) {
       ctx.fillStyle = ENDESGA32.white;
-      ctx.fillRect(132, 24, 128, 64);
-      ctx.strokeStyle = ENDESGA32.bg;
+      ctx.fillRect(124, 12, 134, 82);
+      ctx.strokeStyle = ENDESGA32.cyanGlow;
       ctx.lineWidth = 2;
-      ctx.strokeRect(132, 24, 128, 64);
+      ctx.strokeRect(124, 12, 134, 82);
       ctx.fillStyle = ENDESGA32.bg;
       ctx.font = '8px PixelUI, monospace';
       const words = this.bossReplyText.split(' ');
       let line = '';
-      let ly = 39;
+      let ly = 26;
       for (const w of words) {
-        if ((line + ' ' + w).length > 17) {
-          ctx.fillText(line.trim(), 138, ly, 116);
+        if ((line + ' ' + w).length > 18) {
+          ctx.fillText(line.trim(), 130, ly, 122);
           line = w + ' ';
           ly += 12;
         } else {
           line += w + ' ';
         }
       }
-      if (line.trim()) ctx.fillText(line.trim(), 138, ly, 116);
+      if (line.trim()) ctx.fillText(line.trim(), 130, ly, 122);
     } else {
-      // Sync Meter & Title on top right
       ctx.fillStyle = ENDESGA32.gold;
       ctx.font = '8px PixelUI, monospace';
-      ctx.fillText(cfg.meterLabel, 138, 42);
+      ctx.fillText(cfg.meterLabel, 128, 28);
       ctx.fillStyle = ENDESGA32.panel;
-      ctx.fillRect(138, 48, 116, 12);
+      ctx.fillRect(128, 36, 126, 12);
       ctx.fillStyle = this.syncPct >= 100 ? ENDESGA32.gold : ENDESGA32.cyanGlow;
-      ctx.fillRect(138, 48, Math.round((this.syncPct / 100) * 116), 12);
+      ctx.fillRect(128, 36, Math.round((this.syncPct / 100) * 126), 12);
       ctx.strokeStyle = ENDESGA32.white;
       ctx.lineWidth = 1;
-      ctx.strokeRect(138, 48, 116, 12);
+      ctx.strokeRect(128, 36, 126, 12);
       ctx.fillStyle = ENDESGA32.white;
-      ctx.fillText(`${this.syncPct}%`, 184, 74);
+      ctx.fillText(`${this.syncPct}%`, 178, 62);
+      if (this.dodgeStreak > 0) {
+        ctx.fillStyle = ENDESGA32.healGreen;
+        ctx.fillText(`Sequência: ${this.dodgeStreak}x`, 128, 80);
+      }
     }
 
-    // Narration bar above arena
+    // Narration bar at y = 116
     ctx.fillStyle = ENDESGA32.sandLight;
     ctx.font = '8px PixelUI, monospace';
-    ctx.fillText(this.narrationText, 14, 152, 242);
+    ctx.fillText(this.narrationText, 14, 116, 242);
 
-    // HP Bar
+    // HP Bar at y = 130..138
     ctx.fillStyle = ENDESGA32.white;
-    ctx.fillText(`NATHÁLIA HP ${this.hp}/${this.maxHp}`, 14, 172);
+    ctx.fillText(`NATHÁLIA HP ${this.hp}/${this.maxHp}`, 14, 137);
     ctx.fillStyle = ENDESGA32.crimsonDark;
-    ctx.fillRect(156, 165, 98, 8);
-    ctx.fillStyle = ENDESGA32.gold;
-    ctx.fillRect(156, 165, Math.round((this.hp / this.maxHp) * 98), 8);
+    ctx.fillRect(156, 130, 98, 8);
+    ctx.fillStyle = this.hp <= 4 ? ENDESGA32.alertOrange : ENDESGA32.gold;
+    ctx.fillRect(156, 130, Math.round((this.hp / this.maxHp) * 98), 8);
 
-    // Arena Box
+    // 2x Arena Box (x=12, y=146, w=246, h=166 -> bottom y=312)
     const beat = Math.sin((this.timerMs / 1000) * ((124 / 60) * Math.PI * 2));
     ctx.strokeStyle = beat > 0.6 ? ENDESGA32.cyanGlow : ENDESGA32.white;
     ctx.lineWidth = 2;
     ctx.strokeRect(this.box.x, this.box.y, this.box.w, this.box.h);
 
     if (this.phase === 'DODGE') {
+      // 8x8..12x12 Projectiles
       for (const p of this.projectiles) {
         const px = Math.round(p.x);
         const py = Math.round(p.y);
+        ctx.fillStyle = ENDESGA32.bg;
+        ctx.fillRect(px - 5, py - 5, 10, 10);
         ctx.fillStyle = p.color;
         if (p.heal) {
-          ctx.fillRect(px - 2, py - 3, 4, 6);
+          ctx.fillRect(px - 4, py - 2, 8, 4);
+          ctx.fillRect(px - 2, py - 4, 4, 8);
           ctx.fillStyle = ENDESGA32.white;
           ctx.fillRect(px - 1, py - 1, 2, 2);
         } else if (this.kind === 'lotr_council' && !p.sparkle) {
           ctx.strokeStyle = p.color;
-          ctx.lineWidth = 1;
-          ctx.strokeRect(px - 3, py - 3, 6, 6);
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px - 4, py - 4, 8, 8);
         } else if (this.kind === 'lotr_council' && p.sparkle) {
-          ctx.fillRect(px - 1, py - 4, 2, 8);
-          ctx.fillRect(px - 4, py - 1, 8, 2);
-        } else if (this.kind === 'twilight_owl') {
-          ctx.fillRect(px - 2, py - 3, 3, 5);
-          ctx.fillRect(px + 1, py - 4, 2, 3);
-        } else if (this.kind === 'verona_tragedy') {
-          ctx.fillRect(px - 2, py - 2, 5, 4);
-        } else {
+          ctx.fillRect(px - 1, py - 5, 2, 10);
+          ctx.fillRect(px - 5, py - 1, 10, 2);
+          ctx.fillStyle = ENDESGA32.white;
           ctx.fillRect(px - 2, py - 2, 4, 4);
+        } else if (this.kind === 'twilight_owl') {
+          ctx.fillRect(px - 4, py - 5, 4, 9);
+          ctx.fillRect(px, py - 3, 4, 6);
+          ctx.fillStyle = ENDESGA32.white;
+          ctx.fillRect(px - 2, py - 3, 2, 5);
+        } else if (this.kind === 'verona_tragedy') {
+          ctx.fillRect(px - 4, py - 3, 8, 7);
+          ctx.fillStyle = ENDESGA32.crimsonDark;
+          ctx.fillRect(px - 2, py - 1, 4, 3);
+        } else if (this.kind === 'quorum_tide') {
+          ctx.fillRect(px - 5, py - 3, 10, 6);
+          ctx.fillStyle = ENDESGA32.mistLight;
+          ctx.fillRect(px - 3, py - 2, 6, 2);
+        } else {
+          ctx.fillRect(px - 4, py - 4, 8, 8);
+          ctx.fillStyle = ENDESGA32.white;
+          ctx.fillRect(px - 2, py - 2, 3, 3);
         }
       }
 
-      const sx = Math.round(this.soulX);
-      const sy = Math.round(this.soulY);
-      ctx.fillStyle = this.kind === 'quorum_tide' ? ENDESGA32.cyanGlow : ENDESGA32.soulRed;
-      ctx.fillRect(sx - 4, sy - 3, 3, 3);
-      ctx.fillRect(sx + 1, sy - 3, 3, 3);
-      ctx.fillRect(sx - 4, sy, 8, 3);
-      ctx.fillRect(sx - 2, sy + 3, 4, 2);
+      // 14x14 Heart Soul (blinks when invulnerable)
+      const blinkHide = this.invulnMs > 0 && Math.floor(this.invulnMs / 75) % 2 === 0;
+      if (!blinkHide) {
+        const sx = Math.round(this.soulX);
+        const sy = Math.round(this.soulY);
+        const heartColor = this.kind === 'quorum_tide' ? ENDESGA32.cyanGlow : ENDESGA32.soulRed;
+        ctx.fillStyle = ENDESGA32.bg;
+        ctx.fillRect(sx - 7, sy - 6, 6, 5);
+        ctx.fillRect(sx + 1, sy - 6, 6, 5);
+        ctx.fillRect(sx - 7, sy - 2, 14, 5);
+        ctx.fillRect(sx - 5, sy + 3, 10, 3);
+        ctx.fillRect(sx - 2, sy + 6, 4, 2);
+
+        ctx.fillStyle = heartColor;
+        ctx.fillRect(sx - 6, sy - 5, 5, 4);
+        ctx.fillRect(sx + 1, sy - 5, 5, 4);
+        ctx.fillRect(sx - 6, sy - 1, 12, 4);
+        ctx.fillRect(sx - 4, sy + 3, 8, 2);
+        ctx.fillRect(sx - 2, sy + 5, 4, 2);
+
+        ctx.fillStyle = ENDESGA32.white;
+        ctx.fillRect(sx - 4, sy - 4, 2, 2);
+      }
+    } else if (this.phase === 'DEFEAT_TURN') {
+      ctx.fillStyle = ENDESGA32.gold;
+      ctx.font = '10px PixelUI, monospace';
+      ctx.fillText('OPS! 0 HP!', 98, 212);
+      ctx.fillStyle = ENDESGA32.white;
+      ctx.font = '8px PixelUI, monospace';
+      ctx.fillText('Toque em "Recomeçar Turno" abaixo.', 42, 236);
     } else {
       ctx.fillStyle = ENDESGA32.cyanGlow;
       ctx.font = '8px PixelUI, monospace';
       ctx.fillText(
         this.phase === 'SPEECH' ? 'Toque abaixo para esquivar...' : 'Escolha sua ação abaixo!',
         64,
-        238,
+        232,
       );
     }
   }

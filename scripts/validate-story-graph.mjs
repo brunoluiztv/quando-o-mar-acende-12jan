@@ -8,7 +8,9 @@ const validSpeakers = new Set([
   'narrador', 'nathalia', 'soren', 'ezylryb', 'gylfie', 'twilight_coruja',
   'rowlet', 'pikachu', 'eevee',
   'bella', 'edward', 'jacob', 'alice', 'charlie',
-  'alvaro_astra', 'isabela_astra', 'warpaint_emily', 'warpaint_jenny', 'warpaint_theresa', 'warpaint_stella',
+  'alvaro_astra', 'isabela_astra', 'caetano_astra',
+  'milena_qeva', 'conrad_qeva', 'vitor_qeva',
+  'warpaint_emily', 'warpaint_jenny', 'warpaint_theresa', 'warpaint_stella',
   'gandalf', 'frodo', 'sam', 'aragorn', 'legolas', 'gimli',
   'romeu', 'julieta', 'mercuccio', 'lagartixa', 'futuro_amigo', 'bruno', 'molly',
 ]);
@@ -37,10 +39,15 @@ const portraitFiles = {
   'bella:ironica': 'bella_ironica.webp',
   'edward:treaty': 'edward_treaty.webp',
   'jacob:fogueira': 'jacob_fogueira.webp',
+  'jacob:lobo': 'jacob_lobo.webp',
   'alice:visao': 'alice_visao.webp',
   'charlie:pai': 'charlie_pai.webp',
   'alvaro_astra:poa': 'alvaro_astra.webp',
   'isabela_astra:poa': 'isabela_astra.webp',
+  'caetano_astra:poa': 'caetano_astra.webp',
+  'milena_qeva:qeva': 'milena_qeva.webp',
+  'conrad_qeva:qeva': 'conrad_qeva.webp',
+  'vitor_qeva:qeva': 'vitor_qeva.webp',
   'warpaint_emily:emily': 'warpaint_emily.webp',
   'warpaint_jenny:jenny': 'warpaint_jennylee.webp',
   'warpaint_theresa:theresa': 'warpaint_theresa.webp',
@@ -64,7 +71,10 @@ const validBgm = new Set([
   'gahoole_ventos',
   'la_push_lullaby_rain',
   'astra_garrafa_klein',
+  'qeva_anjo_azul',
+  'qeva_tempo_maos',
   'warpaint_undertow_blue',
+  'warpaint_undertow',
   'lotr_valfenda_caminhos',
   'verona_belle_epoque',
   'pier_jam_pelas_maos',
@@ -120,7 +130,7 @@ function drainAndVerify(s) {
   if (guard >= 200) throw new Error('Infinite loop detected in Ink knot!');
 }
 
-// 2. Collect every knot referenced across all 7 map JSONs and test 1st- and 2nd-level branches
+// 2. Collect every knot referenced across all 7 map JSONs and test up to 3rd-level branches
 const mapFiles = [
   'content/maps/zona1_praia.json',
   'content/maps/zona2_penhasco_gahoole.json',
@@ -139,7 +149,15 @@ const knotsToTest = new Set([
   'zona4_portal_bloqueado',
   'zona_lotr_portal_bloqueado',
   'zona5_portal_bloqueado',
-  // Ensure new LOTR & Cap. 7 knots are always verified even before M2 map regeneration
+  'z1_lagartixa',
+  'z2_lagartixa',
+  'z3_lagartixa',
+  'z4_caetano',
+  'z4_milena',
+  'z4_conrad',
+  'z4_vitor',
+  'z4_lagartixa_palco',
+  'z4_palco_guitar_hero',
   'zona_lotr_entrada',
   'z_lotr_save_point',
   'z_lotr_gandalf',
@@ -151,6 +169,11 @@ const knotsToTest = new Set([
   'z_lotr_mesa_lembas',
   'z_lotr_fogos',
   'z_lotr_lagartixa',
+  'z5_lagartixa',
+  'z6_qeva_pier',
+  'z6_bandas_pier',
+  'z6_palco_encore',
+  'z6_lagartixa',
   'z6_crossover_lotr',
   'z6_frodo_sam_bichinhos',
   'festa_presente_7',
@@ -170,33 +193,39 @@ for (const mf of mapFiles) {
 }
 
 let branchesTested = 0;
+function exploreChoices(storyObj, depth, maxDepth = 3) {
+  if (depth >= maxDepth) return;
+  for (let i = 0; i < storyObj.currentChoices.length; i++) {
+    const sub = new Story(storyJson);
+    sub.state.LoadJson(storyObj.state.ToJson());
+    sub.ChooseChoiceIndex(i);
+    drainAndVerify(sub);
+    branchesTested++;
+    exploreChoices(sub, depth + 1, maxDepth);
+  }
+}
+
 for (const knot of knotsToTest) {
   const root = new Story(storyJson);
   root.ChoosePathString(knot);
   drainAndVerify(root);
   branchesTested++;
-
-  // Explore 1st-level choices
-  for (let i = 0; i < root.currentChoices.length; i++) {
-    const sub = new Story(storyJson);
-    sub.state.LoadJson(root.state.ToJson());
-    sub.ChooseChoiceIndex(i);
-    drainAndVerify(sub);
-    branchesTested++;
-
-    // Explore 2nd-level choices
-    for (let j = 0; j < sub.currentChoices.length; j++) {
-      const sub2 = new Story(storyJson);
-      sub2.state.LoadJson(sub.state.ToJson());
-      sub2.ChooseChoiceIndex(j);
-      drainAndVerify(sub2);
-      branchesTested++;
-    }
-  }
+  exploreChoices(root, 0, 3);
 }
 
-// Test 3x repeated triggers (sea exile, 2008 sparkle, LOTR riddle, Bruno scares)
-for (const repKnot of ['z1_tentar_fugir_mar', 'z3_brilho_neblina', 'z_lotr_enigma_durin', 'z6_bruno']) {
+// Test repeated triggers (sea exile, canga note, Ezylryb war story, 2008 sparkle, Jacob wolf, Bar Gloria, LOTR riddle/lembas, Mercutio, Bruno scares)
+for (const repKnot of [
+  'z1_tentar_fugir_mar',
+  'z1_canga_convite',
+  'z2_ezylryb',
+  'z3_brilho_neblina',
+  'z3_jacob',
+  'z4_bar_gloria',
+  'z_lotr_enigma_durin',
+  'z_lotr_mesa_lembas',
+  'z5_mercuccio',
+  'z6_bruno',
+]) {
   const s = new Story(storyJson);
   for (let r = 0; r < 3; r++) {
     s.ChoosePathString(repKnot);
@@ -209,4 +238,4 @@ for (const repKnot of ['z1_tentar_fugir_mar', 'z3_brilho_neblina', 'z_lotr_enigm
   }
 }
 
-console.log(`✓ Verified ${knotsToTest.size} map & gate knots across 7 chapters (${branchesTested} 1st/2nd-level branches, 0 soft-locks)`);
+console.log(`✓ Verified ${knotsToTest.size} map & gate knots across 7 chapters (${branchesTested} 1st/2nd/3rd-level branches, 0 soft-locks)`);

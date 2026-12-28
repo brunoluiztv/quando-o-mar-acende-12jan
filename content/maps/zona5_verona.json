@@ -1213,6 +1213,29 @@
         },
         {
           "id": 8,
+          "name": "tripod_cap6",
+          "type": "prop",
+          "x": 352,
+          "y": 368,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "sprite",
+              "value": "tripod_foto"
+            },
+            {
+              "name": "knot",
+              "value": "z5_lagartixa"
+            },
+            {
+              "name": "icon",
+              "value": "camera"
+            }
+          ]
+        },
+        {
+          "id": 9,
           "name": "to_zona6",
           "type": "portal",
           "x": 224,

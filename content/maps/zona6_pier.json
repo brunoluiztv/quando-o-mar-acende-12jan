@@ -2345,6 +2345,98 @@
         },
         {
           "id": 32,
+          "name": "caetano_pier",
+          "type": "npc",
+          "x": 448,
+          "y": 416,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "sprite",
+              "value": "caetano_astra"
+            },
+            {
+              "name": "knot",
+              "value": "z6_bandas_pier"
+            },
+            {
+              "name": "icon",
+              "value": "music"
+            }
+          ]
+        },
+        {
+          "id": 33,
+          "name": "milena_pier",
+          "type": "npc",
+          "x": 368,
+          "y": 320,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "sprite",
+              "value": "milena_qeva"
+            },
+            {
+              "name": "knot",
+              "value": "z6_qeva_pier"
+            },
+            {
+              "name": "icon",
+              "value": "music"
+            }
+          ]
+        },
+        {
+          "id": 34,
+          "name": "conrad_pier",
+          "type": "npc",
+          "x": 368,
+          "y": 368,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "sprite",
+              "value": "conrad_qeva"
+            },
+            {
+              "name": "knot",
+              "value": "z6_qeva_pier"
+            },
+            {
+              "name": "icon",
+              "value": "music"
+            }
+          ]
+        },
+        {
+          "id": 35,
+          "name": "vitor_pier",
+          "type": "npc",
+          "x": 368,
+          "y": 416,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "sprite",
+              "value": "vitor_qeva"
+            },
+            {
+              "name": "knot",
+              "value": "z6_qeva_pier"
+            },
+            {
+              "name": "icon",
+              "value": "music"
+            }
+          ]
+        },
+        {
+          "id": 36,
           "name": "futuro_1",
           "type": "npc",
           "x": 256,
@@ -2367,7 +2459,7 @@
           ]
         },
         {
-          "id": 33,
+          "id": 37,
           "name": "futuro_2",
           "type": "npc",
           "x": 304,
@@ -2390,7 +2482,7 @@
           ]
         },
         {
-          "id": 34,
+          "id": 38,
           "name": "futuro_3",
           "type": "npc",
           "x": 336,
@@ -2413,9 +2505,9 @@
           ]
         },
         {
-          "id": 35,
+          "id": 39,
           "name": "lagartixa_pier",
-          "type": "npc",
+          "type": "prop",
           "x": 352,
           "y": 512,
           "width": 16,
@@ -2423,7 +2515,7 @@
           "properties": [
             {
               "name": "sprite",
-              "value": "lagartixa"
+              "value": "tripod_foto"
             },
             {
               "name": "knot",
