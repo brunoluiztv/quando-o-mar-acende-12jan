@@ -1831,7 +1831,14 @@ async function buildFromManifest() {
 
     const bgMode = detectCornerBgMode(data, info.width, info.height);
     if (bgMode === 'green') removeExteriorBgFloodFill(data, info.width, info.height, isChromaGreen, true);
-    else if (bgMode === 'navy') removeExteriorBgFloodFill(data, info.width, info.height, isDarkNavyBg, false);
+    else if (bgMode === 'navy') {
+      // Tighten navy threshold on Molly (i === 2) so flood-fill never leaks into her black belly/tail fur
+      const navyPred =
+        i === 2
+          ? (r, g, b) => (r - 24) ** 2 + (g - 20) ** 2 + (b - 37) ** 2 < 80
+          : isDarkNavyBg;
+      removeExteriorBgFloodFill(data, info.width, info.height, navyPred, false);
+    }
 
     const snapped = resampleNearestCenter(data, info.width, info.height, 256, 256, { fit: 'contain' });
     cleanExteriorOutline(snapped, 256, 256, { restoreOutline: bgMode === 'navy' });

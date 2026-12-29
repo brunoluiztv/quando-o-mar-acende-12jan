@@ -328,139 +328,17 @@ function drawSignText(buf, w, h, ox, oy) {
   drawStr('TRATADO', ox + 20, oy + 22, [162, 38, 51]);
 }
 
-async function repairPhoto3() {
-  console.log('3. Rebuilding photo_3 (La Push campfire + LINHA DO TRATADO + full cast)...');
-  const keepsakesPath = path.join(GEN_DIR, 'keepsakes_all_grid.png');
-  const ow1Path = path.join(GEN_DIR, 'overworld_sprites_1.png');
-  const bossPath = path.join(GEN_DIR, 'bosses_and_title_grid.png');
-
-  // Base La Push campfire beach directly from git 35cbe33 (idempotent, never re-reads already-edited cell)
-  const ksMeta = await sharp(keepsakesPath).metadata();
-  const cw = Math.floor(ksMeta.width / 4); // 624
-  const ch = Math.floor(ksMeta.height / 4); // 416
-  const origP3 = execSync('git show 35cbe33:public/assets/keepsakes/photo_3.webp', { maxBuffer: 10 * 1024 * 1024 });
-  const { data: cellRaw } = await sharp(origP3)
-    .resize(cw, ch, { kernel: 'nearest' })
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-
-  const buf = new Uint8Array(cellRaw);
-
-  // Erase the entire old post & driftwood trunk on left (y=175..392, x=68..215) using clean wave/sand pixels from x=240..330
-  for (let y = 175; y <= 392; y++) {
-    for (let x = 68; x <= 215; x++) {
-      const srcX = 240 + ((x - 68) % 90);
-      const si = (y * cw + srcX) * 4;
-      const di = (y * cw + x) * 4;
-      buf[di] = buf[si]; buf[di + 1] = buf[si + 1]; buf[di + 2] = buf[si + 2]; buf[di + 3] = 255;
-    }
-  }
-
-  // Paint a clean, sturdy wooden Treaty Line sign post at (x=118..218, y=198..340)
-  const fillRect = (x0, y0, rw, rh, rgb) => {
-    for (let y = y0; y < y0 + rh; y++) {
-      for (let x = x0; x < x0 + rw; x++) {
-        if (x < 0 || x >= cw || y < 0 || y >= ch) continue;
-        const i = (y * cw + x) * 4;
-        buf[i] = rgb[0]; buf[i + 1] = rgb[1]; buf[i + 2] = rgb[2]; buf[i + 3] = 255;
-      }
-    }
-  };
-  // Wooden posts
-  fillRect(136, 238, 10, 106, [24, 20, 37]);
-  fillRect(138, 240, 6, 102, [115, 62, 57]);
-  fillRect(190, 238, 10, 106, [24, 20, 37]);
-  fillRect(192, 240, 6, 102, [115, 62, 57]);
-  // Sign board
-  fillRect(116, 198, 104, 46, [24, 20, 37]);
-  fillRect(119, 201, 98, 40, [234, 212, 170]);
-  fillRect(121, 203, 94, 36, [255, 255, 255]);
-  drawSignText(buf, cw, ch, 121, 203);
-
-  // Helper to extract crisp 256x256 character from overworld_sprites_1.png and remove chroma green
-  const extractChar = async (cellIdx, targetH) => {
-    const col = cellIdx % 4;
-    const row = Math.floor(cellIdx / 4);
-    const { data, info } = await sharp(ow1Path)
-      .extract({ left: col * 256 + 8, top: row * 256 + 8, width: 240, height: 240 })
-      .ensureAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    const c = new Uint8Array(data);
-    for (let i = 0; i < c.length; i += 4) {
-      if (c[i + 1] > 105 && c[i + 1] > c[i] * 1.2 && c[i + 1] > c[i + 2] * 1.2) {
-        c[i] = 0; c[i + 1] = 0; c[i + 2] = 0; c[i + 3] = 0;
-      }
-    }
-    return await sharp(Buffer.from(c), { raw: { width: info.width, height: info.height, channels: 4 } })
-      .resize({ height: targetH, kernel: 'nearest' })
-      .png()
-      .toBuffer();
-  };
-
-  // Extract Soren from bosses_and_title_grid cell [8]
-  const bossMeta = await sharp(bossPath).metadata();
-  const bcw = Math.floor(bossMeta.width / 3);
-  const bch = Math.floor(bossMeta.height / 3);
-  const { data: sRaw, info: sInfo } = await sharp(bossPath)
-    .extract({ left: 2 * bcw + 10, top: 2 * bch + 10, width: bcw - 20, height: bch - 20 })
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const sBuf = new Uint8Array(sRaw);
-  for (let i = 0; i < sBuf.length; i += 4) {
-    if ((sBuf[i] - 24) ** 2 + (sBuf[i + 1] - 20) ** 2 + (sBuf[i + 2] - 37) ** 2 < 480) {
-      sBuf[i] = 0; sBuf[i + 1] = 0; sBuf[i + 2] = 0; sBuf[i + 3] = 0;
-    }
-  }
-  const sorenPng = await sharp(Buffer.from(sBuf), { raw: { width: sInfo.width, height: sInfo.height, channels: 4 } })
-    .resize({ height: 82, kernel: 'nearest' })
+async function wrapPolaroidCell(innerPngBuf, cw, ch) {
+  // Exact 624x416 Polaroid cell matching photo_1..7 (18px #181425 outer + 14px #f4f0e8 mat)
+  const innerW = cw - 64;
+  const innerH = ch - 68;
+  const innerResized = await sharp(innerPngBuf)
+    .resize(innerW, innerH, { fit: 'cover' })
     .png()
     .toBuffer();
 
-  // Overworld sprites 1 slots: 1=bella, 2=edward, 3=jacob, 4=alice, 5=charlie
-  const edwardPng = await extractChar(2, 128);
-  const alicePng = await extractChar(4, 122);
-  const charliePng = await extractChar(5, 130);
-  const bellaPng = await extractChar(1, 126);
-  const jacobPng = await extractChar(3, 132);
-
-  // Soft ground contact shadows on the beach sand
-  const shadowEllipse = (cx, cy, rx, ry) => {
-    for (let y = cy - ry; y <= cy + ry; y++) {
-      for (let x = cx - rx; x <= cx + rx; x++) {
-        if (x < 24 || x >= cw - 24 || y < 24 || y >= ch - 36) continue;
-        if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) {
-          const i = (y * cw + x) * 4;
-          buf[i] = Math.round(buf[i] * 0.58);
-          buf[i + 1] = Math.round(buf[i + 1] * 0.58);
-          buf[i + 2] = Math.round(buf[i + 2] * 0.62);
-        }
-      }
-    }
-  };
-  for (const [sx, sy] of [[72, 342], [116, 345], [272, 345], [322, 340], [520, 346]]) {
-    shadowEllipse(sx, sy, 22, 7);
-  }
-
-  const baseImg = await sharp(Buffer.from(buf), { raw: { width: cw, height: ch, channels: 4 } })
-    .composite([
-      // Treaty Line side (left): Edward & Alice standing behind/beside LINHA DO TRATADO
-      { input: edwardPng, left: 18, top: 222 },
-      { input: alicePng, left: 66, top: 230 },
-      // Campfire beach side (right): Charlie, Bella, Jacob & Soren perched near the fire
-      { input: charliePng, left: 222, top: 220 },
-      { input: bellaPng, left: 274, top: 226 },
-      { input: sorenPng, left: 344, top: 264 },
-      { input: jacobPng, left: 472, top: 220 },
-    ])
-    .png()
-    .toBuffer();
-
-  // Re-composite clean Polaroid white border on top so characters never overlap the Polaroid mat
   const borderBuf = new Uint8Array(cw * ch * 4);
-  const paintBorder = (x0, y0, rw, rh, rgba) => {
+  const paintRect = (x0, y0, rw, rh, rgba) => {
     for (let y = y0; y < y0 + rh; y++) {
       for (let x = x0; x < x0 + rw; x++) {
         const i = (y * cw + x) * 4;
@@ -468,33 +346,145 @@ async function repairPhoto3() {
       }
     }
   };
-  paintBorder(0, 0, cw, 18, [24, 20, 37, 255]);
-  paintBorder(0, ch - 18, cw, 18, [24, 20, 37, 255]);
-  paintBorder(0, 0, 18, ch, [24, 20, 37, 255]);
-  paintBorder(cw - 18, 0, 18, ch, [24, 20, 37, 255]);
-  paintBorder(18, 18, cw - 36, 14, [244, 240, 232, 255]);
-  paintBorder(18, ch - 36, cw - 36, 18, [244, 240, 232, 255]);
-  paintBorder(18, 18, 14, ch - 36, [244, 240, 232, 255]);
-  paintBorder(cw - 32, 18, 14, ch - 36, [244, 240, 232, 255]);
+  paintRect(0, 0, cw, ch, [244, 240, 232, 255]);
+  paintRect(0, 0, cw, 18, [24, 20, 37, 255]);
+  paintRect(0, ch - 18, cw, 18, [24, 20, 37, 255]);
+  paintRect(0, 0, 18, ch, [24, 20, 37, 255]);
+  paintRect(cw - 18, 0, 18, ch, [24, 20, 37, 255]);
 
-  const finalCell = await sharp(baseImg)
-    .composite([{ input: await sharp(Buffer.from(borderBuf), { raw: { width: cw, height: ch, channels: 4 } }).png().toBuffer() }])
+  return await sharp(Buffer.from(borderBuf), { raw: { width: cw, height: ch, channels: 4 } })
+    .composite([{ input: innerResized, left: 32, top: 32 }])
     .png()
     .toBuffer();
+}
+
+async function repairAlbumPhotos() {
+  console.log('3. Rebuilding cohesive full-body photo_3, photo_4, and photo_5 (zero chibi miniatures, zero collage seams)...');
+  const keepsakesPath = path.join(GEN_DIR, 'keepsakes_all_grid.png');
+  const ksMeta = await sharp(keepsakesPath).metadata();
+  const cw = Math.floor(ksMeta.width / 4); // 624
+  const ch = Math.floor(ksMeta.height / 4); // 416
+
+  // photo_3 (cell [9]): Newly generated from-scratch full-body La Push group scene
+  const p3Master = 'C:/Users/ResTIC55/.gemini/antigravity/brain/640f35b3-9f28-4a93-899a-780855b89220/photo_3_lapush_fullbody_1798555712360.jpg';
+  if (!fs.existsSync(p3Master)) {
+    throw new Error(`Missing generated full-body photo_3 master: ${p3Master}`);
+  }
+  const cell9 = await wrapPolaroidCell(fs.readFileSync(p3Master), cw, ch);
+
+  // photo_4 (cell [10]): Genuine single-piece full-body Nano Banana band stage scene (35cbe33)
+  const cap4Orig = execSync('git show 35cbe33:public/assets/cutscenes/cap4_palco_bandas.webp', { maxBuffer: 10 * 1024 * 1024 });
+  const { data: c4Raw, info: c4Info } = await sharp(cap4Orig).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const c4Up = scale2xTimes(new Uint8Array(c4Raw), c4Info.width, c4Info.height, 1);
+  const c4Png = await sharp(Buffer.from(c4Up.buf), { raw: { width: c4Up.w, height: c4Up.h, channels: 4 } }).png().toBuffer();
+  const cell10 = await wrapPolaroidCell(c4Png, cw, ch);
+
+  // photo_5 (cell [11]): Genuine single-piece full-body Nano Banana Verona courtyard scene (35cbe33)
+  const cap5Orig = execSync('git show 35cbe33:public/assets/cutscenes/cap5_verona_sacada.webp', { maxBuffer: 10 * 1024 * 1024 });
+  const { data: c5Raw, info: c5Info } = await sharp(cap5Orig).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const c5Buf = new Uint8Array(c5Raw);
+  // Clean small grey plaster smudge at x=236..270, y=198..234 by cloning warm brick pattern directly above (y=162..198)
+  for (let y = 198; y < 234; y++) {
+    for (let x = 236; x < 270; x++) {
+      const i = (y * c5Info.width + x) * 4;
+      const r = c5Buf[i], g = c5Buf[i + 1], b = c5Buf[i + 2];
+      // Replace cool grey/beige patch pixels while keeping warm falling confetti petals intact
+      if (Math.abs(r - b) < 28 && r > 110 && r < 185) {
+        const si = ((y - 36) * c5Info.width + x) * 4;
+        c5Buf[i] = c5Buf[si]; c5Buf[i + 1] = c5Buf[si + 1]; c5Buf[i + 2] = c5Buf[si + 2];
+      }
+    }
+  }
+  const c5Up = scale2xTimes(c5Buf, c5Info.width, c5Info.height, 1);
+  const c5Png = await sharp(Buffer.from(c5Up.buf), { raw: { width: c5Up.w, height: c5Up.h, channels: 4 } }).png().toBuffer();
+  const cell11 = await wrapPolaroidCell(c5Png, cw, ch);
 
   const updatedGrid = await sharp(keepsakesPath)
     .ensureAlpha()
-    .composite([{ input: finalCell, left: 1 * cw, top: 2 * ch }])
+    .composite([
+      { input: cell9, left: 1 * cw, top: 2 * ch },
+      { input: cell10, left: 2 * cw, top: 2 * ch },
+      { input: cell11, left: 3 * cw, top: 2 * ch },
+    ])
     .png()
     .toBuffer();
   fs.writeFileSync(keepsakesPath, updatedGrid);
-  console.log('✓ Rebuilt photo_3 in keepsakes_all_grid.png with full La Push cast & clean LINHA DO TRATADO sign');
+  console.log('✓ Rebuilt cohesive full-body photo_3, photo_4, and photo_5 in keepsakes_all_grid.png');
+}
+
+async function repairCap3Cutscene() {
+  console.log('4. Repairing cap3_lapush_bioluminescencia.png (removing white box + orange sky glitch)...');
+  const cap3Orig = execSync('git show 1ad3b29:public/assets/cutscenes/cap3_lapush_bioluminescencia.webp', { maxBuffer: 10 * 1024 * 1024 });
+  const { data, info } = await sharp(cap3Orig).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const buf = new Uint8Array(data);
+  const W = info.width;
+  const H = info.height;
+
+  // 1. Fix orange sky triangle glitch above sea stack (x=105..175, y=172..210)
+  for (let y = 172; y <= 210; y++) {
+    for (let x = 105; x <= 175; x++) {
+      const i = (y * W + x) * 4;
+      const r = buf[i], g = buf[i + 1], b = buf[i + 2];
+      if (r > g + 20 && r > 130) {
+        const sy = 158 + (y % 12);
+        const si = (sy * W + x) * 4;
+        buf[i] = buf[si]; buf[i + 1] = buf[si + 1]; buf[i + 2] = buf[si + 2];
+      }
+    }
+  }
+
+  // 2. Smoothly resurface the small wooden Treaty Line plank (x=123..146, y=236..249) & wood-burn "LINHA / TRATADO"
+  for (let y = 236; y <= 249; y++) {
+    for (let x = 123; x <= 146; x++) {
+      const i = (y * W + x) * 4;
+      const isGrain = y === 242 || (x + y) % 7 === 0;
+      const col = isGrain ? [115, 62, 57] : [184, 111, 80];
+      buf[i] = col[0]; buf[i + 1] = col[1]; buf[i + 2] = col[2]; buf[i + 3] = 255;
+    }
+  }
+  const TINY = {
+    L: ['1.', '1.', '1.', '11'],
+    I: ['1', '1', '1', '1'],
+    N: ['1.1', '111', '111', '1.1'],
+    H: ['1.1', '111', '1.1', '1.1'],
+    A: ['.1.', '1.1', '111', '1.1'],
+    T: ['111', '.1.', '.1.', '.1.'],
+    R: ['11.', '1.1', '11.', '1.1'],
+    D: ['11.', '1.1', '1.1', '11.'],
+    O: ['11', '11', '11', '11'],
+  };
+  const burnWord = (word, sx, sy) => {
+    let cx = sx;
+    for (const ch of word) {
+      const g = TINY[ch] || [];
+      for (let r = 0; r < g.length; r++) {
+        for (let c = 0; c < g[r].length; c++) {
+          if (g[r][c] === '1') {
+            const px = cx + c;
+            const py = sy + r;
+            if (px >= 0 && px < W && py >= 0 && py < H) {
+              const i = (py * W + px) * 4;
+              buf[i] = 38; buf[i + 1] = 24; buf[i + 2] = 37; buf[i + 3] = 255;
+            }
+          }
+        }
+      }
+      cx += (g[0]?.length || 2) + 1;
+    }
+  };
+  burnWord('LINHA', 127, 237);
+  burnWord('TRATADO', 124, 243);
+
+  const outPng = await sharp(Buffer.from(buf), { raw: { width: W, height: H, channels: 4 } }).png().toBuffer();
+  fs.writeFileSync(path.join(GEN_DIR, 'cap3_lapush_bioluminescencia.png'), outPng);
+  console.log('✓ Repaired cap3_lapush_bioluminescencia.png');
 }
 
 async function main() {
   await repairBandSprites();
   await repairPortraits();
-  await repairPhoto3();
+  await repairAlbumPhotos();
+  await repairCap3Cutscene();
 }
 
 main().catch((err) => {
