@@ -41,7 +41,7 @@ const DEX_ENTRIES: DexEntry[] = [
     ballBot: '#ffffff',
     ballCore: '#fee761',
     portrait: 'assets/portraits/rowlet_fofo.webp',
-    desc: 'Corujinha de gravata de folha que gira a cabeça 180° ao ganhar carinho.',
+    desc: 'Corujinha de gravata de folha que dorme em pé e gira a cabeça 180° ao ganhar cafuné.',
   },
   {
     id: 'pikachu',
@@ -96,7 +96,7 @@ const DEX_ENTRIES: DexEntry[] = [
     ballBot: '#feae34',
     ballCore: '#fee761',
     portrait: 'assets/portraits/ezylryb_sabio.webp',
-    desc: 'Whiskered Screech Owl caolho, rabugento e mentor que confia na moela.',
+    desc: 'Lyze de Kiel (Whiskered Screech Owl). Rabugento, caolho, sobrevivente das Garras de Gelo e defensor radical da moela.',
   },
   {
     id: 'twilight_coruja',
@@ -107,7 +107,7 @@ const DEX_ENTRIES: DexEntry[] = [
     ballBot: '#feae34',
     ballCore: '#fee761',
     portrait: 'assets/portraits/twilight_bardo.webp',
-    desc: "Bardo de Ga'Hoole (2003) que toca alaúde cinco anos antes do filme de vampiros.",
+    desc: 'Corujão-cinzento bardo de 2003, formado na Escola da Vida. Ainda guarda rancor de um certo filme de 2008.',
   },
   {
     id: 'edward',
@@ -118,7 +118,7 @@ const DEX_ENTRIES: DexEntry[] = [
     ballBot: '#8b9bb4',
     ballCore: '#2ce8f5',
     portrait: 'assets/portraits/edward_treaty.webp',
-    desc: 'Respeita a Linha do Tratado na areia e perde a pose quando Jacob vira lobo fofo.',
+    desc: 'Respeita a Linha do Tratado, mantém a pose sob filtro azul-esverdeado e perde o argumento quando o Jacob vira lobo fofo.',
   },
   {
     id: 'alice',
@@ -162,7 +162,7 @@ const DEX_ENTRIES: DexEntry[] = [
     ballBot: '#8b9bb4',
     ballCore: '#2ce8f5',
     portrait: 'assets/portraits/charlie_pai.webp',
-    desc: 'Garante chocolate quente na térmica e zero drama adolescente.',
+    desc: 'Delegado de Forks, guardião oficial da térmica de chocolate quente e único adulto imune a drama adolescente.',
   },
   {
     id: 'alvaro_astra',
@@ -239,7 +239,7 @@ const DEX_ENTRIES: DexEntry[] = [
     ballBot: '#2ce8f5',
     ballCore: '#fee761',
     portrait: 'assets/portraits/warpaint_emily.webp',
-    desc: 'Emily (Jaguar 66), Jenny Lee (Precision Bass), Theresa e Stella em Undertow & Common Blue.',
+    desc: 'Quarteto de Los Angeles num beco da Cidade Baixa: Emily (Jaguar 66), Jenny Lee (Rickenbacker/Precision), Theresa (Mustang 66) e Stella (Acrolite).',
   },
   {
     id: 'gandalf',
@@ -261,7 +261,7 @@ const DEX_ENTRIES: DexEntry[] = [
     ballBot: '#63c74d',
     ballCore: '#ffffff',
     portrait: 'assets/portraits/frodo_bolseiro.webp',
-    desc: 'Trouxeram pão de Lembas, ensopado de batatas e lealdade do Condado.',
+    desc: 'Trouxeram pão de Lembas, BA-TA-TAS e o recado do Pippin sobre o segundo café da manhã.',
   },
   {
     id: 'aragorn',

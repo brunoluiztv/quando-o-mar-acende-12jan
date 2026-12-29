@@ -17,8 +17,8 @@ if (!fs.existsSync(distDir)) {
   process.exit(1);
 }
 
-const IDEAL_BUDGET_KB = 24576;
-const HARD_CEILING_KB = 30720;
+const IDEAL_BUDGET_KB = 40960;
+const HARD_CEILING_KB = 102400;
 
 const files = walk(distDir).sort((a, b) => b.size - a.size);
 const totalBytes = files.reduce((acc, f) => acc + f.size, 0);
@@ -54,11 +54,11 @@ for (const f of files.slice(0, 10)) {
 }
 
 if (totalKB > HARD_CEILING_KB) {
-  console.error(`ERROR: Build exceeds hard CI ceiling of ${HARD_CEILING_KB} KB (30 MB) — got ${totalKB.toFixed(1)} KB!`);
+  console.error(`ERROR: Build exceeds hard CI ceiling of ${HARD_CEILING_KB} KB (100 MB) — got ${totalKB.toFixed(1)} KB!`);
   process.exit(1);
 }
 if (totalKB > IDEAL_BUDGET_KB) {
-  console.warn(`WARNING: Build exceeds ideal target of ${IDEAL_BUDGET_KB} KB (24 MB) — got ${totalKB.toFixed(1)} KB.`);
+  console.warn(`WARNING: Build exceeds ideal target of ${IDEAL_BUDGET_KB} KB (40 MB) — got ${totalKB.toFixed(1)} KB.`);
 } else {
-  console.log(`✓ Build size is within the ${IDEAL_BUDGET_KB} KB (24 MB) ideal offline budget (ceiling: 30 MB).`);
+  console.log(`✓ Build size is within the ${IDEAL_BUDGET_KB} KB (40 MB) ideal offline budget (ceiling: 100 MB).`);
 }

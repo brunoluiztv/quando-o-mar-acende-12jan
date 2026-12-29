@@ -230,20 +230,15 @@ await checkAsync('All 7 cutscenes in public/assets/cutscenes/*.webp are 270x480 
   }
 });
 
-await checkAsync('All portraits (>= 48) in public/assets/portraits/*.webp are 64x64 including 5 new v5.0 portraits', async () => {
+await checkAsync('All portraits (>= 48) in public/assets/portraits/*.webp are 256x256 full-color lossless including 5 new v5.0 portraits', async () => {
   const files = walkFiles(path.resolve(ROOT, 'public/assets/portraits'), '.webp');
   assert(files.length >= 48, `Expected at least 48 portraits (43 base + 5 new), found ${files.length}`);
   for (const reqPortrait of ['jacob_lobo.webp', 'caetano_astra.webp', 'milena_qeva.webp', 'conrad_qeva.webp', 'vitor_qeva.webp']) {
     assert(fs.existsSync(path.resolve(ROOT, 'public/assets/portraits', reqPortrait)), `Missing portrait: ${reqPortrait}`);
   }
   for (const fp of files) {
-    const { data, info } = await sharp(fp).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    assert(info.width === 64 && info.height === 64, `${path.basename(fp)} is ${info.width}x${info.height} (expected 64x64)`);
-    const colors = new Set();
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] > 0) colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
-    }
-    assert(colors.size <= 256, `${path.basename(fp)} has ${colors.size} colors (max 256)`);
+    const { info } = await sharp(fp).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    assert(info.width === 256 && info.height === 256, `${path.basename(fp)} is ${info.width}x${info.height} (expected 256x256)`);
   }
 });
 

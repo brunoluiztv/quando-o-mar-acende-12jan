@@ -365,6 +365,172 @@ function detectCornerBgMode(data, w, h) {
   return 'none';
 }
 
+export async function toFullColorLosslessWebp(
+  rawData,
+  w,
+  h,
+  outPath,
+  {
+    binaryAlpha = false,
+    floodBg = null,
+    outlineCleanup = false,
+    restoreOutline = false,
+    enclosedHoleCleanup = false,
+    exteriorHaloCleanup = false,
+  } = {},
+) {
+  const data = Buffer.isBuffer(rawData) ? new Uint8Array(rawData) : new Uint8Array(rawData);
+
+  if (floodBg) {
+    let mode = floodBg.mode || 'custom';
+    if (mode === 'auto') {
+      mode = detectCornerBgMode(data, w, h);
+    }
+    if (mode === 'green') {
+      removeExteriorBgFloodFill(data, w, h, isChromaGreen, true);
+    } else if (mode === 'navy') {
+      removeExteriorBgFloodFill(data, w, h, isDarkNavyBg, false);
+    } else if (typeof floodBg.fn === 'function') {
+      removeExteriorBgFloodFill(data, w, h, floodBg.fn, Boolean(floodBg.greenSpill));
+    }
+  }
+
+  if (exteriorHaloCleanup) {
+    removeEnclosedDarkBgHoles(
+      data,
+      w,
+      h,
+      typeof exteriorHaloCleanup === 'object'
+        ? { isDarkFn: isDarkCrystalHalo, requireExteriorTouch: true, ...exteriorHaloCleanup }
+        : { minArea: 150, maxOutlineThick: 2, isDarkFn: isDarkCrystalHalo, requireExteriorTouch: true },
+    );
+  }
+
+  if (enclosedHoleCleanup) {
+    removeEnclosedDarkBgHoles(
+      data,
+      w,
+      h,
+      typeof enclosedHoleCleanup === 'object' ? enclosedHoleCleanup : {},
+    );
+  }
+
+  if (outlineCleanup || restoreOutline) {
+    cleanExteriorOutline(data, w, h, { restoreOutline });
+  }
+
+  if (binaryAlpha) {
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 128) {
+        data[i] = 0; data[i + 1] = 0; data[i + 2] = 0; data[i + 3] = 0;
+      } else {
+        data[i + 3] = 255;
+      }
+    }
+  }
+
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  const webpBuf = await sharp(Buffer.from(data), { raw: { width: w, height: h, channels: 4 } })
+    .webp({ lossless: true, effort: 6 })
+    .toBuffer();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      fs.writeFileSync(outPath, webpBuf);
+      break;
+    } catch (err) {
+      if (attempt === 4) throw err;
+      await new Promise((r) => setTimeout(r, 80 * (attempt + 1)));
+    }
+  }
+}
+
+async function sliceGridFullColor(srcPath, cols, rows, names, outDir, targetW, targetH, opts = {}) {
+  const meta = await sharp(srcPath).metadata();
+  const cellW = Math.floor(meta.width / cols);
+  const cellH = Math.floor(meta.height / rows);
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const idx = r * cols + c;
+      const entry = names[idx];
+      if (!entry) continue;
+
+      const name = typeof entry === 'string' ? entry : entry.name;
+      const w = typeof entry === 'object' && entry.w ? entry.w : targetW;
+      const h = typeof entry === 'object' && entry.h ? entry.h : targetH;
+      const cellOutDir = typeof entry === 'object' && entry.outDir ? entry.outDir : outDir;
+      const cellOpts = typeof entry === 'object' ? { ...opts, ...entry } : opts;
+
+      // Exact 1:1 native portrait cell (256x256): clean 4px outer grid border to solid #181425
+      if (w === cellW && h === cellH && cellOpts.portraitBorderClean) {
+        const { data, info } = await sharp(srcPath)
+          .extract({ left: c * cellW, top: r * cellH, width: cellW, height: cellH })
+          .ensureAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        const buf = new Uint8Array(data);
+        const pad = 4;
+        for (let y = 0; y < info.height; y++) {
+          for (let x = 0; x < info.width; x++) {
+            if (x < pad || y < pad || x >= info.width - pad || y >= info.height - pad) {
+              const p = (y * info.width + x) * 4;
+              buf[p] = OUTLINE_RGB[0];
+              buf[p + 1] = OUTLINE_RGB[1];
+              buf[p + 2] = OUTLINE_RGB[2];
+              buf[p + 3] = 255;
+            }
+          }
+        }
+        await toFullColorLosslessWebp(buf, w, h, path.join(cellOutDir, `${name}.webp`), cellOpts);
+        continue;
+      }
+
+      // Native center crop (e.g. 600x400 inside 624x416 cell) with zero resampling distortion
+      if (w <= cellW && h <= cellH && !cellOpts.floodBeforeResample && cellOpts.nativeCrop) {
+        const offX = Math.floor((cellW - w) / 2);
+        const offY = Math.floor((cellH - h) / 2);
+        const { data } = await sharp(srcPath)
+          .extract({ left: c * cellW + offX, top: r * cellH + offY, width: w, height: h })
+          .ensureAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        await toFullColorLosslessWebp(data, w, h, path.join(cellOutDir, `${name}.webp`), cellOpts);
+        continue;
+      }
+
+      // Fallback for motif ornaments (card_crest / card_filigree) requiring flood-fill + contain fit
+      const trimPct = cellOpts.trimPct ?? 0.04;
+      const trimX = Math.floor(cellW * trimPct);
+      const trimY = Math.floor(cellH * trimPct);
+      const { data, info } = await sharp(srcPath)
+        .extract({
+          left: c * cellW + trimX,
+          top: r * cellH + trimY,
+          width: cellW - trimX * 2,
+          height: cellH - trimY * 2,
+        })
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+
+      if (cellOpts.floodBeforeResample && cellOpts.floodBg) {
+        const mode = cellOpts.floodBg.mode === 'auto'
+          ? detectCornerBgMode(data, info.width, info.height)
+          : cellOpts.floodBg.mode;
+        if (mode === 'green') removeExteriorBgFloodFill(data, info.width, info.height, isChromaGreen, true);
+        else if (mode === 'navy') removeExteriorBgFloodFill(data, info.width, info.height, isDarkNavyBg, false);
+        else if (typeof cellOpts.floodBg.fn === 'function') {
+          removeExteriorBgFloodFill(data, info.width, info.height, cellOpts.floodBg.fn, Boolean(cellOpts.floodBg.greenSpill));
+        }
+      }
+
+      const snapped = resampleNearestCenter(data, info.width, info.height, w, h, { fit: cellOpts.fit || 'cover' });
+      const finalOpts = cellOpts.floodBeforeResample ? { ...cellOpts, floodBg: null } : cellOpts;
+      await toIndexedWebp(snapped, w, h, path.join(cellOutDir, `${name}.webp`), finalOpts);
+    }
+  }
+}
+
 export async function toIndexedWebp(
   rawData,
   w,
@@ -1428,7 +1594,7 @@ async function buildFromManifest() {
     });
   }
 
-  // 2. 3 Portrait 4x4 sheets -> 64x64
+  // 2. 3 Portrait 4x4 sheets -> 256x256 full-color lossless WebP
   const portraitSheets = [
     {
       id: 'portraits_sheet_1',
@@ -1462,12 +1628,12 @@ async function buildFromManifest() {
     const entry = byKey.get(ps.id);
     const srcPath = resolveGeneratedFile(entryFile(entry, ps.id), { required: true });
     const slots = entry?.slots || ps.slots;
-    await sliceGridPixel(srcPath, entry?.cols || 4, entry?.rows || 4, slots, 'public/assets/portraits', 64, 64, {
-      anchorStrength: 0.32,
+    await sliceGridFullColor(srcPath, entry?.cols || 4, entry?.rows || 4, slots, 'public/assets/portraits', 256, 256, {
+      portraitBorderClean: true,
     });
   }
 
-  // 3. Keepsakes & Card Motifs (keepsakes_all_grid 4x4)
+  // 3. Keepsakes & Card Motifs (keepsakes_all_grid 4x4 -> 600x400 full-color lossless WebP)
   const keepsakeEntry = byKey.get('keepsakes_all_grid');
   const keepsakeSrc = resolveGeneratedFile(entryFile(keepsakeEntry, 'keepsakes_all_grid'), { required: true });
   const defaultKeepsakeSlots = [
@@ -1492,15 +1658,15 @@ async function buildFromManifest() {
     }
     return slot;
   });
-  await sliceGridPixel(
+  await sliceGridFullColor(
     keepsakeSrc,
     keepsakeEntry?.cols || 4,
     keepsakeEntry?.rows || 4,
     keepsakeSlots,
     'public/assets/keepsakes',
-    320,
-    200,
-    { anchorStrength: 0.32 },
+    600,
+    400,
+    { nativeCrop: true },
   );
 
   // 4. Bosses & Title Desk Sheet (bosses_and_title_grid 3x3)

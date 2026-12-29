@@ -53,8 +53,8 @@ export const BATTLE_ITEMS_CATALOG: CollectibleBattleItem[] = [
     label: '🔥 Caneta Final Feliz (+55%)',
     role: 'attack',
     gain: 55,
-    narration: 'Com a pena de Julieta você risca qualquer drama!',
-    bossReply: 'Melhor revisão editorial da noite!',
+    narration: "Você risca o veneno, conserta o correio do Frei Lourenço e escreve 'Festa no Píer'.",
+    bossReply: 'Mercúcio: "Logística salvando clássicos desde 1597!"',
   },
   {
     id: 'baga_restinga',
@@ -94,7 +94,7 @@ export const BATTLE_ITEMS_CATALOG: CollectibleBattleItem[] = [
     heal: 10,
     regenMs: 6000,
     narration: 'Pão élfico e aroma de Athelas! +10 HP e regeneração!',
-    bossReply: 'Sustenta qualquer jornada até o Grande Píer!',
+    bossReply: 'Gimli: "Uma mordida enche? Eu comi quatro e ainda quero bolo!"',
   },
   {
     id: 'insignia_gahoole',
@@ -151,11 +151,11 @@ interface BossConfig {
 }
 
 const ZERO_HP_QUOTES: Record<BattleKind, string> = {
-  twilight_owl: 'Ezylryb: "Ei, devagar! Você ainda precisa voar até La Push!"',
-  quorum_tide: 'A maré desacelera rindo: "Calma, o azul já vai acender!"',
-  lotr_council: 'Gandalf: "Um aniversário nunca termina cedo assim! Tenta de novo!"',
+  twilight_owl: 'Ezylryb: "Calma lá, garota! Se cair no penhasco agora, quem vai aturar o Twilight?"',
+  quorum_tide: 'A maré desacelera rindo: "Calma, as colônias já estão quase em sintonia!"',
+  lotr_council: 'Gandalf: "Um aniversário nunca termina cedo assim! De pé, viajante!"',
   verona_tragedy: 'Julieta: "Sem drama de 0 HP hoje! Rebota esse turno!"',
-  molly_gifts: 'Molly: "Miau! Proibido cansar antes do bolo e dos presentes!"',
+  molly_gifts: 'Molly: "Miau! Proibido cansar antes das velas e dos presentes!"',
 };
 
 const BOSSES: Record<BattleKind, BossConfig> = {
@@ -168,7 +168,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         label: 'A coruja veio antes de 2008!',
         gain: 40,
         narration: 'Você defende o nome original de Ga’Hoole!',
-        bossReply: 'ATÉ QUE ENFIM alguém com cultura literária!',
+        bossReply: 'Twilight: "2003! DOIS ANOS antes do livro e CINCO antes do filme! Obrigado!"',
       },
       {
         label: 'Afinar o alaúde do bardo',
@@ -185,10 +185,10 @@ const BOSSES: Record<BattleKind, BossConfig> = {
     ],
     items: [
       {
-        label: 'Semente de Lua + Café',
+        label: 'Café Preto + Besouro Tostado',
         gain: 35,
-        narration: 'Você oferece um café quentinho pro Ezylryb.',
-        bossReply: 'Ezylryb: "Aprovado. Melhor que besouro assado!"',
+        narration: 'Você serve café da térmica e um petisco digno do Grande Carvalho.',
+        bossReply: 'Ezylryb: "Finalmente alguém que entende de gastronomia coruja!"',
       },
       {
         label: 'Partitura 78 BPM',
@@ -211,10 +211,10 @@ const BOSSES: Record<BattleKind, BossConfig> = {
     meterLabel: 'SINTONIA',
     acts: [
       {
-        label: 'Aproximar colônias no escuro',
+        label: 'Ativar Quorum Sensing',
         gain: 35,
-        narration: 'Você agita suavemente a água salina.',
-        bossReply: '...Sinais luminosos detectados na superfície!',
+        narration: 'Você agita a água salina para concentrar os sinais autoindutores.',
+        bossReply: 'As colônias percebem que não estão sozinhas!',
       },
       {
         label: 'Sintonizar ondas a 78 BPM',
@@ -266,7 +266,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         label: 'Provar ensopado de batatas do Sam',
         gain: 35,
         narration: 'Ba-ta-tas cozidas, amassadas e num ensopado quente!',
-        bossReply: 'Sam: "Nada supera o sabor do Condado num aniversário!"',
+        bossReply: 'Sam: "BA-TA-TAS! E nem um único pedaço de ensopado da Éowyn à vista!"',
       },
       {
         label: 'Acender fogos de dragão com Gandalf',
@@ -286,7 +286,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         label: 'Pão de Lembas',
         gain: 35,
         narration: 'Uma mordida já sustenta a viagem até Verona.',
-        bossReply: 'Legolas e Gimli concordam num raro empate de apetite!',
+        bossReply: 'Gimli: "Uma mordida enche? Eu comi quatro e ainda quero bolo!"',
       },
       {
         label: 'Fumaça de Old Toby (+5 HP)',
@@ -306,7 +306,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         label: 'Cortar jura pela lua inconstante',
         gain: 40,
         narration: 'Julieta sorri: "Finalmente alguém leu o Ato II!"',
-        bossReply: 'Sem juras dramáticas! Hoje é aniversário!',
+        bossReply: 'Julieta: "Obrigada! Já basta de astronomia barata no Ato II!"',
       },
       {
         label: 'Apontar a escada de 3 degraus',
@@ -325,8 +325,8 @@ const BOSSES: Record<BattleKind, BossConfig> = {
       {
         label: 'Caneta de Final Feliz',
         gain: 45,
-        narration: 'Você risca o veneno e escreve "Festa no Píer".',
-        bossReply: 'Mercúcio: "Melhor revisão editorial do século!"',
+        narration: "Você risca o veneno, conserta o correio do Frei Lourenço e escreve 'Festa no Píer'.",
+        bossReply: 'Mercúcio: "Logística salvando clássicos desde 1597!"',
       },
       {
         label: 'Claquete da Lagartixa',
@@ -358,7 +358,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         label: 'Elogiar a coleira vermelha',
         gain: 35,
         narration: 'Você diz que ela é a dona oficial do píer.',
-        bossReply: 'Miau! (Postura majestosa sobre a caixa!)',
+        bossReply: 'Miau! (Molly assume postura de CEO do Píer em cima das caixas!)',
       },
       {
         label: 'Balançar fita dourada no ar',
@@ -372,7 +372,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         label: 'Petisco de Salmão 12/01',
         gain: 45,
         narration: 'Bruno tinha guardado no bolso do moletom!',
-        bossReply: 'NHAC! Molly ronrona em volume máximo!',
+        bossReply: 'NHAC! (A guarda dos presentes foi subornada com sucesso!)',
       },
       {
         label: 'Bolinha de Papel de Presente',
@@ -615,6 +615,35 @@ export class BattleScene {
         this.submenuEl.appendChild(b);
       }
     } else {
+      cfg.items.forEach((bossItem, idx) => {
+        const key = `boss_${this.kind}_${idx}`;
+        const used = this.usedItemsThisBattle.has(key);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'b-sub-btn';
+        b.disabled = used;
+        if (used) b.style.opacity = '0.55';
+        b.textContent = used ? `✓ ${bossItem.label}` : bossItem.label;
+        b.addEventListener('click', () => {
+          if (this.usedItemsThisBattle.has(key)) return;
+          this.usedItemsThisBattle.add(key);
+          audioManager.playSfx('quorum_chime');
+          if (bossItem.label.includes('+5 HP')) {
+            this.hp = Math.min(this.maxHp, this.hp + 5);
+          }
+          this.syncPct = Math.min(100, this.syncPct + bossItem.gain);
+          if (this.syncPct >= 100) {
+            this.mercyBtn.classList.add('ready');
+          }
+          this.narrationText = bossItem.narration;
+          this.bossReplyText = bossItem.bossReply;
+          this.submenuEl.classList.add('hidden');
+          this.menuEl.classList.remove('hidden');
+          this.enterSpeech();
+        });
+        this.submenuEl.appendChild(b);
+      });
+
       const owned = BATTLE_ITEMS_CATALOG.filter((it) => this.availableItemIds.includes(it.id));
       const bagItems = owned.length > 0 ? owned : [FALLBACK_BATTLE_ITEM];
       for (const item of bagItems) {

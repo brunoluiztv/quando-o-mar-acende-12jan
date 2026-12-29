@@ -30,6 +30,9 @@ for (const file of files) {
   const rel = path.relative(process.cwd(), file).replace(/\\/g, '/');
   const isSprite = rel.startsWith('public/assets/sprites/');
   const isPortrait = rel.startsWith('public/assets/portraits/');
+  const isCutscene = rel.startsWith('public/assets/cutscenes/');
+  const isKeepsake = rel.startsWith('public/assets/keepsakes/');
+  const isGiftOrPhoto = isKeepsake && /^(?:gift|photo)_\d+\.webp$/.test(path.basename(rel));
   const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 
   if (info.width <= 0 || info.height <= 0) {
@@ -38,8 +41,16 @@ for (const file of files) {
     continue;
   }
 
-  if (isPortrait && (info.width !== 64 || info.height !== 64)) {
-    console.error(`ERROR: Portrait ${rel} is ${info.width}x${info.height} (expected strictly 64x64)`);
+  if (isPortrait && (info.width !== 256 || info.height !== 256)) {
+    console.error(`ERROR: Portrait ${rel} is ${info.width}x${info.height} (expected strictly 256x256)`);
+    errors++;
+  }
+  if (isCutscene && (info.width !== 270 || info.height !== 480)) {
+    console.error(`ERROR: Cutscene ${rel} is ${info.width}x${info.height} (expected 270x480)`);
+    errors++;
+  }
+  if (isGiftOrPhoto && (info.width !== 600 || info.height !== 400)) {
+    console.error(`ERROR: Keepsake ${rel} is ${info.width}x${info.height} (expected 600x400)`);
     errors++;
   }
 
@@ -52,19 +63,21 @@ for (const file of files) {
     if (isSprite && a !== 255) {
       dirtyAlpha++;
     }
-    colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+    if (isSprite || isCutscene) {
+      colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+    }
   }
 
   if (dirtyAlpha > 0) {
     console.error(`ERROR: ${rel} has ${dirtyAlpha} semi-transparent sprite pixels (expected binary alpha 0/255)`);
     errors++;
   }
-  if (colors.size > 256) {
-    console.error(`ERROR: ${rel} has ${colors.size} unique colors (max 256 indexed HD pixel art)`);
+  if ((isSprite || isCutscene) && colors.size > 256) {
+    console.error(`ERROR: ${rel} has ${colors.size} unique colors (max 256 indexed pixel art)`);
     errors++;
   }
 
-  console.log(`✓ ${rel} (${info.width}x${info.height}, ${colors.size} colors)`);
+  console.log(`✓ ${rel} (${info.width}x${info.height}${(isSprite || isCutscene) ? `, ${colors.size} colors` : ', full-color lossless'})`);
 }
 
 if (errors > 0) {
@@ -72,4 +85,4 @@ if (errors > 0) {
   process.exit(1);
 }
 
-console.log(`✓ All ${files.length} WebP HD pixel-art assets verified (<= 256 indexed colors, binary sprite alpha, 64x64 portraits)`);
+console.log(`✓ All ${files.length} WebP assets verified (256x256 portraits & 600x400 keepsakes full-color lossless; sprites/cutscenes <= 256 colors)`);

@@ -264,8 +264,8 @@ function obj(id, name, type, tileX, tileY, props = {}) {
     obj(7, 'gandalf_npc', 'npc', 16, 11, { sprite: 'gandalf', knot: 'z_lotr_gandalf', icon: 'star' }),
     obj(8, 'fogos_gandalf', 'prop', 19, 11, { sprite: 'firework_crate', knot: 'z_lotr_fogos', icon: 'star' }),
     obj(9, 'aragorn_npc', 'npc', 21, 15, { sprite: 'aragorn', knot: 'z_lotr_aragorn', icon: 'lab' }),
-    obj(10, 'legolas_npc', 'npc', 22, 18, { sprite: 'legolas', knot: 'z_lotr_legolas_gimli', icon: 'chat' }),
-    obj(11, 'gimli_npc', 'npc', 24, 18, { sprite: 'gimli', knot: 'z_lotr_legolas_gimli', icon: 'chat' }),
+    obj(10, 'legolas_npc', 'npc', 22, 18, { sprite: 'legolas', knot: 'z_lotr_legolas', icon: 'chat' }),
+    obj(11, 'gimli_npc', 'npc', 24, 18, { sprite: 'gimli', knot: 'z_lotr_gimli', icon: 'chat' }),
     obj(12, 'lagartixa_lotr', 'prop', 24, 27, { sprite: 'tripod_foto', knot: 'z_lotr_lagartixa', icon: 'camera' }),
     obj(13, 'to_zona5', 'portal', 16, 1, { targetZone: 'zona5', knot: 'zona5_entrada', gateVar: 'lotr_fellowship_sealed' }),
   ]);

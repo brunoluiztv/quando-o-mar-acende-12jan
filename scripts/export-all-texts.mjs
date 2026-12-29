@@ -51,7 +51,8 @@ function read(rel) {
 function stripInlineTags(text) {
   return text
     .replace(/<\/?(?:shake|wave|calm|gold|cyan)>/g, '')
-    .replace(/\s+#.*$/, '')
+    .replace(/#[a-zA-Z_][a-zA-Z0-9_]*(?::[^\s#]+)?/g, '')
+    .replace(/\s{2,}/g, ' ')
     .trim();
 }
 
@@ -115,10 +116,13 @@ function buildSection1() {
   const mapDir = path.join(ROOT, 'content', 'maps');
   for (const file of fs.readdirSync(mapDir).filter((f) => f.endsWith('.json')).sort()) {
     const mJson = JSON.parse(fs.readFileSync(path.join(mapDir, file), 'utf8'));
-    lines.push(`\n[${file}] ${mJson.title || mJson.id} (BGM: ${mJson.bgm})`);
-    const objs = (mJson.objects || []).filter((o) => o.label || o.knot);
+    const mapProps = Object.fromEntries((mJson.properties || []).map((p) => [p.name, p.value]));
+    lines.push(`\n[${file}] ${mapProps.title || mapProps.zoneId || file} (BGM: ${mapProps.bgm || 'none'})`);
+    const objLayer = (mJson.layers || []).find((l) => l.name === 'objects');
+    const objs = (objLayer?.objects || []).filter((o) => o.type !== 'spawn');
     for (const o of objs) {
-      const parts = [o.type, o.label ? `"${o.label}"` : null, o.knot ? `knot:${o.knot}` : null].filter(Boolean);
+      const op = Object.fromEntries((o.properties || []).map((p) => [p.name, p.value]));
+      const parts = [o.type, o.name ? `"${o.name}"` : null, op.knot ? `knot:${op.knot}` : null].filter(Boolean);
       lines.push(`  - ${parts.join(' | ')}`);
     }
   }
@@ -188,7 +192,7 @@ function buildSection2() {
       continue;
     }
 
-    if (line.startsWith('{') || line === '}') continue;
+    if (line.startsWith('{') || line === '}' || line.startsWith('- else')) continue;
 
     const clean = stripInlineTags(line);
     if (!clean) continue;

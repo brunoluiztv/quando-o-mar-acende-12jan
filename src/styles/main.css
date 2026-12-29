@@ -408,8 +408,6 @@ body {
 .dlg-portrait {
   width: 64px;
   height: 64px;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
   border: 2px solid var(--border);
   flex-shrink: 0;
 }
@@ -613,7 +611,6 @@ body {
   height: auto;
   border-radius: 4px;
   border: 1px solid var(--border);
-  image-rendering: pixelated;
 }
 
 .keepsake-card p {
@@ -831,7 +828,6 @@ body {
 .dex-portrait {
   width: 44px;
   height: 44px;
-  image-rendering: pixelated;
   border: 1px solid #c0cbdc;
   border-radius: 4px;
   flex-shrink: 0;
@@ -901,7 +897,6 @@ body {
   width: 100%;
   height: auto;
   display: block;
-  image-rendering: pixelated;
 }
 
 /* Overworld Touch Controls */
