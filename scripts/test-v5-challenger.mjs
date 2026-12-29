@@ -141,7 +141,9 @@ check('All 6 guitarHero beatmaps in tracks.json have valid timestamps and lanes 
 });
 
 await checkAsync('nathalia_idle_down keeps face/mouth pixel-locked across idle cycle', async () => {
-  const atlas = readJson('src/generated/characters_atlas.json').frames;
+  const atlasMeta = readJson('src/generated/characters_atlas.json');
+  const atlas = atlasMeta.frames;
+  const scale = atlasMeta.scale || 1;
   const frames = atlas.nathalia_idle_down;
   assert(frames && frames.length === 4, 'nathalia_idle_down must have 4 frames');
   const { data, info } = await sharp('public/assets/sprites/characters_atlas.webp')
@@ -150,7 +152,7 @@ await checkAsync('nathalia_idle_down keeps face/mouth pixel-locked across idle c
     .toBuffer({ resolveWithObject: true });
   const W = info.width;
   for (const fIdx of [1, 3]) {
-    for (let y = 0; y < 28; y++) {
+    for (let y = 0; y < 28 * scale; y++) {
       for (let x = 0; x < frames[0].w; x++) {
         const i0 = ((frames[0].y + y) * W + (frames[0].x + x)) * 4;
         const ik = ((frames[fIdx].y + y) * W + (frames[fIdx].x + x)) * 4;
@@ -161,8 +163,8 @@ await checkAsync('nathalia_idle_down keeps face/mouth pixel-locked across idle c
       }
     }
   }
-  // Frame 2 (blink) must not alter mouth/chin (y=20..27)
-  for (let y = 20; y < 28; y++) {
+  // Frame 2 (blink) must not alter mouth/chin (y=20..27 * scale)
+  for (let y = 20 * scale; y < 28 * scale; y++) {
     for (let x = 0; x < frames[0].w; x++) {
       const i0 = ((frames[0].y + y) * W + (frames[0].x + x)) * 4;
       const i2 = ((frames[2].y + y) * W + (frames[2].x + x)) * 4;

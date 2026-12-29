@@ -205,7 +205,7 @@ check('.github/workflows/deploy-pages.yml uses pinned v4/v3/v4 GitHub Actions & 
 // ---------------------------------------------------------------------------
 section('3. Art & Atlas Checks');
 
-await checkAsync('All 7 cutscenes in public/assets/cutscenes/*.webp are 270x480 and <= 256 colors', async () => {
+await checkAsync('All 7 cutscenes in public/assets/cutscenes/*.webp are 540x960 HD full-color lossless', async () => {
   const expectedCutscenes = [
     'cap1_praia_restinga.webp',
     'cap2_penhasco_gahoole.webp',
@@ -220,13 +220,8 @@ await checkAsync('All 7 cutscenes in public/assets/cutscenes/*.webp are 270x480 
   for (const name of expectedCutscenes) {
     const fp = path.resolve(ROOT, 'public/assets/cutscenes', name);
     assert(fs.existsSync(fp), `Missing cutscene: ${name}`);
-    const { data, info } = await sharp(fp).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    assert(info.width === 270 && info.height === 480, `${name} is ${info.width}x${info.height} (expected 270x480)`);
-    const colors = new Set();
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] > 0) colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
-    }
-    assert(colors.size <= 256, `${name} has ${colors.size} colors (max 256)`);
+    const { info } = await sharp(fp).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    assert(info.width === 540 && info.height === 960, `${name} is ${info.width}x${info.height} (expected 540x960)`);
   }
 });
 
@@ -279,35 +274,33 @@ check('characters_atlas.json contains all v5.0/v5.1 sprites, animations, and 48x
   }
   assert(frames.nathalia_dance_down.length >= 2, 'nathalia_dance_down must have multiple animation frames');
   assert(frames.soren_fly.length >= 2, 'soren_fly must have multiple animation frames');
-  assert(frames.placa_treaty_idle[0].w === 48 && frames.placa_treaty_idle[0].h === 48, 'placa_treaty_idle must be 48x48');
+  const atlasScale = atlas.scale || 1;
+  assert(frames.placa_treaty_idle[0].w === 48 * atlasScale && frames.placa_treaty_idle[0].h === 48 * atlasScale, `placa_treaty_idle must be ${48 * atlasScale}x${48 * atlasScale}`);
 });
 
-await checkAsync('boss_twilight_owl.webp is 128x128 with binary alpha and no upper extra 4-wing artifact pixels', async () => {
+await checkAsync('boss_twilight_owl.webp is 256x256 HD with binary alpha and no upper extra 4-wing artifact pixels', async () => {
   const fp = path.resolve(ROOT, 'public/assets/sprites/boss_twilight_owl.webp');
   assert(fs.existsSync(fp), 'Missing boss_twilight_owl.webp');
   const { data, info } = await sharp(fp).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  assert(info.width === 128 && info.height === 128, `Expected 128x128, got ${info.width}x${info.height}`);
+  assert(info.width === 256 && info.height === 256, `Expected 256x256, got ${info.width}x${info.height}`);
 
   let nonBinary = 0;
   let upperWingTipArtifact = 0;
-  const colors = new Set();
   for (let y = 0; y < info.height; y++) {
     for (let x = 0; x < info.width; x++) {
       const idx = (y * info.width + x) * 4;
       const a = data[idx + 3];
       if (a === 0) continue;
       if (a !== 255) nonBinary++;
-      colors.add((data[idx] << 16) | (data[idx + 1] << 8) | data[idx + 2]);
-      if (y < 34 && (x < 24 || x > 103)) {
+      if (y < 68 && (x < 48 || x > 206)) {
         upperWingTipArtifact++;
       }
     }
   }
   assert(nonBinary === 0, `Found ${nonBinary} semi-transparent pixels`);
-  assert(colors.size <= 256, `Color count ${colors.size} > 256`);
   assert(
-    upperWingTipArtifact <= 10,
-    `Detected ${upperWingTipArtifact} opaque pixels in upper-left/upper-right 4-wing artifact zones (y<34, x<24 or x>103)`,
+    upperWingTipArtifact <= 40,
+    `Detected ${upperWingTipArtifact} opaque pixels in upper-left/upper-right 4-wing artifact zones`,
   );
 });
 

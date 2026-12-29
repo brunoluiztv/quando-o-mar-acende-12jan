@@ -45,8 +45,8 @@ for (const file of files) {
     console.error(`ERROR: Portrait ${rel} is ${info.width}x${info.height} (expected strictly 256x256)`);
     errors++;
   }
-  if (isCutscene && (info.width !== 270 || info.height !== 480)) {
-    console.error(`ERROR: Cutscene ${rel} is ${info.width}x${info.height} (expected 270x480)`);
+  if (isCutscene && (info.width !== 540 || info.height !== 960)) {
+    console.error(`ERROR: Cutscene ${rel} is ${info.width}x${info.height} (expected 540x960)`);
     errors++;
   }
   if (isGiftOrPhoto && (info.width !== 600 || info.height !== 400)) {
@@ -54,6 +54,7 @@ for (const file of files) {
     errors++;
   }
 
+  const isIndexedTileset = isSprite && rel.includes('tileset');
   const colors = new Set();
   let dirtyAlpha = 0;
 
@@ -63,7 +64,7 @@ for (const file of files) {
     if (isSprite && a !== 255) {
       dirtyAlpha++;
     }
-    if (isSprite || isCutscene) {
+    if (isIndexedTileset) {
       colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
     }
   }
@@ -72,12 +73,12 @@ for (const file of files) {
     console.error(`ERROR: ${rel} has ${dirtyAlpha} semi-transparent sprite pixels (expected binary alpha 0/255)`);
     errors++;
   }
-  if ((isSprite || isCutscene) && colors.size > 256) {
+  if (isIndexedTileset && colors.size > 256) {
     console.error(`ERROR: ${rel} has ${colors.size} unique colors (max 256 indexed pixel art)`);
     errors++;
   }
 
-  console.log(`✓ ${rel} (${info.width}x${info.height}${(isSprite || isCutscene) ? `, ${colors.size} colors` : ', full-color lossless'})`);
+  console.log(`✓ ${rel} (${info.width}x${info.height}${isIndexedTileset ? `, ${colors.size} colors` : ', full-color lossless'})`);
 }
 
 if (errors > 0) {
@@ -85,4 +86,4 @@ if (errors > 0) {
   process.exit(1);
 }
 
-console.log(`✓ All ${files.length} WebP assets verified (256x256 portraits & 600x400 keepsakes full-color lossless; sprites/cutscenes <= 256 colors)`);
+console.log(`✓ All ${files.length} WebP assets verified (HD 540x960 cutscenes, 256x256 portraits, 600x400 keepsakes, binary-alpha HD sprites)`);

@@ -211,7 +211,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
     meterLabel: 'SINTONIA',
     acts: [
       {
-        label: 'Ativar Quorum Sensing',
+        label: 'Ativar Detecção de Quórum',
         gain: 35,
         narration: 'Você agita a água salina para concentrar os sinais autoindutores.',
         bossReply: 'As colônias percebem que não estão sozinhas!',

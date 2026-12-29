@@ -12,6 +12,7 @@ const atlasImg = new Image();
 atlasImg.src = 'assets/sprites/characters_atlas.webp';
 
 const FRAMES = atlasMeta.frames as Record<string, AtlasFrame[]>;
+const ATLAS_SCALE = (atlasMeta as { scale?: number }).scale || 1;
 
 const FALLBACK_KEYS: Record<string, string> = {
   soren_fly: 'soren_idle',
@@ -64,8 +65,8 @@ export function drawOverworldCharacter(
 
   const list = FRAMES[key] || FRAMES.prop_generic_idle;
   const f = list[frameIdx % list.length];
-  const drawW = f.w;
-  const drawH = f.h;
+  const drawW = f.w / ATLAS_SCALE;
+  const drawH = f.h / ATLAS_SCALE;
   const drawX = px - Math.floor((drawW - 16) / 2);
   const drawY = py - (drawH - 16);
 

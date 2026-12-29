@@ -118,7 +118,7 @@ const DEX_ENTRIES: DexEntry[] = [
     ballBot: '#8b9bb4',
     ballCore: '#2ce8f5',
     portrait: 'assets/portraits/edward_treaty.webp',
-    desc: 'Respeita a Linha do Tratado, mantém a pose sob filtro azul-esverdeado e perde o argumento quando o Jacob vira lobo fofo.',
+    desc: 'Respeita a Linha do Tratado, mantém a pose sob a neblina cinza de Forks e perde o argumento quando o Jacob vira lobo fofo.',
   },
   {
     id: 'alice',

@@ -66,15 +66,51 @@ if (/\bReset\s+Zoom\b/i.test(storyCombined)) {
   console.error('ERROR: Untranslated "Reset Zoom" found in story/carta!');
   process.exit(1);
 }
+if (/quorum\s+sensing/i.test(combined)) {
+  console.error('ERROR: Untranslated "quorum sensing" found! Use "detecção de quórum".');
+  process.exit(1);
+}
+if (/filtro\s+azul/i.test(combined)) {
+  console.error('ERROR: Prohibited photo-filter phrase "filtro azul..." found!');
+  process.exit(1);
+}
+if (/\bloca\b/i.test(inkText)) {
+  console.error('ERROR: Unfriendly slang "loca" found in main.ink!');
+  process.exit(1);
+}
 
 let errors = 0;
+let pendingSpeaker = null;
+let lastDialogueSpeaker = null;
 const lines = inkText.split(/\r?\n/);
 lines.forEach((line, idx) => {
   const trimmed = line.trim();
   if (!trimmed || trimmed.startsWith('===') || trimmed.startsWith('VAR ') || trimmed.startsWith('~') || trimmed.startsWith('->') || trimmed.startsWith('//') || trimmed.startsWith('{') || trimmed.startsWith('}') || trimmed.startsWith('- else')) {
+    if (trimmed.startsWith('===') || trimmed.startsWith('{') || trimmed.startsWith('}') || trimmed.startsWith('- else') || trimmed.startsWith('->')) {
+      pendingSpeaker = null;
+      lastDialogueSpeaker = null;
+    }
     return;
   }
-  if (trimmed.startsWith('+') || trimmed.startsWith('#')) return;
+  if (trimmed.startsWith('+')) {
+    pendingSpeaker = null;
+    lastDialogueSpeaker = null;
+    return;
+  }
+  const spMatch = trimmed.match(/#speaker:([a-z0-9_]+)/);
+  if (trimmed.startsWith('#')) {
+    if (spMatch) pendingSpeaker = spMatch[1];
+    return;
+  }
+
+  // Dialogue text line: check if it inherits from a non-narrador previous line without an explicit #speaker tag
+  const explicitSpeaker = spMatch ? spMatch[1] : pendingSpeaker;
+  if (!explicitSpeaker && lastDialogueSpeaker && lastDialogueSpeaker !== 'narrador') {
+    console.error(`Line ${idx + 1} continues ${lastDialogueSpeaker}'s speech without #speaker:... tag (would fall back to Narrador!): ${trimmed}`);
+    errors++;
+  }
+  lastDialogueSpeaker = explicitSpeaker || 'narrador';
+  pendingSpeaker = null;
 
   // Strip inline formatting tags <shake>, </shake>, <wave>, <calm>, <gold>, <cyan> and #tags
   const clean = trimmed

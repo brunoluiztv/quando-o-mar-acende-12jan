@@ -21,9 +21,12 @@ import { StageMode } from './minigames/types';
 const STORAGE_KEY = 'quando_o_mar_acende_12jan_v5_1';
 const VIEW_W = 270;
 const VIEW_H = 480;
+const RENDER_SCALE = 3;
 
 const gameStage = document.getElementById('game-stage')!;
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
+canvas.width = VIEW_W * RENDER_SCALE;
+canvas.height = VIEW_H * RENDER_SCALE;
 const ctx = canvas.getContext('2d')!;
 const hudZone = document.getElementById('hud-zone')!;
 const hudObjective = document.getElementById('hud-objective')!;
@@ -815,7 +818,8 @@ function loop(now: number): void {
     }
   }
 
-  // Render 270x480 pixel-perfect
+  // Render HiDPI 3x (810x1440 backing, 270x480 logical)
+  ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = ENDESGA32.bg;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);

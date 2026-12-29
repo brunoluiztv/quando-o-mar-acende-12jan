@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
+import { scale2xBuf } from './lib/soren-sprites.mjs';
 
 const GEN_DIR = 'assets-raw/generated';
 const MANIFEST_PATH = 'assets-raw/nano-banana-manifest.json';
@@ -526,7 +527,11 @@ async function sliceGridFullColor(srcPath, cols, rows, names, outDir, targetW, t
 
       const snapped = resampleNearestCenter(data, info.width, info.height, w, h, { fit: cellOpts.fit || 'cover' });
       const finalOpts = cellOpts.floodBeforeResample ? { ...cellOpts, floodBg: null } : cellOpts;
-      await toIndexedWebp(snapped, w, h, path.join(cellOutDir, `${name}.webp`), finalOpts);
+      if (cellOpts.indexed) {
+        await toIndexedWebp(snapped, w, h, path.join(cellOutDir, `${name}.webp`), finalOpts);
+      } else {
+        await toFullColorLosslessWebp(snapped, w, h, path.join(cellOutDir, `${name}.webp`), finalOpts);
+      }
     }
   }
 }
@@ -1330,10 +1335,12 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
     cleanExteriorOutline,
   };
 
+  const ATLAS_SCALE = 2;
+
   // Optional M2 Nathália custom processor
   const customNath = await tryCustomNathaliaModule(helperCtx);
   const { buildSorenFlyRow } = await import('./lib/soren-sprites.mjs');
-  const customSorenFly = await buildSorenFlyRow(helperCtx);
+  const customSorenFly = await buildSorenFlyRow({ ...helperCtx, atlasScale: ATLAS_SCALE });
 
   let nathRows;
   if (customNath && customNath.rows) {
@@ -1372,6 +1379,46 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
     ];
   }
 
+  if (ATLAS_SCALE === 2) {
+    nathRows = nathRows.map((nr) => {
+      if (nr.direct) {
+        const scaledFrames = nr.frames.map((f) => scale2xBuf(f, nr.w, nr.h));
+        if (nr.key === 'nathalia_idle_down' && scaledFrames.length >= 4) {
+          // Keep mouth/chin (y >= 40) pixel-locked to frame 0 across blink frame 2
+          const sw = nr.w * 2;
+          for (let y = 40; y < 56; y++) {
+            for (let x = 0; x < sw; x++) {
+              const p = (y * sw + x) * 4;
+              scaledFrames[2][p] = scaledFrames[0][p];
+              scaledFrames[2][p + 1] = scaledFrames[0][p + 1];
+              scaledFrames[2][p + 2] = scaledFrames[0][p + 2];
+              scaledFrames[2][p + 3] = scaledFrames[0][p + 3];
+            }
+          }
+        }
+        return {
+          ...nr,
+          w: nr.w * 2,
+          h: nr.h * 2,
+          frames: scaledFrames,
+        };
+      }
+      const f4 = [];
+      for (let f = 0; f < 4; f++) {
+        const tmp = new Uint8Array(nr.w * nr.h * 4);
+        blitAnimatedFrame(tmp, nr.w, 0, 0, nr.frames[0], nr.w, nr.h, f, false);
+        f4.push(scale2xBuf(tmp, nr.w, nr.h));
+      }
+      return {
+        ...nr,
+        w: nr.w * 2,
+        h: nr.h * 2,
+        frames: f4,
+        direct: true,
+      };
+    });
+  }
+
   const defaultOw1Slots = [
     'bruno_idle', 'bella_idle', 'edward_idle', 'jacob_idle',
     'alice_idle', 'charlie_idle', 'emily_kokal_idle', 'jenny_lee_idle',
@@ -1401,8 +1448,8 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
         const key = typeof slot === 'string' ? slot : slot.key || slot.name;
         if (!key) continue;
         const isCreature = typeof slot === 'object' && slot.w ? slot.w <= 36 : CREATURE_KEYS.has(key);
-        const w = (typeof slot === 'object' && slot.w) || (isCreature ? 36 : 40);
-        const h = (typeof slot === 'object' && slot.h) || (isCreature ? 36 : 52);
+        const w = ((typeof slot === 'object' && slot.w) || (isCreature ? 36 : 40)) * ATLAS_SCALE;
+        const h = ((typeof slot === 'object' && slot.h) || (isCreature ? 36 : 52)) * ATLAS_SCALE;
         extractedEntries.push({ key, sheetPath, cols, rows, c, r, w, h });
       }
     }
@@ -1443,8 +1490,8 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
         rows: bRows,
         c: sc,
         r: sr,
-        w: 36,
-        h: 36,
+        w: 36 * ATLAS_SCALE,
+        h: 36 * ATLAS_SCALE,
       });
     }
   }
@@ -1485,7 +1532,7 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
     }
   }
 
-  const atlasW = 192; // 4 * 48px to fit vitral_klein_idle (48x48) cleanly
+  const atlasW = 192 * ATLAS_SCALE; // 4 * 96px at 2x HD to fit vitral_klein_idle (96x96) cleanly
   const rowsMeta = [];
   let totalH = 0;
   const pushRow = (key, w, h) => {
@@ -1496,7 +1543,7 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
   for (const nr of nathRows) pushRow(nr.key, nr.w, nr.h);
   if (customSorenFly) pushRow(customSorenFly.key, customSorenFly.w, customSorenFly.h);
   for (const [k, items] of byKey.entries()) pushRow(k, items[0].w, items[0].h);
-  for (const pe of propEntries) pushRow(`${pe.kind}_idle`, pe.w, pe.h);
+  for (const pe of propEntries) pushRow(`${pe.kind}_idle`, pe.w * ATLAS_SCALE, pe.h * ATLAS_SCALE);
 
   const atlasBuf = new Uint8Array(atlasW * totalH * 4);
   const frames = {};
@@ -1551,26 +1598,42 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
     if (propsPath && pe.c >= 0) {
       const baseProp = await extractPropCell(propsPath, propCols, propRows, pe.c, pe.r, pe.w, pe.h);
       for (let f = 0; f < 4; f++) {
-        const fx = f * pe.w;
+        const fx = f * row.w;
         const animBuf = animatePropFrame(baseProp, pe.w, pe.h, pe.kind, f);
-        blitDirectFrame(atlasBuf, atlasW, fx, row.y, animBuf, pe.w, pe.h);
-        frames[row.key].push({ x: fx, y: row.y, w: pe.w, h: pe.h });
+        const outBuf = ATLAS_SCALE === 2 ? scale2xBuf(animBuf, pe.w, pe.h) : animBuf;
+        blitDirectFrame(atlasBuf, atlasW, fx, row.y, outBuf, row.w, row.h);
+        frames[row.key].push({ x: fx, y: row.y, w: row.w, h: row.h });
       }
     } else {
-      drawPropRow(atlasBuf, atlasW, row.y, pe.kind);
+      const tmpW = 128;
+      const tmpBuf = new Uint8Array(tmpW * 32 * 4);
+      drawPropRow(tmpBuf, tmpW, 0, pe.kind);
       for (let f = 0; f < 4; f++) {
-        frames[row.key].push({ x: f * 32, y: row.y, w: 32, h: 32 });
+        const fx = f * row.w;
+        const cell = new Uint8Array(32 * 32 * 4);
+        for (let y = 0; y < 32; y++) {
+          for (let x = 0; x < 32; x++) {
+            const si = (y * tmpW + (f * 32 + x)) * 4;
+            const di = (y * 32 + x) * 4;
+            cell[di] = tmpBuf[si]; cell[di + 1] = tmpBuf[si + 1]; cell[di + 2] = tmpBuf[si + 2]; cell[di + 3] = tmpBuf[si + 3];
+          }
+        }
+        const outBuf = ATLAS_SCALE === 2 ? scale2xBuf(cell, 32, 32) : cell;
+        blitDirectFrame(atlasBuf, atlasW, fx, row.y, outBuf, row.w, row.h);
+        frames[row.key].push({ x: fx, y: row.y, w: row.w, h: row.h });
       }
     }
   }
 
-  await toIndexedWebp(atlasBuf, atlasW, totalH, 'public/assets/sprites/characters_atlas.webp', {
+  await toFullColorLosslessWebp(atlasBuf, atlasW, totalH, 'public/assets/sprites/characters_atlas.webp', {
     binaryAlpha: true,
-    anchorStrength: 0.4,
   });
   fs.mkdirSync('src/generated', { recursive: true });
-  fs.writeFileSync('src/generated/characters_atlas.json', JSON.stringify({ width: atlasW, height: totalH, frames }, null, 2));
-  console.log(`✓ Built Nano Banana animated characters_atlas.webp (${atlasW}x${totalH}, ${rowsMeta.length} rows)`);
+  fs.writeFileSync(
+    'src/generated/characters_atlas.json',
+    JSON.stringify({ width: atlasW, height: totalH, scale: ATLAS_SCALE, frames }, null, 2),
+  );
+  console.log(`✓ Built HD ${ATLAS_SCALE}x animated characters_atlas.webp (${atlasW}x${totalH}, ${rowsMeta.length} rows)`);
 }
 
 async function buildFromManifest() {
@@ -1590,7 +1653,7 @@ async function buildFromManifest() {
     throw new Error(`STRICT MANIFEST CHECK FAILED — missing ${missing.length} Nano Banana sheet(s) in ${GEN_DIR}/:\n  - ${missing.join('\n  - ')}`);
   }
 
-  // 1. 7 Cutscenes (9:16 vertical 270x480)
+  // 1. 7 Cutscenes (9:16 vertical 540x960 HD full-color lossless)
   const cutsceneDefaults = [
     'cap1_praia_restinga',
     'cap2_penhasco_gahoole',
@@ -1600,12 +1663,21 @@ async function buildFromManifest() {
     'cap5_verona_sacada',
     'cap6_pier_12jan',
   ];
+  const hdLotrArtifact = 'C:/Users/ResTIC55/.gemini/antigravity/brain/640f35b3-9f28-4a93-899a-780855b89220/cap_lotr_terra_media_1798511038472.jpg';
   for (const name of cutsceneDefaults) {
     const entry = byKey.get(name);
-    const srcPath = resolveGeneratedFile(entryFile(entry, name), { required: true });
-    await processSingleImage(srcPath, 270, 480, `public/assets/cutscenes/${name}.webp`, {
-      anchorStrength: 0.3,
-    });
+    const srcPath =
+      name === 'cap_lotr_terra_media' && fs.existsSync(hdLotrArtifact)
+        ? hdLotrArtifact
+        : resolveGeneratedFile(entryFile(entry, name), { required: true });
+    const { data, info } = await sharp(srcPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    if (info.width === 270 && info.height === 480) {
+      const up = scale2xBuf(new Uint8Array(data), 270, 480);
+      await toFullColorLosslessWebp(up, 540, 960, `public/assets/cutscenes/${name}.webp`);
+    } else {
+      const resized = await sharp(srcPath).resize(540, 960, { fit: 'cover' }).ensureAlpha().raw().toBuffer();
+      await toFullColorLosslessWebp(resized, 540, 960, `public/assets/cutscenes/${name}.webp`);
+    }
   }
 
   // 2. 3 Portrait 4x4 sheets -> 256x256 full-color lossless WebP
@@ -1711,25 +1783,24 @@ async function buildFromManifest() {
     if (idx < 5 || name.startsWith('boss_')) return slot;
     return null;
   });
-  await sliceGridPixel(
+  await sliceGridFullColor(
     bossSrc,
     bossEntry?.cols || 3,
     bossEntry?.rows || 3,
     bossSlots,
     'public/assets/sprites',
-    128,
-    128,
+    256,
+    256,
     {
       binaryAlpha: true,
       floodBeforeResample: true,
       floodBg: { mode: 'auto' },
       outlineCleanup: true,
       restoreOutline: true,
-      anchorStrength: 0.38,
     },
   );
 
-  // Assemble remaining 4 cells (5..8) of bosses_and_title_grid into public/assets/sprites/title_desk_sheet.webp (256x256, 2x2 of 128x128)
+  // Assemble remaining 4 cells (5..8) of bosses_and_title_grid into public/assets/sprites/title_desk_sheet.webp (512x512, 2x2 of 256x256 HD)
   const bossMeta = await sharp(bossSrc).metadata();
   const bCols = bossEntry?.cols || 3;
   const bRows = bossEntry?.rows || 3;
@@ -1737,8 +1808,8 @@ async function buildFromManifest() {
   const bCellH = Math.floor(bossMeta.height / bRows);
   const bTrimX = Math.floor(bCellW * 0.03);
   const bTrimY = Math.floor(bCellH * 0.03);
-  const titleSheetW = 256;
-  const titleSheetH = 256;
+  const titleSheetW = 512;
+  const titleSheetH = 512;
   const titleSheetBuf = new Uint8Array(titleSheetW * titleSheetH * 4);
   const titleFrames = [];
 
@@ -1762,18 +1833,17 @@ async function buildFromManifest() {
     if (bgMode === 'green') removeExteriorBgFloodFill(data, info.width, info.height, isChromaGreen, true);
     else if (bgMode === 'navy') removeExteriorBgFloodFill(data, info.width, info.height, isDarkNavyBg, false);
 
-    const snapped = resampleNearestCenter(data, info.width, info.height, 128, 128, { fit: 'contain' });
-    cleanExteriorOutline(snapped, 128, 128, { restoreOutline: bgMode === 'navy' });
+    const snapped = resampleNearestCenter(data, info.width, info.height, 256, 256, { fit: 'contain' });
+    cleanExteriorOutline(snapped, 256, 256, { restoreOutline: bgMode === 'navy' });
 
-    const destX = (i % 2) * 128;
-    const destY = Math.floor(i / 2) * 128;
-    blitDirectFrame(titleSheetBuf, titleSheetW, destX, destY, snapped, 128, 128);
-    titleFrames.push({ x: destX, y: destY, w: 128, h: 128 });
+    const destX = (i % 2) * 256;
+    const destY = Math.floor(i / 2) * 256;
+    blitDirectFrame(titleSheetBuf, titleSheetW, destX, destY, snapped, 256, 256);
+    titleFrames.push({ x: destX, y: destY, w: 256, h: 256 });
   }
 
-  await toIndexedWebp(titleSheetBuf, titleSheetW, titleSheetH, 'public/assets/sprites/title_desk_sheet.webp', {
+  await toFullColorLosslessWebp(titleSheetBuf, titleSheetW, titleSheetH, 'public/assets/sprites/title_desk_sheet.webp', {
     binaryAlpha: true,
-    anchorStrength: 0.36,
   });
   fs.mkdirSync('src/generated', { recursive: true });
   fs.writeFileSync(

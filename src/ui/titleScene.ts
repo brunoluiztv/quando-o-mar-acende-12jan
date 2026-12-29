@@ -9,9 +9,11 @@ interface AtlasFrame {
 }
 
 const ATLAS_FRAMES = atlasMeta.frames as Record<string, AtlasFrame[]>;
+const ATLAS_SCALE = (atlasMeta as { scale?: number }).scale || 1;
 
 const VIEW_W = 270;
 const VIEW_H = 480;
+const RENDER_SCALE = 3;
 const SAFE_LEFT = 28;
 const SAFE_RIGHT = 242;
 
@@ -124,6 +126,10 @@ export class TitleScene {
 
   constructor(canvasId = 'title-canvas') {
     this.canvas = document.getElementById(canvasId) as HTMLCanvasElement | null;
+    if (this.canvas) {
+      this.canvas.width = VIEW_W * RENDER_SCALE;
+      this.canvas.height = VIEW_H * RENDER_SCALE;
+    }
     this.ctx = this.canvas?.getContext('2d') ?? null;
 
     this.deskImg.onload = () => {
@@ -245,8 +251,8 @@ export class TitleScene {
       f.h,
       Math.round(dx),
       Math.round(dy),
-      Math.round(f.w * scale),
-      Math.round(f.h * scale),
+      Math.round((f.w / ATLAS_SCALE) * scale),
+      Math.round((f.h / ATLAS_SCALE) * scale),
     );
     return true;
   }
@@ -304,7 +310,18 @@ export class TitleScene {
           // Soren owl from title_desk_sheet (128,128) or characters_atlas soren_idle + silver helmet glint
           let drew = false;
           if (this.deskReady && this.deskImg.complete && this.deskImg.naturalWidth >= 256) {
-            ctx.drawImage(this.deskImg, 128, 128, 128, 128, cx - 18, cy - 17, 36, 36);
+            const deskScale = this.deskImg.naturalWidth / 256;
+            ctx.drawImage(
+              this.deskImg,
+              128 * deskScale,
+              128 * deskScale,
+              128 * deskScale,
+              128 * deskScale,
+              cx - 18,
+              cy - 17,
+              36,
+              36,
+            );
             drew = true;
           } else {
             drew = this.drawAtlasSprite(ctx, 'soren_idle', cx - 18, cy - 17, t, 1);
@@ -504,6 +521,7 @@ export class TitleScene {
     const ctx = this.ctx;
     if (!ctx) return;
 
+    ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
     ctx.imageSmoothingEnabled = false;
     const elapsed = Math.max(0, now - this.startTime);
 
@@ -752,8 +770,9 @@ export class TitleScene {
     const typingPhase = Math.floor(elapsed / 210) % 2;
 
     if (this.deskReady && this.deskImg.complete && this.deskImg.naturalWidth >= 256) {
-      // 256x256 sheet: (0,0) Bruno pose 1, (128,0) Bruno pose 2.
+      // 256x256 (or 512x512 HD) sheet: (0,0) Bruno pose 1, (128,0) Bruno pose 2.
       // Crop cleanly at y=16..107 (right at the bottom of the laptop base) so there is no desk-on-desk rim.
+      const deskScale = this.deskImg.naturalWidth / 256;
       const sx = (typingPhase === 0 ? 0 : 128) + 6;
       const dx = 52;
       const dy = 259;
@@ -765,7 +784,7 @@ export class TitleScene {
       ctx.fillStyle = `rgba(44, 232, 245, ${glowAlpha})`;
       ctx.fillRect(102, 304, 48, 34);
 
-      ctx.drawImage(this.deskImg, sx, 16, 114, 91, dx, dy, dw, dh);
+      ctx.drawImage(this.deskImg, sx * deskScale, 16 * deskScale, 114 * deskScale, 91 * deskScale, dx, dy, dw, dh);
 
       // Subtle animated code sparks floating above the Nano Banana laptop screen
       const sparkStep = Math.floor(elapsed / 220);
@@ -920,13 +939,14 @@ export class TitleScene {
 
   private renderMollyOnDesk(ctx: CanvasRenderingContext2D, elapsed: number): void {
     if (this.deskReady && this.deskImg.complete && this.deskImg.naturalWidth >= 256) {
-      // 256x256 sheet: (0,128) Molly + ceramic mug + glowing cyan bottle.
+      // 256x256 (or 512x512 HD) sheet: (0,128) Molly + ceramic mug + glowing cyan bottle.
       // Crop y=30..97 (sy=158, sh=67) so Molly rests directly on the main desk without lower table legs.
+      const deskScale = this.deskImg.naturalWidth / 256;
       const dx = 150;
       const dy = 290;
       const dw = 88;
       const dh = 51;
-      ctx.drawImage(this.deskImg, 4, 158, 116, 67, dx, dy, dw, dh);
+      ctx.drawImage(this.deskImg, 4 * deskScale, 158 * deskScale, 116 * deskScale, 67 * deskScale, dx, dy, dw, dh);
 
       // Subtle animated steam wisps over Molly's Nano Banana mug (~x=159, y=318)
       const steamTick = Math.floor(elapsed / 260);
