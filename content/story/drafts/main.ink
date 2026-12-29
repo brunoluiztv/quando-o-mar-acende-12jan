@@ -1278,7 +1278,8 @@ Final feliz aprovado! Todo o elenco está te esperando no Píer Estrelado!
 Lanternas douradas iluminam o Grande Píer sobre o mar azul bioluminescente.
 Toda a turma espera ali — incluindo Bruno de moletom vermelho de gato e Molly de olhos amarelos enormes.
 #speaker:bruno #expr:emocionado #voice:bruno
-Nathália! Você chegou! Estava todo mundo segurando o fôlego esperando você!
+Finalmente chegou a aniversariante kkkkkk.
+Já tava com medo de tu ter bugado em alguma fase anterior ou perdido interesse por esse joguinho :P
 #speaker:molly #expr:curiosa #voice:molly
 <wave>Miau~!</wave>
 #fx:clear_cutscene
@@ -1288,42 +1289,43 @@ Nathália! Você chegou! Estava todo mundo segurando o fôlego esperando você!
 ~ talk_bruno += 1
 { not festa_liberada:
     #speaker:bruno #expr:sorrindo #voice:bruno
-    Você chegou, Nathália! A gente juntou essa turma inteira pra comemorar com você!
-    Aproxime-se da <gold>Mesa do Bolo</gold> no centro do píer quando estiver pronta!
+    Tem um bolo aqui perto te esperando, Nath, é só clicar nele quando tu quiser!
     -> END
 - else:
     #speaker:bruno #expr:sorrindo #voice:bruno
-    E aí, gostou do moletom de gato e do All Stars vermelho combinando com a noite?
+    Não sabia o que escolher do meu armário, então vim com moletom de gato e All Star vermelho. Curtiu?
     + [Chegar de fininho e dar susto: "BU!"]
         ~ bruno_scare_count += 1
         { bruno_scare_count == 1:
             #sfx:doom_chord #fx:portrait_jolt #speaker:bruno #expr:susto_pulo #voice:bruno
-            <shake>AI! CARAMBA, NATHÁLIA!</shake> Quase joguei os óculos dentro da bioluminescência!
+            <shake>AI! CARAMBA, NATHÁLIA! QUE SUSTO! FAZ ISSO NÃO!</shake>
             -> END
         - else:
             { bruno_scare_count == 2:
                 #sfx:metal_clink #speaker:bruno #expr:desconfiado #voice:bruno
-                De novo?! Agora eu já tava de olho no reflexo! Até a Molly te entregou!
+                AH?! Vou ficar cardíaco assim! Sorte que até a Molly te entregou olhando pra trás kkkkk.
                 -> END
             - else:
                 #sfx:menu #speaker:bruno #expr:rindo #voice:bruno
-                <shake>Haha, não cola mais</shake> — mas admito que você não desiste. <gold>FELIZ ANIVERSÁRIO!</gold>
+                kkkkkk, não vai funcionar mais — mas respeito a persistência. Bora comer um bolo de pixel? Nunca provei esse sabOUr antes.
                 -> END
             }
         }
     + [Fazer ataque de cosquinha!]
         #sfx:quorum_chime #fx:portrait_bounce #speaker:bruno #expr:rindo #voice:bruno
-        <shake>PARA! HAHAHA!</shake> Isso fere a Convenção de Genebra em pleno píer!
+        <shake>PARA! HAHAHA!</shake> Isso aí fere a Convenção de Genebra... eu acho!
         -> END
     + [Perguntar sobre as madrugadas programando com a Molly]
         #speaker:bruno #expr:rindo #voice:bruno
-        A Molly pisou no teclado três vezes e apagou código às 3h da manhã...
-        ...mas cada pixel dessa ilha foi feito pensando na tua risada.
+        A Molly pisou no teclado três vezes e apagou código meu às 3h da manhã...
+        #speaker:bruno #expr:sorrindo #voice:bruno
+        ...mas valeu cada bug só de imaginar tu rindo disso tudo.
         -> END
     + [Conversar de coração]
         #speaker:bruno #expr:emocionado #voice:bruno
-        <calm>Falando sério: ter você por perto deixa qualquer dia comum muito mais leve e inteligente.</calm>
-        Obrigado por existir do jeitinho que você é. Feliz aniversário, Nathália.
+        <calm>Falando sério agora: é muito divertido ser teu amigo, espero poder dar rolês contigo mais vezes.</calm>
+        Que sorte a minha ter a tua amizade! Com tantas referências aleatórias, pude criar esse joguinho e foi bem divertido o processo.
+        Enfim, feliz aniversário, Nathália!
         -> END
     + [Reabrir o Cartão de 12 de Janeiro]
         #screen:envelope_3d
@@ -1398,7 +1400,7 @@ Molly encara uma fita dourada com os olhos amarelos enormes, em modo caçadora d
     #speaker:soren #expr:sem_elmo #voice:soren
     <calm>Já que o tempo escorre pelas mãos, celebrar quem você é faz a noite inteira valer.</calm>
     #speaker:bruno #expr:emocionado #voice:bruno
-    <calm>Feliz aniversário, Nathália. Eu e a Molly guardamos este cartão para você.</calm>
+    <calm>Feliz aniversário, Nathália. Eu e a Molly deixamos esse cartão pra ti.</calm>
     #speaker:molly #expr:ronronando #voice:molly
     <wave>Prrrrr... miau.</wave>
     ~ festa_liberada = true
@@ -1406,7 +1408,8 @@ Molly encara uma fita dourada com os olhos amarelos enormes, em modo caçadora d
     -> END
 - else:
     #speaker:bruno #expr:sorrindo #voice:bruno
-    A <gold>Festa Livre</gold> está rolando! Abra os 7 presentes e toque no Palco Encore!
+    Agora a festa é toda tua, amiga! Tem 7 presentes no píer pra ti abrir.
+    Ah, as bandas e outros personagens também estão por aí pra tu interagir se quiser.
     -> END
 }
 
@@ -1574,7 +1577,7 @@ A gente fica tocando até o último presente ser aberto!
 #speaker:futuro_amigo #expr:sorrindo #voice:futuro_amigo
 Mal podemos esperar pra dividir bancada, café e muitos shows com você na Biotech!
 #speaker:bruno #expr:emocionado #voice:bruno
-<calm>Esse é só o começo de um ciclo cheio de risadas e boas amizades pra você.</calm>
+<calm>Ainda tem muita ciência da biobio, muito show de rock e muita gente boa, na ficção e na vida real, esperando pra cruzar o teu caminho.</calm>
 -> END
 
 === z6_lagartixa ===

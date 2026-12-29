@@ -14,16 +14,12 @@ const MOLLY_PAW_SVG = `
 
 function buildSignatureSvg(strokeColor: string, label: string): string {
   return `
-<svg class="handwritten-signature-svg" viewBox="0 0 260 54" role="img" aria-label="${label}">
+<svg class="handwritten-signature-svg" viewBox="0 0 126 54" role="img" aria-label="${label}">
   <title>${label}</title>
-  <g fill="none" stroke="${strokeColor}" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="${strokeColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M16 42 C20 28 24 16 28 11 C31 8 38 9 36 16 C34 22 24 24 21 25 C31 24 41 28 38 37 C35 43 22 44 14 40"/>
     <path d="M44 37 C46 31 49 27 52 29 C54 31 52 38 56 37 C59 36 61 29 63 29 C65 29 64 38 68 37 C72 36 73 29 76 30 C79 31 78 38 82 37 C85 36 87 30 90 31 C93 32 92 38 96 36 C100 34 103 29 107 31 C110 33 108 39 103 39 C99 39 99 32 104 30"/>
-    <path d="M132 16 C122 17 117 27 120 35 C123 42 135 41 140 32 C145 23 140 13 130 15"/>
-    <path d="M148 11 C146 21 144 33 147 38 C149 40 153 35 156 30 C156 34 157 38 160 38 C163 38 166 32 168 30 C170 34 172 39 175 36 C178 33 180 29 183 31 C186 33 182 37 180 35 C179 33 184 39 190 37 C194 35 196 30 198 30 C200 34 202 38 205 35 C208 32 211 29 214 31 C217 33 213 37 210 35 C210 32 216 38 222 36 C227 34 229 30 233 30 C237 30 238 38 232 39 C228 39 228 32 234 31 C239 31 243 37 248 35"/>
-    <path d="M157 22 L158 22"/>
-    <path d="M200 22 L201 22"/>
-    <path d="M18 47 C72 44 166 43 246 46" stroke-width="1.35" opacity="0.82"/>
+    <path d="M16 47 C48 44 86 43 114 46" stroke-width="1.35" opacity="0.82"/>
   </g>
 </svg>
 `;
@@ -57,8 +53,19 @@ export class Envelope3DView {
         if (!this.pz) {
           this.pz = Panzoom(this.panzoomEl, {
             maxScale: 4,
-            minScale: 0.8,
+            minScale: 0.85,
             origin: '50% 50%',
+            touchAction: 'pan-y',
+            panOnlyWhenZoomed: true,
+            handleStartEvent: (e: Event) => {
+              const target = e.target as HTMLElement | null;
+              const inBackScroll = target?.closest?.('.card-back .belle-border');
+              if (inBackScroll && (this.pz?.getScale() ?? 1) <= 1.05) {
+                return;
+              }
+              e.preventDefault();
+              e.stopPropagation();
+            },
           });
         }
         this.pz.reset({ animate: false });
@@ -68,6 +75,8 @@ export class Envelope3DView {
     document.getElementById('btn-flip-card')?.addEventListener('click', () => {
       audioManager.playSfx('menu');
       this.card3d.classList.toggle('flipped');
+      const backBorder = this.card3d.querySelector('.card-back .belle-border');
+      if (backBorder) backBorder.scrollTop = 0;
     });
 
     document.getElementById('btn-reset-zoom')?.addEventListener('click', () => {
@@ -90,10 +99,7 @@ export class Envelope3DView {
   }
 
   private populateCardContent(): void {
-    const signature =
-      !cartaData.back.signature || cartaData.back.signature === 'Bruno'
-        ? 'Bruno Oliveira'
-        : cartaData.back.signature;
+    const signature = cartaData.back.signature || 'Bruno';
 
     document.getElementById('card-crest')!.textContent = cartaData.front.crest;
     document.getElementById('card-title')!.textContent = cartaData.front.title;
@@ -105,6 +111,9 @@ export class Envelope3DView {
     paraWrap.innerHTML = '';
     for (const p of cartaData.back.paragraphs) {
       const el = document.createElement('p');
+      if (p.startsWith('(') && p.endsWith(')')) {
+        el.className = 'letter-aside';
+      }
       el.textContent = p;
       paraWrap.appendChild(el);
     }
@@ -122,7 +131,9 @@ export class Envelope3DView {
       <p><strong>${cartaData.front.title}</strong> — <em>${cartaData.front.subtitle}</em></p>
       <hr />
       <p><strong>${cartaData.back.salutation}</strong></p>
-      ${cartaData.back.paragraphs.map((p) => `<p>${p}</p>`).join('')}
+      ${cartaData.back.paragraphs
+        .map((p) => (p.startsWith('(') && p.endsWith(')') ? `<p><em>${p}</em></p>` : `<p>${p}</p>`))
+        .join('')}
       <p><em>${cartaData.back.closing}</em><br />${buildSignatureSvg('#000000', signature)}</p>
       <p><small>${cartaData.back.ps} 🐾</small></p>
     `;
@@ -135,6 +146,8 @@ export class Envelope3DView {
     this.cardViewport.classList.add('hidden');
     this.toolbar.classList.add('hidden');
     this.card3d.classList.remove('flipped');
+    const backBorder = this.card3d.querySelector('.card-back .belle-border');
+    if (backBorder) backBorder.scrollTop = 0;
     this.pz?.reset();
 
     document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));

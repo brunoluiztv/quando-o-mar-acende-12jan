@@ -316,7 +316,7 @@ const DEX_ENTRIES: DexEntry[] = [
     ballBot: '#2ce8f5',
     ballCore: '#fee761',
     portrait: 'assets/portraits/bruno_sorrindo.webp',
-    desc: 'Moletom vermelho de gato, fones no pescoço e o organizador dessa aventura.',
+    desc: 'Moletom vermelho de gato, All Star no pé, fones no pescoço e o culpado por juntar todos esses mundos num píer. (esse daí fez mais confusão que a Marvel hein!)',
   },
 ];
 

@@ -132,12 +132,12 @@ check('carta-12-jan.json and main.ink have 0 prohibited terms, 0 "Feliz [dia] 12
   }
 });
 
-check('carta-12-jan.json greets with "Feliz aniversário" and signs "Bruno Oliveira"', () => {
+check('carta-12-jan.json greets with "Feliz aniversário" and signs "Bruno"', () => {
   const joined = [cartaJson.back?.salutation, ...(cartaJson.back?.paragraphs || [])].join(' ');
   assert(/feliz\s+anivers[aá]rio/i.test(joined), 'carta-12-jan.json must contain "Feliz aniversário"');
   assert(
-    cartaJson.back?.signature === 'Bruno Oliveira',
-    `Expected signature "Bruno Oliveira", got "${cartaJson.back?.signature}"`,
+    cartaJson.back?.signature === 'Bruno',
+    `Expected signature "Bruno", got "${cartaJson.back?.signature}"`,
   );
 });
 
