@@ -77,7 +77,15 @@ export function drawOverworldCharacter(
     if (kind === 'gift' && opts.opened) {
       ctx.globalAlpha = 0.55;
     }
-    ctx.drawImage(atlasImg, f.x, f.y, f.w, f.h, drawX, drawY, drawW, drawH);
+    if (key === 'soren_fly' && dir === 'left') {
+      ctx.save();
+      ctx.translate(drawX + drawW, drawY);
+      ctx.scale(-1, 1);
+      ctx.drawImage(atlasImg, f.x, f.y, f.w, f.h, 0, 0, drawW, drawH);
+      ctx.restore();
+    } else {
+      ctx.drawImage(atlasImg, f.x, f.y, f.w, f.h, drawX, drawY, drawW, drawH);
+    }
     ctx.globalAlpha = 1;
   }
 

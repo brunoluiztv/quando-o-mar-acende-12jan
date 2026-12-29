@@ -56,17 +56,22 @@ VAR inspect_lembas_count = 0
 VAR talk_mercuccio = 0
 VAR pending_stage_song = ""
 
+VAR carta_misteriosa_lida = false
+VAR ing_agua_mare = false
+VAR ing_brilho_concha = false
+VAR ing_brisa_folha = false
+
 -> prologo_12jan
 
 === prologo_12jan ===
 #zone:zona1 #bgm:praia_12jan #cutscene:cap1_praia_restinga #speaker:narrador #expr:none
-12 de Janeiro. A areia está morna do fim de tarde e a brisa do mar traz cheiro de sal.
+12 de Janeiro. Férias na praia: areia morna, bolsa vazia e brisa de mar no fim de tarde.
 #speaker:nathalia #expr:ironica #voice:nathalia
-Ok... vim pra praia descansar e já deixaram uma mesa de madeira com frascos na areia.
+Vim curtir minhas férias em paz e já deixaram uma carta lacrada na minha canga!
 #speaker:nathalia #expr:ironica #voice:nathalia
-E tem pegadas de coruja gigante subindo pra restinga. Zero dias de sossego!
+E tem uma mesa com frasco vazio na areia mais pegadas de coruja subindo pra restinga.
 #speaker:nathalia #expr:emocionada #voice:nathalia
-Mas confesso que fiquei curiosa. Bora andar por aqui e descobrir quem armou isso.
+Zero dias de sossego, mas fiquei curiosa. Vou ler a carta na canga primeiro!
 #fx:clear_cutscene
 -> END
 
@@ -84,33 +89,46 @@ HP restaurado.
 
 === z1_canga_convite ===
 ~ inspect_canga_count += 1
+~ carta_misteriosa_lida = true
 { inspect_canga_count == 1:
     #speaker:nathalia #expr:cientista #voice:nathalia
-    Um envelope lacrado em cima da canga: <gold>"Siga a luz azul até o píer — N • 12/01"</gold>.
-    #speaker:nathalia #expr:ironica #voice:nathalia
-    Isso tem a digital inteira do Bruno e da Molly aprontando alguma surpresa.
+    Um envelope sem remetente, lacrado em cera azul: <gold>"Maré das Histórias Favoritas — 12/01"</gold>.
+    #speaker:narrador #expr:none
+    <cyan>"Nas suas férias, a maré de aniversário conectou numa só costa os mundos, livros e bandas que você ama."</cyan>
+    #speaker:narrador #expr:none
+    <gold>"Missão 1: junte 3 ingredientes na praia (Água da Maré, Concha Azul e Brisa de Folha) e acenda o frasco."</gold>
+    #speaker:nathalia #expr:emocionada #voice:nathalia
+    Que loucura linda! Sem assinatura nenhuma... só indo até o píer lá na frente pra descobrir!
     -> END
 - else:
     { inspect_canga_count == 2:
         ~ easter_eggs_found += 1
     }
     #speaker:nathalia #expr:derretida #voice:nathalia
-    Opa! Tinha um bilhetinho dobrado embaixo da canga com uma patinha carimbada!
-    #speaker:molly #expr:curiosa #voice:molly
-    <wave>"Miau. Se trouxer petisco de atum no bolso, ganha ponto extra no píer. — Molly"</wave>
+    No verso da carta tem três desenhinhos fofos: Eevee, Pikachu e Rowlet lá na restinga!
     -> END
 }
 
 === z1_bancada_biotech ===
 { not bioprocess_calibrated:
     #sfx:pipette_click #speaker:nathalia #expr:cientista #voice:nathalia
-    Uma <cyan>Mesa de Praia</cyan> rústica com frasco de vidro, conchas e luz azul.
+    Uma <cyan>Mesa de Praia</cyan> rústica com um frasco de vidro vazio esperando os ingredientes.
+    { not ing_agua_mare or not ing_brilho_concha or not ing_brisa_folha:
+        { not carta_misteriosa_lida:
+            #speaker:nathalia #expr:ironica #voice:nathalia
+            Melhor eu ler a <gold>carta misteriosa na canga</gold> antes pra saber o que procurar!
+        - else:
+            #speaker:nathalia #expr:cientista #voice:nathalia
+            Falta reunir os 3 itens da carta com o Eevee, o Pikachu e o Rowlet ali na restinga!
+        }
+        -> END
+    }
     { soren_following:
         #speaker:soren #expr:solene #voice:soren
-        Como pretende acender esse Frasco do Mar Brilhante na beira da praia, Nathália?
+        Os 3 ingredientes estão na mesa! Como pretende acender o Frasco do Mar Brilhante?
     - else:
         #speaker:nathalia #expr:cientista #voice:nathalia
-        Tem água do mar, cultura azul e brisa marinha. Só falta misturar no ritmo certo!
+        Água da maré, concha luminosa e brisa de folha na mesa! Só misturar no ritmo certo!
     }
     + [Seguir a ordem certinha: "Mistura limpa, zero improviso!"]
         ~ biotech_approach = "metodica"
@@ -130,15 +148,16 @@ HP restaurado.
 
 === z1_executar_calibracao ===
 #minigame:biotech_lab
-#speaker:nathalia #expr:emocionada #voice:nathalia
-Prontinho! O frasco acendeu igualzinho a uma onda noturna brilhante. Tudo pronto!
+#item:frasco_mar #speaker:nathalia #expr:emocionada #voice:nathalia
+Prontinho! O <cyan>Frasco Mar Brilhante</cyan> acendeu e entrou na Mochila para as batalhas!
 -> END
 
 === z1_rowlet ===
+~ ing_brisa_folha = true
 #sfx:pokemon_flash #speaker:rowlet #expr:fofo #voice:rowlet
-Rooow! (O Rowlet ajeita a gravata-borboleta de folha com todo o orgulho do mundo.)
-#speaker:nathalia #expr:derretida #voice:nathalia
-<wave>Para tudo! Olha essa gravatinha de folha! Posso colocar ele na minha mochila?</wave>
+Rooow! (Rowlet entrega uma folhinha perfumada de <gold>Brisa de Folha & Sal</gold> e uma <cyan>Baga da Restinga</cyan>!)
+#item:baga_restinga #speaker:nathalia #expr:derretida #voice:nathalia
+<wave>Para tudo! Olha essa gravatinha de folha! E ainda me deu item pra Mochila!</wave>
 + [Ajeitar a gravatinha de folha com cuidado]
     #speaker:rowlet #expr:fofo #voice:rowlet
     Hoo-hoo! (Ele gira a cabecinha 180 graus e pisca todo convencido pra você.)
@@ -151,11 +170,12 @@ Rooow! (O Rowlet ajeita a gravata-borboleta de folha com todo o orgulho do mundo
     -> END
 
 === z1_pikachu ===
+~ ing_brilho_concha = true
 #sfx:pokemon_flash #speaker:pikachu #expr:faisca #voice:pikachu
-Pika-pi! (Pikachu solta uma faísca educada desenhando um "Feliz Aniversário!" no ar.)
+Pika-pi! (Pikachu estende uma <gold>Concha de Brilho Azul</gold> cintilante e deseja Feliz Aniversário!)
 + [Agradecer fazendo carinho nas bochechas]
-    #speaker:nathalia #expr:derretida #voice:nathalia
-    <wave>Obrigada, fofinho! Só toma cuidado pra não dar choque no meu frasco azul.</wave>
+    #item:baga_restinga #speaker:nathalia #expr:derretida #voice:nathalia
+    <wave>Obrigada, fofinho! Concha guardada — falta só juntar tudo na Mesa de Praia!</wave>
     -> END
 + [Perguntar quem trouxe ele até a restinga]
     #speaker:pikachu #expr:faisca #voice:pikachu
@@ -163,11 +183,12 @@ Pika-pi! (Pikachu solta uma faísca educada desenhando um "Feliz Aniversário!" 
     -> END
 
 === z1_eevee ===
+~ ing_agua_mare = true
 #speaker:eevee #expr:fofo #voice:eevee
-Vee-vee! (Eevee dá uma voltinha feliz em torno dos seus chinelos na areia.)
+Vee-vee! (Eevee rola um vidrinho de <gold>Água Cristalina da Maré</gold> até seus chinelos!)
 + [Fazer cafuné atrás das orelhas]
-    #speaker:nathalia #expr:derretida #voice:nathalia
-    Se eu demorar nessa clareira não saio mais hoje. Olha essa gola fofinha!
+    #item:baga_restinga #speaker:nathalia #expr:derretida #voice:nathalia
+    Se eu demorar nessa clareira não saio mais hoje. Água da maré garantida na bolsa!
     -> END
 + [Apostar qual evolução combina mais com a noite]
     #speaker:eevee #expr:fofo #voice:eevee
@@ -271,12 +292,12 @@ As estrelas refletem nas asas das corujas. HP restaurado.
 === z2_ezylryb ===
 ~ talk_ezylryb += 1
 { talk_ezylryb == 1:
-    #speaker:ezylryb #expr:sabio #voice:ezylryb
+    #item:insignia_gahoole #speaker:ezylryb #expr:sabio #voice:ezylryb
     Achou que ia achar um herói de capa limpa? Vida real tem cicatriz e garra faltando.
     #speaker:nathalia #expr:emocionada #voice:nathalia
     Lyze de Kiel! É uma honra gigante conhecer você de verdade.
     #speaker:ezylryb #expr:sabio #voice:ezylryb
-    Olho atento nos céus também — tem batedores do Bico de Metal rondando essa costa!
+    Pega essa <gold>Insígnia de Ga'Hoole</gold> pra Mochila: corta metade do dano nas batalhas!
     + [Confiar na moela: "Sentir o vento antes de calcular!"]
         ~ gahoole_stance = "instinto"
         #speaker:ezylryb #expr:sabio #voice:ezylryb
@@ -305,8 +326,8 @@ As estrelas refletem nas asas das corujas. HP restaurado.
 }
 
 === z2_gylfie_luneta ===
-#speaker:gylfie #expr:estrelas #voice:gylfie
-Pela luneta dá pra ver a neblina de La Push logo além do braço de mar!
+#item:pena_estrelas #speaker:gylfie #expr:estrelas #voice:gylfie
+Pela luneta dá pra ver a neblina de La Push! Toma minha <cyan>Pena das Estrelas</cyan> pra Mochila!
 + [Olhar pela luneta]
     #speaker:nathalia #expr:cientista #voice:nathalia
     Nossa, a enseada lá na frente está completamente escura... precisa acender de azul!
@@ -326,7 +347,7 @@ Pela luneta dá pra ver a neblina de La Push logo além do braço de mar!
         #speaker:nathalia #expr:ironica #voice:nathalia
         Justíssimo! Você trouxe poesia e voo de batalha antes de qualquer brilho no sol!
         -> z2_twilight_duelo
-    + [Zoar rindo: "Prometo zero filtro azulado de 2008 aqui!"]
+    + [Zoar rindo: "Relaxa, você tem penas de guerra e não purpurina no sol!"]
         #speaker:nathalia #expr:ironica #voice:nathalia
         Relaxa, ninguém aqui vai sair cintilando na frente das corujas!
         -> z2_twilight_duelo
@@ -375,8 +396,8 @@ A enseada ao sul ainda está apagada! Vá lá acender a maré primeiro!
 
 === z3_treaty_line ===
 #speaker:narrador #expr:none
-Placa de madeira gasta pelo sal: <gold>"LINHA DO TRATADO — LA PUSH"</gold>.
-Uma faixa traçada na areia separa a floresta oeste da praia. Edward e Alice respeitam a linha.
+Placa branca dupla entre dois postes: <gold>"PROIBIDO VAMPIROS ALÉM DESTE PONTO — LINHA DO TRATADO"</gold>.
+Tem o círculo vermelho cortado no topo e o medalhão do lobo Quileute abaixo. Edward e Alice respeitam o limite.
 -> END
 
 === z3_edward ===
@@ -405,9 +426,9 @@ Uma faixa traçada na areia separa a floresta oeste da praia. Edward e Alice res
 
 === z3_alice ===
 #speaker:alice #expr:visao #voice:alice
-Vi sete caixas de presente esperando lá no píer... ops! Bruno pediu segredo!
+Vi sete surpresas brilhando lá no píer... ops! Quase revelei o mistério antes da hora!
 #speaker:nathalia #expr:ironica #voice:nathalia
-Sete caixas?! Você literalmente acabou de dar spoiler do final da festa!
+Sete surpresas?! Você literalmente acabou de dar spoiler do final da festa!
 #speaker:alice #expr:visao #voice:alice
 Faz parte do meu charme! E o Jacob assinou um salvo-conduto pra todo mundo ir ao píer!
 -> END
@@ -416,23 +437,23 @@ Faz parte do meu charme! E o Jacob assinou um salvo-conduto pra todo mundo ir ao
 ~ sparkle_checks += 1
 { sparkle_checks < 3:
     #sfx:menu #speaker:narrador #expr:none
-    Um reflexo suspeito pisca entre os pinheiros úmidos... parece brilho de 2008.
+    Um reflexo suspeito pisca entre os pinheiros úmidos... parece purpurina no sol.
     -> END
 - else:
     { not seen_twilight_fakeout:
         ~ seen_twilight_fakeout = true
         ~ easter_eggs_found += 1
-        #sfx:doom_chord #fx:twilight_tint #speaker:narrador #expr:none
+        #sfx:doom_chord #speaker:narrador #expr:none
         <cyan>FINAL SECRETO #3: SESSÃO DA TARDE ETERNA</cyan>!
-        Um filtro azul-esverdeado dramático de 2008 toma conta da tela inteira!
+        Uma trilha dramática toca enquanto todo mundo se encara em silêncio na neblina!
         #speaker:bella #expr:ironica #voice:bella
-        Se alguém disser "La Push, baby" mais uma vez, eu entro nesse mar agora.
-        #sfx:tape_rewind #fx:clear_tint #speaker:narrador #expr:none
-        O filtro de 2008 desliga com um estalo.
+        Se alguém disser "La Push, baby" mais uma vez, eu entro nesse mar gelado agora.
+        #sfx:tape_rewind #speaker:narrador #expr:none
+        O momento dramático acaba numa gargalhada geral.
         -> END
     - else:
         #speaker:narrador #expr:none
-        A neblina já entendeu a piada de 2008.
+        A neblina já entendeu a piada da encarada dramática.
         -> END
     }
 }
@@ -445,8 +466,8 @@ A fogueira de madeira seca estala aquecendo a praia cinza contra o vento do Pac�
 === z3_jacob ===
 ~ talk_jacob += 1
 { not jacob_wolf_petted:
-    #speaker:jacob #expr:fogueira #voice:jacob
-    Fogueira acesa, Nathália! E relaxa, não vou repetir a fala do Eric Yorkie... muito.
+    #item:amuleto_quileute #speaker:jacob #expr:fogueira #voice:jacob
+    Fogueira acesa, Nathália! Toma esse <gold>Amuleto da Fogueira</gold> (-50% dano) pra Mochila!
     + [Pedir pra ele virar lobo fofinho pra ganhar carinho]
         ~ jacob_wolf_petted = true
         #sfx:quorum_chime #speaker:jacob #expr:lobo #voice:jacob
@@ -482,7 +503,7 @@ A fogueira de madeira seca estala aquecendo a praia cinza contra o vento do Pac�
         #speaker:nathalia #expr:emocionada #voice:nathalia
         Pode falar o que quiser, mas essa neblina tem um conforto nostálgico ótimo.
         -> END
-    + [Zoar com carinho: "Pede filtro verde de 2008 e câmera tremendo!"]
+    + [Zoar com carinho: "Pede encarada dramática na chuva e casaco aberto no frio!"]
         ~ twilight_stance = "roast"
         #speaker:nathalia #expr:ironica #voice:nathalia
         Eu adoro esse caos adolescente! Só faltou a chuva caindo sem guarda-chuva.
@@ -500,8 +521,8 @@ A fogueira de madeira seca estala aquecendo a praia cinza contra o vento do Pac�
 }
 
 === z3_charlie ===
-#speaker:charlie #expr:pai #voice:charlie
-Trouxe casaco pra esse vento, moça? Tenho chocolate quente na garrafa térmica.
+#item:chocolate_charlie #speaker:charlie #expr:pai #voice:charlie
+Trouxe casaco? Tenho <gold>Chocolate Quente</gold> na térmica — botei na sua Mochila (+HP e regen)!
 + [Aceitar o chocolate quente]
     #speaker:nathalia #expr:emocionada #voice:nathalia
     O melhor pai de Forks cuidando da gente até em outra costa! Aceito um gole sim.
@@ -518,7 +539,7 @@ Trouxe casaco pra esse vento, moça? Tenho chocolate quente na garrafa térmica.
 #sfx:camera_shutter #speaker:lagartixa #expr:diretora #voice:lagartixa
 CORTA! A Linha do Tratado, a fogueira e a neblina no mesmo plano!
 #speaker:nathalia #expr:derretida #voice:nathalia
-Lagartixa Diretora montou tripé até em La Push! Bora bater a foto de 2008!
+Lagartixa Diretora montou tripé até em La Push! Bora registrar essa praia!
 #minigame:gecko_photo
 #speaker:lagartixa #expr:diretora #voice:lagartixa
 Enquadramento impecável! Essa vai direto pro seu Álbum na Pokédex!
@@ -536,7 +557,7 @@ Parece que tem uma banda de Porto Alegre tocando exatamente isso logo ali adiant
     #speaker:ezylryb #expr:sabio #voice:ezylryb
     Olha essa enseada no breu. As pequenas luzes do mar estão todas separadas no escuro.
     #speaker:nathalia #expr:cientista #voice:nathalia
-    Hora de juntar as células de <cyan>Aliivibrio fischeri</cyan> e acender a costa inteira!
+    Hora de juntar esses pontinhos de luz azul na água e acender a enseada inteira!
     #battle:quorum_tide
     #sfx:quorum_chime #speaker:nathalia #expr:emocionada #voice:nathalia
     Aaaaah! Olha a bioluminescência subindo na crista de todas as ondas!
@@ -585,11 +606,11 @@ O vitral triangular rosa e ciano projeta uma <cyan>Garrafa de Klein</cyan> lumin
 === z4_alvaro ===
 ~ talk_alvaro += 1
 { talk_alvaro == 1:
-    #speaker:alvaro_astra #expr:poa #voice:alvaro_astra
+    #item:palheta_jaguar #speaker:alvaro_astra #expr:poa #voice:alvaro_astra
     E aí, Nathália! Trouxemos <cyan>Garrafa de Klein</cyan> e <cyan>Pelas Minhas Mãos</cyan> direto de POA!
     + ["Vocês montaram esse vitral na Cidade Baixa só pro meu aniversário?!"]
         #speaker:alvaro_astra #expr:poa #voice:alvaro_astra
-        Uma noite dessas merece palco à altura! E chamamos a QEVA? e o Warpaint juntos!
+        Uma noite dessas merece palco à altura! Toma essa palheta de palco pra sua Mochila!
         -> END
     + ["Como uma Garrafa de Klein virou música em Ré Menor?"]
         #speaker:alvaro_astra #expr:poa #voice:alvaro_astra
@@ -612,7 +633,7 @@ E a Garrafa de Klein flutuando combina perfeitamente com o mar aceso lá fora!
 
 === z4_caetano ===
 ~ caetano_met = true
-#speaker:caetano_astra #expr:poa #voice:caetano_astra
+#item:chimarrao_caetano #speaker:caetano_astra #expr:poa #voice:caetano_astra
 E aí, Nathália! Segurando o baixo e a cuia de chimarrão aqui no palco!
 #speaker:caetano_astra #expr:poa #voice:caetano_astra
 <gold>"Amanhã é quarta-feira, minha bacana!"</gold> Feliz aniversário!
@@ -661,7 +682,7 @@ Com essa cozinha no palco eu topo até arriscar uns passos no modo dança!
 === z4_emily ===
 ~ talk_emily += 1
 { talk_emily == 1:
-    #speaker:warpaint_emily #expr:emily #voice:warpaint_emily
+    #item:palheta_jaguar #speaker:warpaint_emily #expr:emily #voice:warpaint_emily
     Pluguei minha Fender Jaguar 1966 Olympic White no delay pra tocar <cyan>Common Blue</cyan>!
     #speaker:nathalia #expr:emocionada #voice:nathalia
     A Jaguar branca clássica! Eu consigo ouvir esse timbre etéreo em <cyan>Undertow</cyan> daqui.
@@ -705,6 +726,13 @@ A Dakota Red combinando com as luzes do beco! Esse line-up tá absurdo!
 Pratos Istanbul e caixa Acrolite prontos pra <cyan>Undertow</cyan>! Só contar o tempo!
 #speaker:nathalia #expr:ironica #voice:nathalia
 Prometo tentar não perder o compasso na frente da Stella Mozgawa!
+-> END
+
+=== z4_astra_banda ===
+#speaker:alvaro_astra #expr:poa #voice:alvaro_astra
+Bateria e guitarra base da Astra Centauri já estão passadas de som pro show!
+#speaker:caetano_astra #expr:poa #voice:caetano_astra
+Com o quinteto completo no tablado, o som de Porto Alegre vai tremer o quarteirão!
 -> END
 
 === z4_lagartixa_palco ===
@@ -864,8 +892,8 @@ Isso foi muito melhor que os fogos dos 111 anos do Bilbo!
 -> END
 
 === z_lotr_frodo ===
-#speaker:frodo #expr:bolseiro #voice:frodo
-Feliz aniversário, Nathália! Prometo que hoje ninguém desaparece no meio do discurso!
+#item:broche_elfico #speaker:frodo #expr:bolseiro #voice:frodo
+Feliz aniversário, Nathália! Toma um <gold>Broche de Folha Élfica</gold> (-50% dano) pra jornada!
 + [Perguntar sobre a festa de 111 anos do Bilbo]
     #speaker:frodo #expr:bolseiro #voice:frodo
     Tio Bilbo adoraria ver fogos assim — e principalmente uma mesa farta de amigos!
@@ -876,8 +904,8 @@ Feliz aniversário, Nathália! Prometo que hoje ninguém desaparece no meio do d
     -> END
 
 === z_lotr_sam ===
-#speaker:sam #expr:leal #voice:sam
-Se vai viajar até Verona e ao píer, precisa de combustível de verdade, senhorita!
+#item:lembas_athelas #speaker:sam #expr:leal #voice:sam
+Se vai viajar até Verona, leva <gold>Pão de Lembas</gold> na Mochila (+HP e regeneração)!
 + [Pedir pão de Lembas]
     #speaker:sam #expr:leal #voice:sam
     Uma mordidinha já enche um hobbit crescido — mas guardei bolo de verdade pro píer!
@@ -913,10 +941,10 @@ Isso ainda conta como apenas um bolo de aniversário, Mestre Anão.
     #speaker:legolas #expr:elfo #voice:legolas
     E que seja o início de uma amizade tão firme quanto a da Sociedade!
     -> END
-+ [Perguntar quem corta o bolo melhor: arco ou machado]
-    #speaker:gimli #expr:anao #voice:gimli
-    Machado dá fatias generosas! Mas o Bruno garantiu que a espátula dá conta lá no píer!
-    -> END
+    + [Perguntar quem corta o bolo melhor: arco ou machado]
+        #speaker:gimli #expr:anao #voice:gimli
+        Machado dá fatias generosas! Mas o anfitrião secreto do píer exigiu espátula!
+        -> END
 
 === z_lotr_legolas ===
 -> z_lotr_legolas_gimli
@@ -1002,8 +1030,8 @@ O som do alaúde ecoa nas pedras antigas. HP restaurado.
 === z5_julieta ===
 ~ talk_julieta += 1
 { talk_julieta == 1:
-    #speaker:julieta #expr:afiada #voice:julieta
-    Se o Romeu insistir em jurar pela lua no seu aniversário, eu corto o texto na hora!
+    #item:caneta_verona #speaker:julieta #expr:afiada #voice:julieta
+    Se o Romeu jurar pela lua hoje, eu corto o texto na hora! Toma minha <gold>Caneta Final Feliz</gold>!
     + ["Finalmente uma Julieta com senso prático!"]
         #speaker:nathalia #expr:ironica #voice:nathalia
         Zero paciência pra discurso lunar! Já somos melhores amigas.
@@ -1035,8 +1063,8 @@ Mas ó! Como alcançarei tamanha sacada sem asas de poesia?!
 === z5_mercuccio ===
 ~ talk_mercuccio += 1
 { talk_mercuccio == 1:
-    #speaker:mercuccio #expr:sagaz #voice:mercuccio
-    Rainha Mab hoje entregou confete em vez de duelo! Vem reescrever o roteiro lá no centro!
+    #item:mascara_mercuccio #speaker:mercuccio #expr:sagaz #voice:mercuccio
+    Rainha Mab hoje entregou confete! Toma minha <gold>Máscara de Veludo</gold> (-50% dano) pra Mochila!
     + ["Adorei esse chapéu emplumado, Mercúcio!"]
         #speaker:mercuccio #expr:sagaz #voice:mercuccio
         Obrigado! Com você na plateia eu troco qualquer espada por um solo de risada!
@@ -1306,7 +1334,7 @@ Nunca vi uma comitiva tão bem guardada como a sua, Nathália!
     Au! Até aqui no píer eu sou o lobo oficial da festa da Nathália!
 - else:
     #speaker:jacob #expr:fogueira #voice:jacob
-    Viu só? A maré acesa da Nathália ganhou fácil de qualquer filtro azulado de filme!
+    Viu só? A maré acesa da Nathália ganhou fácil de qualquer pele cintilando no sol!
 }
 #speaker:bella #expr:ironica #voice:bella
 Disso ninguém duvida. Aproveita muito seus presentes, Nathália!

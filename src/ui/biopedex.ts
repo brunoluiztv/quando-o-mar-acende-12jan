@@ -1,15 +1,11 @@
-import { PhotoFilterId } from '../minigames/types';
-
 export interface BiopedexState {
-  bioprocessCalibrated: boolean;
-  bioprocessSolve: boolean;
   giftsOpened: number;
   brunoScares: number;
   mollyPets: number;
   photos: string[];
-  savedPhotos: Record<string, PhotoFilterId>;
   discoveredDex: string[];
-  ghScores: Record<string, { score: number; rank: string }>;
+  inventoryCount: number;
+  festaLiberada: boolean;
 }
 
 interface DexEntry {
@@ -111,7 +107,7 @@ const DEX_ENTRIES: DexEntry[] = [
     ballBot: '#feae34',
     ballCore: '#fee761',
     portrait: 'assets/portraits/twilight_bardo.webp',
-    desc: 'Corujão bardo do alaúde — estreou em 2003, muito antes de 2008!',
+    desc: "Bardo de Ga'Hoole (2003) que toca alaúde cinco anos antes do filme de vampiros.",
   },
   {
     id: 'edward',
@@ -144,7 +140,7 @@ const DEX_ENTRIES: DexEntry[] = [
     ballBot: '#8b9bb4',
     ballCore: '#2ce8f5',
     portrait: 'assets/portraits/bella_ironica.webp',
-    desc: 'Cúmplice no humor irônico sob a neblina e filtro azul-esverdeado de 2008.',
+    desc: 'Cúmplice no humor irônico sob a neblina e a chuva de La Push.',
   },
   {
     id: 'jacob',
@@ -324,6 +320,8 @@ const DEX_ENTRIES: DexEntry[] = [
   },
 ];
 
+const ALBUM_ORDER = ['photo_1', 'photo_2', 'photo_3', 'photo_4', 'photo_7', 'photo_5', 'photo_6'];
+
 const PHOTO_LABELS: Record<string, string> = {
   photo_1: 'Clareira Pokémon (12/01)',
   photo_2: "Voo no Penhasco de Ga'Hoole",
@@ -334,26 +332,11 @@ const PHOTO_LABELS: Record<string, string> = {
   photo_7: 'Sociedade na Terra-média',
 };
 
-const FILTER_LABELS: Record<PhotoFilterId, string> = {
-  natural: 'Natural',
-  twilight2008: 'Crepúsculo 2008',
-  mar_brilhante: 'Mar Brilhante',
-};
-
-const TRACK_LABELS: Record<string, string> = {
-  astra_garrafa_klein: 'Astra Centauri — Garrafa de Klein',
-  pier_jam_pelas_maos: 'Astra Centauri — Pelas Minhas Mãos',
-  qeva_anjo_azul: 'QEVA? — Anjo Azul',
-  qeva_tempo_maos: 'QEVA? — O Tempo nas Minhas Mãos',
-  warpaint_undertow_blue: 'Warpaint — Common Blue',
-  warpaint_undertow: 'Warpaint — Undertow',
-};
-
 export class BiopedexModal {
   private dialog = document.getElementById('biopedex-dialog') as HTMLDialogElement;
   private content = document.getElementById('biopedex-content')!;
   private tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('#biopedex-dialog .tab-btn'));
-  private activeTab: 'bio' | 'album' | 'music' = 'bio';
+  private activeTab: 'bio' | 'album' = 'bio';
   private lastState: BiopedexState | null = null;
 
   constructor() {
@@ -362,7 +345,7 @@ export class BiopedexModal {
     });
     for (const tab of this.tabs) {
       tab.addEventListener('click', () => {
-        this.activeTab = (tab.dataset.tab as 'bio' | 'album' | 'music') || 'bio';
+        this.activeTab = tab.dataset.tab === 'album' ? 'album' : 'bio';
         this.tabs.forEach((t) => t.classList.toggle('active', t === tab));
         if (this.lastState) this.render();
       });
@@ -396,7 +379,7 @@ export class BiopedexModal {
               <div class="dex-portrait-locked" aria-hidden="true">?</div>
               <div class="dex-info">
                 <div class="dex-title">#?? — ???</div>
-                <div class="dex-universe">${entry.universe}</div>
+                <div class="dex-universe">???</div>
                 <p class="dex-desc">Encontre na aventura para registrar.</p>
               </div>
             </div>
@@ -420,51 +403,35 @@ export class BiopedexModal {
       this.content.innerHTML = `
         <p class="dex-summary">
           Registrados: <strong>${foundCount}/${DEX_ENTRIES.length}</strong> •
-          Frasco Mar Brilhante: ${s.bioprocessCalibrated ? 'Pronto' : 'Na praia'} •
-          Maré: ${s.bioprocessSolve ? 'Acesa!' : 'Escura'} •
-          Presentes: ${s.giftsOpened}/7
+          Mochila: <strong>${s.inventoryCount}</strong> ${s.inventoryCount === 1 ? 'item' : 'itens'}${s.festaLiberada ? ` • Presentes: ${s.giftsOpened}/7` : ''}
         </p>
         <div class="dex-list">${cardsHtml}</div>
       `;
       return;
     }
 
-    if (this.activeTab === 'album') {
-      const items = Object.keys(PHOTO_LABELS)
-        .map((pid) => {
-          const unlocked = s.photos.includes(pid);
-          if (!unlocked) {
-            return `<div class="album-item"><div>📷 Bloqueada</div><small>${PHOTO_LABELS[pid]}</small></div>`;
-          }
-          const filter: PhotoFilterId = s.savedPhotos[pid] || 'natural';
-          return `
-            <div class="album-item">
-              <div class="album-photo-wrap filter-${filter}">
-                <img src="assets/keepsakes/${pid}.webp" alt="${PHOTO_LABELS[pid]}" />
-              </div>
-              <small>${PHOTO_LABELS[pid]}</small>
-              <span class="album-filter-tag">${FILTER_LABELS[filter]}</span>
-            </div>
-          `;
-        })
-        .join('');
-      this.content.innerHTML = `
-        <p class="dex-summary"><strong>Álbum da Lagartixa Filmes (${s.photos.length}/7):</strong></p>
-        <div class="album-grid">${items}</div>
+    const items = ALBUM_ORDER.map((pid) => {
+      const unlocked = s.photos.includes(pid);
+      if (!unlocked) {
+        return `
+          <div class="album-item locked">
+            <div>📷 Foto #?? — ???</div>
+            <small>Encontre um tripé da Lagartixa Filmes para revelar.</small>
+          </div>
+        `;
+      }
+      return `
+        <div class="album-item">
+          <div class="album-photo-wrap">
+            <img src="assets/keepsakes/${pid}.webp" alt="${PHOTO_LABELS[pid]}" />
+          </div>
+          <small>${PHOTO_LABELS[pid]}</small>
+        </div>
       `;
-      return;
-    }
-
-    const rows = Object.keys(TRACK_LABELS)
-      .map((tid) => {
-        const rec = s.ghScores[tid];
-        return `<li><strong>${TRACK_LABELS[tid]}:</strong> ${rec ? `${rec.score} pts (Rank ${rec.rank})` : 'Ainda não tocada'}</li>`;
-      })
-      .join('');
+    }).join('');
     this.content.innerHTML = `
-      <p class="dex-summary"><strong>Setlist & Recordes do Palco (6 Faixas):</strong></p>
-      <ul>${rows}</ul>
-      <p><small>Dica: você pode tocar ou dançar qualquer uma das 6 músicas no Palco do Cap. 4, no Píer (Cap. 7) ou ouvir pela barra "Tocando agora"!</small></p>
+      <p class="dex-summary"><strong>Álbum da Lagartixa Filmes (${s.photos.length}/7):</strong></p>
+      <div class="album-grid">${items}</div>
     `;
   }
 }

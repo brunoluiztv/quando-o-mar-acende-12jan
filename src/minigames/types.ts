@@ -1,5 +1,3 @@
-export type PhotoFilterId = 'natural' | 'twilight2008' | 'mar_brilhante';
-
 export type StageMode = 'play' | 'dance';
 
 export type MinigameId =
@@ -26,7 +24,6 @@ export interface MinigameResult {
   score: number;
   rank: 'S' | 'A' | 'B' | 'C';
   photoId?: string;
-  filter?: PhotoFilterId;
   trackId?: string;
   mode?: StageMode;
 }

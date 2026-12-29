@@ -17,6 +17,7 @@ export interface StoryLine {
   keepsake?: string;
   battle?: BattleKind;
   minigame?: MinigameId;
+  items?: string[];
   pauseMs: number;
 }
 
@@ -74,6 +75,10 @@ export class InkRunner {
       else if (key === 'keepsake') line.keepsake = val;
       else if (key === 'battle') line.battle = val as BattleKind;
       else if (key === 'minigame') line.minigame = val as MinigameId;
+      else if (key === 'item') {
+        if (!line.items) line.items = [];
+        line.items.push(val);
+      }
       else if (key === 'pause') line.pauseMs = Number(val) || 0;
     }
 
@@ -87,7 +92,8 @@ export class InkRunner {
       !line.battle &&
       !line.minigame &&
       !line.cutscene &&
-      !line.keepsake
+      !line.keepsake &&
+      !(line.items && line.items.length > 0)
     ) {
       return this.stepLine();
     }

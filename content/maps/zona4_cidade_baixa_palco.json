@@ -1397,6 +1397,52 @@
           ]
         },
         {
+          "id": 17,
+          "name": "astra_baterista_npc",
+          "type": "npc",
+          "x": 112,
+          "y": 128,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "sprite",
+              "value": "astra_baterista"
+            },
+            {
+              "name": "knot",
+              "value": "z4_astra_banda"
+            },
+            {
+              "name": "icon",
+              "value": "music"
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "name": "astra_guitarrista_npc",
+          "type": "npc",
+          "x": 80,
+          "y": 160,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "sprite",
+              "value": "astra_guitarrista"
+            },
+            {
+              "name": "knot",
+              "value": "z4_astra_banda"
+            },
+            {
+              "name": "icon",
+              "value": "music"
+            }
+          ]
+        },
+        {
           "id": 7,
           "name": "milena_npc",
           "type": "npc",

@@ -16,9 +16,9 @@ import { GuitarHeroGame } from './minigames/guitarHeroGame';
 import { BiotechLabGame } from './minigames/biotechLabGame';
 import { OwlFlightGame } from './minigames/owlFlightGame';
 import { GeckoPhotoGame } from './minigames/geckoPhotoGame';
-import { PhotoFilterId, StageMode } from './minigames/types';
+import { StageMode } from './minigames/types';
 
-const STORAGE_KEY = 'quando_o_mar_acende_12jan_v5';
+const STORAGE_KEY = 'quando_o_mar_acende_12jan_v5_1';
 const VIEW_W = 270;
 const VIEW_H = 480;
 
@@ -59,14 +59,13 @@ let camY = 100;
 let playerDir: 'down' | 'up' | 'left' | 'right' = 'down';
 let playerMoving = false;
 let tapTarget: { x: number; y: number; obj?: MapObject } | null = null;
-let twilightTint = false;
 let portalCooldownMs = 0;
 let cardUnlocked = false;
 
 const openedGifts = new Set<string>();
 const unlockedPhotos = new Set<string>();
-const savedPhotos: Record<string, PhotoFilterId> = {};
 const discoveredDex = new Set<string>(['nathalia']);
+const collectedItems = new Set<string>();
 const ghScores: Record<string, { score: number; rank: string }> = {};
 
 const joy = { dx: 0, dy: 0 };
@@ -74,8 +73,9 @@ const keys = new Set<string>();
 
 interface PersistedState {
   unlocked?: boolean;
-  savedPhotos?: Record<string, PhotoFilterId>;
+  unlockedPhotos?: string[];
   discoveredDex?: string[];
+  collectedItems?: string[];
 }
 
 function loadPersistedState(): void {
@@ -87,15 +87,19 @@ function loadPersistedState(): void {
       cardUnlocked = true;
       btnQuickCard.classList.remove('hidden');
     }
-    if (data.savedPhotos) {
-      for (const [pid, filter] of Object.entries(data.savedPhotos)) {
+    if (Array.isArray(data.unlockedPhotos)) {
+      for (const pid of data.unlockedPhotos) {
         unlockedPhotos.add(pid);
-        savedPhotos[pid] = filter;
       }
     }
     if (Array.isArray(data.discoveredDex)) {
       for (const id of data.discoveredDex) {
         discoveredDex.add(id);
+      }
+    }
+    if (Array.isArray(data.collectedItems)) {
+      for (const id of data.collectedItems) {
+        collectedItems.add(id);
       }
     }
   } catch {
@@ -107,8 +111,9 @@ function savePersistedState(): void {
   try {
     const payload: PersistedState = {
       unlocked: cardUnlocked || Boolean(runner.getVar('festa_liberada')),
-      savedPhotos,
+      unlockedPhotos: Array.from(unlockedPhotos),
       discoveredDex: Array.from(discoveredDex),
+      collectedItems: Array.from(collectedItems),
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch {
@@ -188,9 +193,19 @@ function setScreen(id: string): void {
 
 function updateObjectiveHint(): void {
   if (currentZoneId === 'zona1') {
-    hudObjective.textContent = runner.getVar<boolean>('bioprocess_calibrated')
-      ? 'Siga ao norte até o Penhasco'
-      : 'Prepare o frasco na Mesa de Praia e fale com Soren';
+    const ingCount =
+      (runner.getVar<boolean>('ing_agua_mare') ? 1 : 0) +
+      (runner.getVar<boolean>('ing_brilho_concha') ? 1 : 0) +
+      (runner.getVar<boolean>('ing_brisa_folha') ? 1 : 0);
+    if (runner.getVar<boolean>('bioprocess_calibrated')) {
+      hudObjective.textContent = 'Siga ao norte até o Penhasco';
+    } else if (!runner.getVar<boolean>('carta_misteriosa_lida')) {
+      hudObjective.textContent = 'Leia a carta misteriosa na canga de praia';
+    } else if (ingCount < 3) {
+      hudObjective.textContent = `Colete os itens da praia (${ingCount}/3) na restinga`;
+    } else {
+      hudObjective.textContent = 'Prepare o frasco na Mesa de Praia e fale com Soren';
+    }
   } else if (currentZoneId === 'zona2') {
     hudObjective.textContent = runner.getVar<boolean>('twilight_owl_befriended')
       ? 'Voe pela rampa ao norte rumo a La Push'
@@ -287,7 +302,6 @@ function showKeepsake(id: string, cb: () => void): void {
   keepsakeCaption.textContent = KEEPSAKE_CAPTIONS[id] || id;
   if (id.startsWith('photo_')) {
     unlockedPhotos.add(id);
-    if (!savedPhotos[id]) savedPhotos[id] = 'natural';
     savePersistedState();
   }
   pendingKeepsakeCb = cb;
@@ -306,10 +320,25 @@ function handleLineEffects(line: StoryLine): void {
   if (line.zone && line.zone !== currentZoneId) switchZone(line.zone);
   if (line.sfx) audioManager.playSfx(line.sfx);
   if (line.bgm) void audioManager.playBgm(line.bgm);
-  if (line.fx === 'twilight_tint') twilightTint = true;
-  if (line.fx === 'clear_tint') twilightTint = false;
   if (line.fx === 'clear_cutscene' || line.fx === 'decompression_tide') hideCutscene();
   if (line.cutscene) showCutscene(line.cutscene);
+  if (line.items && line.items.length > 0) {
+    let added = false;
+    for (const itemId of line.items) {
+      if (!collectedItems.has(itemId)) {
+        collectedItems.add(itemId);
+        added = true;
+      }
+    }
+    if (added) {
+      if (!line.sfx) audioManager.playSfx('quorum_chime');
+      savePersistedState();
+    }
+  }
+  if (runner.getVar<boolean>('bioprocess_calibrated') && !collectedItems.has('frasco_mar')) {
+    collectedItems.add('frasco_mar');
+    savePersistedState();
+  }
   if (runner.getVar<boolean>('soren_following')) follower.active = true;
   if (runner.getVar<boolean>('festa_liberada')) {
     cardUnlocked = true;
@@ -344,7 +373,6 @@ function launchMinigame(id: string, afterCb: () => void): void {
     score: number;
     rank: string;
     photoId?: string;
-    filter?: PhotoFilterId;
     trackId?: string;
   }) => {
     if (res.trackId) {
@@ -357,7 +385,6 @@ function launchMinigame(id: string, afterCb: () => void): void {
     }
     if (res.photoId) {
       unlockedPhotos.add(res.photoId);
-      savedPhotos[res.photoId] = res.filter || 'natural';
       discoveredDex.add('lagartixa');
       savePersistedState();
     }
@@ -372,6 +399,8 @@ function launchMinigame(id: string, afterCb: () => void): void {
   } else if (id === 'biotech_lab') {
     biotechLab.start((res) => {
       runner.setVar('bioprocess_calibrated', true);
+      collectedItems.add('frasco_mar');
+      savePersistedState();
       doneWrap(res);
     });
   } else if (id === 'owl_flight') {
@@ -402,7 +431,7 @@ function launchMinigame(id: string, afterCb: () => void): void {
 function launchBattle(kind: BattleKind, afterCb: () => void): void {
   dialogue.hide();
   hideCutscene();
-  battle.start(kind, Boolean(runner.getVar('seen_genocide_fakeout')), (res) => {
+  battle.start(kind, Boolean(runner.getVar('seen_genocide_fakeout')), Array.from(collectedItems), (res) => {
     if (res.fightRenamed) runner.setVar('seen_genocide_fakeout', true);
     if (res.fightAttempted > 0) {
       runner.setVar('tried_fight', Number(runner.getVar('tried_fight') || 0) + res.fightAttempted);
@@ -559,15 +588,13 @@ btnQuickCard.addEventListener('click', () => {
 document.getElementById('btn-biopedex')?.addEventListener('click', () => {
   audioManager.playSfx('menu');
   biopedex.open({
-    bioprocessCalibrated: Boolean(runner.getVar('bioprocess_calibrated')),
-    bioprocessSolve: Boolean(runner.getVar('bioprocess_solve')),
     giftsOpened: openedGifts.size,
     brunoScares: Number(runner.getVar('bruno_scare_count') || 0),
     mollyPets: Number(runner.getVar('molly_pets') || 0),
     photos: Array.from(unlockedPhotos),
-    savedPhotos: { ...savedPhotos },
     discoveredDex: Array.from(discoveredDex),
-    ghScores,
+    inventoryCount: collectedItems.size,
+    festaLiberada: cardUnlocked || Boolean(runner.getVar('festa_liberada')),
   });
 });
 
@@ -860,11 +887,6 @@ function loop(now: number): void {
     for (const item of renderList) item.draw();
 
     renderAmbientOverlay(ctx, zone, now, bioLit);
-
-    if (twilightTint) {
-      ctx.fillStyle = 'rgba(25, 60, 62, 0.35)';
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    }
   }
 
   requestAnimationFrame(loop);

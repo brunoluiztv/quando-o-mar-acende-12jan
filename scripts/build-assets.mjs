@@ -1306,7 +1306,7 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
         if (!slot) continue;
         const pk = typeof slot === 'string' ? slot : slot.key || slot.name;
         if (!pk) continue;
-        const sz = pk === 'vitral_klein' ? 48 : 32;
+        const sz = (pk === 'vitral_klein' || pk === 'placa_treaty') ? 48 : 32;
         propEntries.push({ kind: pk, c, r, w: sz, h: sz });
       }
     }

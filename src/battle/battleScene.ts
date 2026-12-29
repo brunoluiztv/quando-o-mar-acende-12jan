@@ -10,6 +10,137 @@ interface BattleAction {
   bossReply: string;
 }
 
+export type BattleItemRole = 'attack' | 'regen' | 'shield';
+
+export interface CollectibleBattleItem {
+  id: string;
+  label: string;
+  role: BattleItemRole;
+  gain: number;
+  heal?: number;
+  regenMs?: number;
+  narration: string;
+  bossReply: string;
+}
+
+export const BATTLE_ITEMS_CATALOG: CollectibleBattleItem[] = [
+  {
+    id: 'frasco_mar',
+    label: '🔥 Frasco Mar Brilhante (+50%)',
+    role: 'attack',
+    gain: 50,
+    narration: 'Você ergue o Frasco do Mar Brilhante aceso na praia!',
+    bossReply: 'A luz azul da costa inteira entra em sintonia!',
+  },
+  {
+    id: 'pena_estrelas',
+    label: '🔥 Pena das Estrelas (+45%)',
+    role: 'attack',
+    gain: 45,
+    narration: 'A pena guia da Gylfie alinha o pulso com as estrelas!',
+    bossReply: 'Navegação astronômica impecável na arena!',
+  },
+  {
+    id: 'palheta_jaguar',
+    label: '🔥 Palheta & Vinil Indie (+50%)',
+    role: 'attack',
+    gain: 50,
+    narration: 'Acorde limpo da Cidade Baixa ecoando na noite!',
+    bossReply: 'Que timbre absurdo! Sintonia lá no alto!',
+  },
+  {
+    id: 'caneta_verona',
+    label: '🔥 Caneta Final Feliz (+55%)',
+    role: 'attack',
+    gain: 55,
+    narration: 'Com a pena de Julieta você risca qualquer drama!',
+    bossReply: 'Melhor revisão editorial da noite!',
+  },
+  {
+    id: 'baga_restinga',
+    label: '💚 Baga da Restinga (+6 HP + Regen)',
+    role: 'regen',
+    gain: 20,
+    heal: 6,
+    regenMs: 6000,
+    narration: 'Presente dos bichinhos da praia! +6 HP e regeneração!',
+    bossReply: 'Energia fresquinha de férias à beira-mar!',
+  },
+  {
+    id: 'chocolate_charlie',
+    label: '💚 Chocolate do Charlie (+8 HP + Regen)',
+    role: 'regen',
+    gain: 20,
+    heal: 8,
+    regenMs: 6000,
+    narration: 'Gole quente da térmica do Charlie! +8 HP e regen!',
+    bossReply: 'Nada bate um chocolate quente contra a neblina!',
+  },
+  {
+    id: 'chimarrao_caetano',
+    label: '💚 Chimarrão do Caetano (+8 HP + Regen)',
+    role: 'regen',
+    gain: 25,
+    heal: 8,
+    regenMs: 6000,
+    narration: 'Chimarrão bem cevado de POA! +8 HP e regeneração!',
+    bossReply: 'Fôlego renovado pra seguir o baile!',
+  },
+  {
+    id: 'lembas_athelas',
+    label: '💚 Lembas & Athelas (+10 HP + Regen)',
+    role: 'regen',
+    gain: 25,
+    heal: 10,
+    regenMs: 6000,
+    narration: 'Pão élfico e aroma de Athelas! +10 HP e regeneração!',
+    bossReply: 'Sustenta qualquer jornada até o Grande Píer!',
+  },
+  {
+    id: 'insignia_gahoole',
+    label: "🛡️ Insígnia de Ga'Hoole (-50% Dano)",
+    role: 'shield',
+    gain: 25,
+    narration: 'Escudo de vento do Ezylryb! Dano reduzido pela metade!',
+    bossReply: 'Asas firmes contra qualquer rajada!',
+  },
+  {
+    id: 'amuleto_quileute',
+    label: '🛡️ Amuleto da Fogueira (-50% Dano)',
+    role: 'shield',
+    gain: 25,
+    narration: 'Calor da fogueira de La Push reduz o dano em 50%!',
+    bossReply: 'Proteção da costa ativada na arena!',
+  },
+  {
+    id: 'broche_elfico',
+    label: '🛡️ Broche de Folha Élfica (-50% Dano)',
+    role: 'shield',
+    gain: 25,
+    narration: 'Não caem facilmente as folhas de Lórien! -50% dano!',
+    bossReply: 'O manto élfico amortece os impactos!',
+  },
+  {
+    id: 'mascara_mercuccio',
+    label: '🛡️ Máscara de Veludo (-50% Dano)',
+    role: 'shield',
+    gain: 30,
+    narration: 'Bom humor de Mercúcio corta metade do dano!',
+    bossReply: 'Nenhum drama atravessa essa defesa!',
+  },
+];
+
+const FALLBACK_BATTLE_ITEM: CollectibleBattleItem = {
+  id: 'brisa_praia',
+  label: '💚 Respiro da Brisa (+5 HP)',
+  role: 'regen',
+  gain: 20,
+  heal: 5,
+  regenMs: 4000,
+  narration: 'Você respira a brisa do mar e recupera o fôlego!',
+  bossReply: 'O som das ondas acalma o ritmo.',
+};
+
 interface BossConfig {
   title: string;
   sprite: string;
@@ -75,7 +206,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
     mercyLine: 'Twilight guarda o alaúde: "Voe conosco para La Push, Nathália!"',
   },
   quorum_tide: {
-    title: 'MARÉ ESCURA (Aliivibrio fischeri)',
+    title: 'MARÉ ESCURA DE LA PUSH',
     sprite: 'assets/sprites/boss_quorum_tide.webp',
     meterLabel: 'SINTONIA',
     acts: [
@@ -302,6 +433,11 @@ export class BattleScene {
   private bossReplyText = '';
   private spriteImg: HTMLImageElement | null = null;
   private lastTouch: { x: number; y: number } | null = null;
+  private availableItemIds: string[] = [];
+  private usedItemsThisBattle = new Set<string>();
+  private shieldActive = false;
+  private regenRemainingMs = 0;
+  private regenAccumMs = 0;
   private onComplete: ((result: { fightAttempted: number; fightRenamed: boolean }) => void) | null = null;
 
   constructor() {
@@ -343,7 +479,8 @@ export class BattleScene {
   public start(
     kind: BattleKind,
     fightRenamed: boolean,
-    onComplete: (result: { fightAttempted: number; fightRenamed: boolean }) => void,
+    collectedItemIds: string[] = [],
+    onComplete?: (result: { fightAttempted: number; fightRenamed: boolean }) => void,
   ): void {
     this.kind = kind;
     this.active = true;
@@ -360,7 +497,12 @@ export class BattleScene {
     this.invulnMs = 0;
     this.dodgeStreak = 0;
     this.hitThisTurn = false;
-    this.onComplete = onComplete;
+    this.availableItemIds = [...collectedItemIds];
+    this.usedItemsThisBattle.clear();
+    this.shieldActive = false;
+    this.regenRemainingMs = 0;
+    this.regenAccumMs = 0;
+    this.onComplete = onComplete || null;
 
     const cfg = BOSSES[kind];
     this.narrationText = `${cfg.title} entra em cena!`;
@@ -393,6 +535,8 @@ export class BattleScene {
     this.invulnMs = 0;
     this.dodgeStreak = 0;
     this.hitThisTurn = false;
+    this.regenRemainingMs = 0;
+    this.regenAccumMs = 0;
     this.projectiles = [];
     this.phase = 'MENU';
     this.defeatBarEl.classList.add('hidden');
@@ -445,33 +589,68 @@ export class BattleScene {
       return;
     }
 
-    const list = act === 'ACT' ? cfg.acts : cfg.items;
     this.phase = 'SUBMENU';
     this.menuEl.classList.add('hidden');
     this.submenuEl.innerHTML = '';
     this.submenuEl.classList.remove('hidden');
 
-    for (const item of list) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'b-sub-btn';
-      b.textContent = item.label;
-      b.addEventListener('click', () => {
-        audioManager.playSfx('quorum_chime');
-        if (item.label.includes('+5 HP')) {
-          this.hp = Math.min(this.maxHp, this.hp + 5);
-        }
-        this.syncPct = Math.min(100, this.syncPct + item.gain);
-        if (this.syncPct >= 100) {
-          this.mercyBtn.classList.add('ready');
-        }
-        this.narrationText = item.narration;
-        this.bossReplyText = item.bossReply;
-        this.submenuEl.classList.add('hidden');
-        this.menuEl.classList.remove('hidden');
-        this.enterSpeech();
-      });
-      this.submenuEl.appendChild(b);
+    if (act === 'ACT') {
+      for (const item of cfg.acts) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'b-sub-btn';
+        b.textContent = item.label;
+        b.addEventListener('click', () => {
+          audioManager.playSfx('quorum_chime');
+          this.syncPct = Math.min(100, this.syncPct + item.gain);
+          if (this.syncPct >= 100) {
+            this.mercyBtn.classList.add('ready');
+          }
+          this.narrationText = item.narration;
+          this.bossReplyText = item.bossReply;
+          this.submenuEl.classList.add('hidden');
+          this.menuEl.classList.remove('hidden');
+          this.enterSpeech();
+        });
+        this.submenuEl.appendChild(b);
+      }
+    } else {
+      const owned = BATTLE_ITEMS_CATALOG.filter((it) => this.availableItemIds.includes(it.id));
+      const bagItems = owned.length > 0 ? owned : [FALLBACK_BATTLE_ITEM];
+      for (const item of bagItems) {
+        const used = this.usedItemsThisBattle.has(item.id);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'b-sub-btn';
+        b.disabled = used;
+        if (used) b.style.opacity = '0.55';
+        b.textContent = used ? `✓ ${item.label}` : item.label;
+        b.addEventListener('click', () => {
+          if (this.usedItemsThisBattle.has(item.id)) return;
+          this.usedItemsThisBattle.add(item.id);
+          audioManager.playSfx('quorum_chime');
+          if (item.heal) {
+            this.hp = Math.min(this.maxHp, this.hp + item.heal);
+          }
+          if (item.regenMs) {
+            this.regenRemainingMs = item.regenMs;
+            this.regenAccumMs = 0;
+          }
+          if (item.role === 'shield') {
+            this.shieldActive = true;
+          }
+          this.syncPct = Math.min(100, this.syncPct + item.gain);
+          if (this.syncPct >= 100) {
+            this.mercyBtn.classList.add('ready');
+          }
+          this.narrationText = item.narration;
+          this.bossReplyText = item.bossReply;
+          this.submenuEl.classList.add('hidden');
+          this.menuEl.classList.remove('hidden');
+          this.enterSpeech();
+        });
+        this.submenuEl.appendChild(b);
+      }
     }
     const back = document.createElement('button');
     back.type = 'button';
@@ -524,6 +703,16 @@ export class BattleScene {
     }
 
     if (this.phase !== 'DODGE') return;
+
+    if (this.regenRemainingMs > 0) {
+      const step = Math.min(dtMs, this.regenRemainingMs);
+      this.regenRemainingMs -= step;
+      this.regenAccumMs += step;
+      while (this.regenAccumMs >= 1000) {
+        this.regenAccumMs -= 1000;
+        this.hp = Math.min(this.maxHp, this.hp + 2);
+      }
+    }
 
     // Boss-specific projectile spawning inside enlarged 2x arena
     if (Math.random() < 0.095) {
@@ -596,7 +785,8 @@ export class BattleScene {
           }
           audioManager.playSfx('quorum_chime');
         } else if (this.invulnMs <= 0) {
-          this.hp = Math.max(0, this.hp - 4);
+          const dmg = this.shieldActive ? 2 : 4;
+          this.hp = Math.max(0, this.hp - dmg);
           this.invulnMs = 650;
           this.dodgeStreak = 0;
           this.hitThisTurn = true;
@@ -699,6 +889,14 @@ export class BattleScene {
       if (this.dodgeStreak > 0) {
         ctx.fillStyle = ENDESGA32.healGreen;
         ctx.fillText(`Sequência: ${this.dodgeStreak}x`, 128, 80);
+      }
+      if (this.shieldActive) {
+        ctx.fillStyle = ENDESGA32.cyanGlow;
+        ctx.fillText('ESCUDO -50%', 128, 94);
+      }
+      if (this.regenRemainingMs > 0) {
+        ctx.fillStyle = ENDESGA32.healGreen;
+        ctx.fillText('REGEN +HP', 198, 94);
       }
     }
 

@@ -247,7 +247,7 @@ await checkAsync('All portraits (>= 48) in public/assets/portraits/*.webp are 64
   }
 });
 
-check('characters_atlas.json contains all v5.0 sprites, animations, and pixel-art props', () => {
+check('characters_atlas.json contains all v5.0/v5.1 sprites, animations, and 48x48 placa_treaty_idle', () => {
   const atlas = readJson('src/generated/characters_atlas.json');
   const frames = atlas.frames || {};
   const requiredKeys = [
@@ -284,6 +284,7 @@ check('characters_atlas.json contains all v5.0 sprites, animations, and pixel-ar
   }
   assert(frames.nathalia_dance_down.length >= 2, 'nathalia_dance_down must have multiple animation frames');
   assert(frames.soren_fly.length >= 2, 'soren_fly must have multiple animation frames');
+  assert(frames.placa_treaty_idle[0].w === 48 && frames.placa_treaty_idle[0].h === 48, 'placa_treaty_idle must be 48x48');
 });
 
 await checkAsync('boss_twilight_owl.webp is 128x128 with binary alpha and no upper extra 4-wing artifact pixels', async () => {
@@ -444,19 +445,38 @@ check('NowPlayingBar + AudioManager implement 6 playable tracks, ~4s slide, play
   }
 });
 
-check('BiopedexModal implements Pokédex #?? — ???, 3 photo filters, and translated Linha do Tratado', () => {
+check('BiopedexModal removes Palco tab, masks locked universes & album slots with ???, and removes filters', () => {
   const bio = readText('src/ui/biopedex.ts');
+  assert(!/data-tab=["']music["']/.test(indexHtml), 'index.html must not contain Palco tab');
   assert(/#?\?\?\s*[—-]\s*\?\?\?/.test(bio), 'Missing "#?? — ???" spoiler shield in biopedex.ts');
+  assert(/Foto #?\?\?\s*[—-]\s*\?\?\?/.test(bio), 'Missing "Foto #?? — ???" spoiler shield in biopedex.ts');
   assert(bio.includes('Linha do Tratado & La Push (2008)'), 'Missing translated "Linha do Tratado & La Push (2008)"');
   assert(!bio.includes('Treaty Line & La Push'), 'Untranslated "Treaty Line & La Push" still in biopedex.ts');
-  for (const f of ['natural', 'twilight2008', 'mar_brilhante']) {
-    assert(bio.includes(f), `biopedex.ts missing photo filter "${f}"`);
+  for (const f of ['twilight2008', 'mar_brilhante', 'TRACK_LABELS']) {
+    assert(!bio.includes(f), `biopedex.ts still contains removed filter/Palco artifact "${f}"`);
   }
 });
 
-check('BattleScene implements DEFEAT_TURN, 2x arena, 14x14 soul, HP damage, streak reset, and Portuguese labels', () => {
+check('GeckoPhotoGame removes all photo filters and main.ink has 0 Bruno/Molly spoilers before Cap. 7', () => {
+  const gecko = readText('src/minigames/geckoPhotoGame.ts');
+  for (const f of ['twilight2008', 'mar_brilhante', 'TROCAR FILTRO', 'Escolha o filtro']) {
+    assert(!gecko.includes(f), `geckoPhotoGame.ts still contains removed filter UI "${f}"`);
+  }
+  const prePierIdx = inkText.indexOf('=== zona6_entrada ===');
+  assert(prePierIdx > 0, 'Missing === zona6_entrada === in main.ink');
+  const prePierInk = inkText.slice(0, prePierIdx);
+  const prematureMatch = prePierInk.match(/\b(?:bruno|molly)\b/i);
+  assert(!prematureMatch, `Found premature Bruno/Molly mention before Cap. 7: "${prematureMatch?.[0]}"`);
+  for (const needle of ['carta_misteriosa_lida', 'ing_agua_mare', 'ing_brilho_concha', 'ing_brisa_folha', '#item:']) {
+    assert(inkText.includes(needle), `main.ink missing v5.1 quest/item tag "${needle}"`);
+  }
+});
+
+check('BattleScene implements DEFEAT_TURN, 2x arena, 14x14 soul, collectible items, shield, and regen', () => {
   const battle = readText('src/battle/battleScene.ts');
   assert(battle.includes('DEFEAT_TURN'), 'Missing DEFEAT_TURN phase in battleScene.ts');
+  assert(battle.includes('BATTLE_ITEMS_CATALOG'), 'Missing BATTLE_ITEMS_CATALOG in battleScene.ts');
+  assert(battle.includes('shieldActive') && battle.includes('regenRemainingMs'), 'Missing shield/regen mechanics in battleScene.ts');
   assert(/Recomeçar Turno/.test(battle), 'Missing "Recomeçar Turno" prompt in battleScene.ts');
   assert(/SEQUÊNCIA QUEBRADA/i.test(battle), 'Missing streak break message in battleScene.ts');
   assert(/w:\s*246/.test(battle) && /h:\s*166/.test(battle), 'Expected 2x arena dimensions (246x166) in battleScene.ts');
