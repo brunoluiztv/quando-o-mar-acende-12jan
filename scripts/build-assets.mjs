@@ -1332,6 +1332,8 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
 
   // Optional M2 Nathália custom processor
   const customNath = await tryCustomNathaliaModule(helperCtx);
+  const { buildSorenFlyRow } = await import('./lib/soren-sprites.mjs');
+  const customSorenFly = await buildSorenFlyRow(helperCtx);
 
   let nathRows;
   if (customNath && customNath.rows) {
@@ -1450,6 +1452,7 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
   // Merge paired frames if e.g. soren_idle has two slots (soren_perched + soren_flying) or fallback if soren_idle omitted
   const byKey = new Map();
   for (const item of extractedEntries) {
+    if (customSorenFly && item.key === 'soren_fly') continue;
     if (!byKey.has(item.key)) byKey.set(item.key, []);
     byKey.get(item.key).push(item);
   }
@@ -1491,6 +1494,7 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
   };
 
   for (const nr of nathRows) pushRow(nr.key, nr.w, nr.h);
+  if (customSorenFly) pushRow(customSorenFly.key, customSorenFly.w, customSorenFly.h);
   for (const [k, items] of byKey.entries()) pushRow(k, items[0].w, items[0].h);
   for (const pe of propEntries) pushRow(`${pe.kind}_idle`, pe.w, pe.h);
 
@@ -1508,6 +1512,16 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
       } else {
         blitAnimatedFrame(atlasBuf, atlasW, fx, row.y, nr.frames[0], row.w, row.h, f, false);
       }
+      frames[row.key].push({ x: fx, y: row.y, w: row.w, h: row.h });
+    }
+  }
+
+  if (customSorenFly) {
+    const row = rowsMeta[rIdx++];
+    frames[row.key] = [];
+    for (let f = 0; f < 4; f++) {
+      const fx = f * row.w;
+      blitDirectFrame(atlasBuf, atlasW, fx, row.y, customSorenFly.frames[f], row.w, row.h);
       frames[row.key].push({ x: fx, y: row.y, w: row.w, h: row.h });
     }
   }
