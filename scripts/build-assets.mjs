@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { scale2xBuf } from './lib/soren-sprites.mjs';
 
@@ -469,8 +470,8 @@ async function sliceGridFullColor(srcPath, cols, rows, names, outDir, targetW, t
           .ensureAlpha()
           .raw()
           .toBuffer({ resolveWithObject: true });
-        const buf = new Uint8Array(data);
-        const pad = 4;
+        let buf = new Uint8Array(data);
+        const pad = 6;
         for (let y = 0; y < info.height; y++) {
           for (let x = 0; x < info.width; x++) {
             if (x < pad || y < pad || x >= info.width - pad || y >= info.height - pad) {
@@ -481,6 +482,9 @@ async function sliceGridFullColor(srcPath, cols, rows, names, outDir, targetW, t
               buf[p + 3] = 255;
             }
           }
+        }
+        if (cellOpts.pixelize2x) {
+          buf = await pixelizeCell2x(buf, w, h, { ...cellOpts.pixelize2x, isPortrait: true });
         }
         await toFullColorLosslessWebp(buf, w, h, path.join(cellOutDir, `${name}.webp`), cellOpts);
         continue;
@@ -495,7 +499,10 @@ async function sliceGridFullColor(srcPath, cols, rows, names, outDir, targetW, t
           .ensureAlpha()
           .raw()
           .toBuffer({ resolveWithObject: true });
-        await toFullColorLosslessWebp(data, w, h, path.join(cellOutDir, `${name}.webp`), cellOpts);
+        const harmonized = cellOpts.pixelize2x
+          ? await pixelizeCell2x(data, w, h, cellOpts.pixelize2x)
+          : data;
+        await toFullColorLosslessWebp(harmonized, w, h, path.join(cellOutDir, `${name}.webp`), cellOpts);
         continue;
       }
 
@@ -960,6 +967,11 @@ async function runOptionalM2Modules(context) {
       await fn(context);
     }
   }
+  const uiFxModPath = path.resolve('scripts/lib/ui-fx-builder.mjs');
+  if (fs.existsSync(uiFxModPath)) {
+    const mod = await import('./lib/ui-fx-builder.mjs');
+    await mod.buildUiFxSprites(context);
+  }
 }
 
 async function tryCustomNathaliaModule(context) {
@@ -1339,8 +1351,8 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
 
   // Optional M2 Nathália custom processor
   const customNath = await tryCustomNathaliaModule(helperCtx);
-  const { buildSorenFlyRow } = await import('./lib/soren-sprites.mjs');
-  const customSorenFly = await buildSorenFlyRow({ ...helperCtx, atlasScale: ATLAS_SCALE });
+  const { buildSorenDirectionalRows } = await import('./lib/soren-sprites.mjs');
+  const sorenRows = await buildSorenDirectionalRows({ ...helperCtx, atlasScale: ATLAS_SCALE });
 
   let nathRows;
   if (customNath && customNath.rows) {
@@ -1498,8 +1510,9 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
 
   // Merge paired frames if e.g. soren_idle has two slots (soren_perched + soren_flying) or fallback if soren_idle omitted
   const byKey = new Map();
+  const sorenKeySet = new Set(sorenRows.map((r) => r.key));
   for (const item of extractedEntries) {
-    if (customSorenFly && item.key === 'soren_fly') continue;
+    if (sorenKeySet.has(item.key)) continue;
     if (!byKey.has(item.key)) byKey.set(item.key, []);
     byKey.get(item.key).push(item);
   }
@@ -1541,7 +1554,7 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
   };
 
   for (const nr of nathRows) pushRow(nr.key, nr.w, nr.h);
-  if (customSorenFly) pushRow(customSorenFly.key, customSorenFly.w, customSorenFly.h);
+  for (const sr of sorenRows) pushRow(sr.key, sr.w, sr.h);
   for (const [k, items] of byKey.entries()) pushRow(k, items[0].w, items[0].h);
   for (const pe of propEntries) pushRow(`${pe.kind}_idle`, pe.w * ATLAS_SCALE, pe.h * ATLAS_SCALE);
 
@@ -1563,12 +1576,12 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
     }
   }
 
-  if (customSorenFly) {
+  for (const sr of sorenRows) {
     const row = rowsMeta[rIdx++];
     frames[row.key] = [];
     for (let f = 0; f < 4; f++) {
       const fx = f * row.w;
-      blitDirectFrame(atlasBuf, atlasW, fx, row.y, customSorenFly.frames[f], row.w, row.h);
+      blitDirectFrame(atlasBuf, atlasW, fx, row.y, sr.frames[f % sr.frames.length], row.w, row.h);
       frames[row.key].push({ x: fx, y: row.y, w: row.w, h: row.h });
     }
   }
@@ -1590,12 +1603,58 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
       }
       frames[k].push({ x: fx, y: row.y, w: row.w, h: row.h });
     }
+    if (k === 'soren_idle' && !frames.soren_idle_down) {
+      frames.soren_idle_down = frames[k];
+    }
   }
+
+  const PIXELLAB_ATLAS_PROPS = new Set([
+    'canga',
+    'firework_crate',
+    'poster_gloria',
+    'mesa_som',
+    'placa_moria_enigmas',
+    'mesa_lembas',
+    'escada_madeira',
+    'balcao_pedra',
+  ]);
 
   for (const pe of propEntries) {
     const row = rowsMeta[rIdx++];
     frames[row.key] = [];
-    if (propsPath && pe.c >= 0) {
+    const plPropPath = PIXELLAB_ATLAS_PROPS.has(pe.kind)
+      ? path.join('assets-raw/pixellab/atlas-props', `${pe.kind}.png`)
+      : null;
+    if (plPropPath && fs.existsSync(plPropPath)) {
+      const { data, info } = await sharp(plPropPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      let prop2x = (info.width === row.w && info.height === row.h)
+        ? new Uint8Array(data)
+        : resampleNearestCenter(data, info.width, info.height, row.w, row.h, { fit: 'contain' });
+      for (let i = 0; i < prop2x.length; i += 4) {
+        if (prop2x[i + 3] < 128) {
+          prop2x[i] = 0; prop2x[i + 1] = 0; prop2x[i + 2] = 0; prop2x[i + 3] = 0;
+        } else {
+          prop2x[i + 3] = 255;
+        }
+      }
+      cleanExteriorOutline(prop2x, row.w, row.h, { restoreOutline: true });
+      anchorToEndesga32(prop2x, row.w, row.h, { strength: 0.45 });
+      for (let f = 0; f < 4; f++) {
+        const fx = f * row.w;
+        const frameBuf = new Uint8Array(prop2x);
+        // Subtle interior-only accent shimmer on glowing rune/console/firework props
+        if (f % 2 === 1 && (pe.kind === 'placa_moria_enigmas' || pe.kind === 'mesa_som' || pe.kind === 'firework_crate')) {
+          for (let i = 0; i < frameBuf.length; i += 4) {
+            if (frameBuf[i + 3] === 0) continue;
+            if (frameBuf[i] === 0 && frameBuf[i + 1] === 153 && frameBuf[i + 2] === 219) {
+              frameBuf[i] = 44; frameBuf[i + 1] = 232; frameBuf[i + 2] = 245;
+            }
+          }
+        }
+        blitDirectFrame(atlasBuf, atlasW, fx, row.y, frameBuf, row.w, row.h);
+        frames[row.key].push({ x: fx, y: row.y, w: row.w, h: row.h });
+      }
+    } else if (propsPath && pe.c >= 0) {
       const baseProp = await extractPropCell(propsPath, propCols, propRows, pe.c, pe.r, pe.w, pe.h);
       for (let f = 0; f < 4; f++) {
         const fx = f * row.w;
@@ -1663,21 +1722,23 @@ async function buildFromManifest() {
     'cap5_verona_sacada',
     'cap6_pier_12jan',
   ];
-  const hdLotrArtifact = 'C:/Users/ResTIC55/.gemini/antigravity/brain/640f35b3-9f28-4a93-899a-780855b89220/cap_lotr_terra_media_1798511038472.jpg';
   for (const name of cutsceneDefaults) {
     const entry = byKey.get(name);
-    const srcPath =
-      name === 'cap_lotr_terra_media' && fs.existsSync(hdLotrArtifact)
-        ? hdLotrArtifact
-        : resolveGeneratedFile(entryFile(entry, name), { required: true });
+    const srcPath = resolveGeneratedFile(entryFile(entry, name), { required: true });
     const { data, info } = await sharp(srcPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let outBuf;
     if (info.width === 270 && info.height === 480) {
-      const up = scale2xBuf(new Uint8Array(data), 270, 480);
-      await toFullColorLosslessWebp(up, 540, 960, `public/assets/cutscenes/${name}.webp`);
+      outBuf = scale2xBuf(new Uint8Array(data), 270, 480);
+    } else if (info.width === 540 && info.height === 960) {
+      outBuf = new Uint8Array(data);
     } else {
-      const resized = await sharp(srcPath).resize(540, 960, { fit: 'cover' }).ensureAlpha().raw().toBuffer();
-      await toFullColorLosslessWebp(resized, 540, 960, `public/assets/cutscenes/${name}.webp`);
+      outBuf = resampleNearestCenter(data, info.width, info.height, 540, 960, { fit: 'cover' });
     }
+    const qPng = await sharp(Buffer.from(outBuf), { raw: { width: 540, height: 960, channels: 4 } })
+      .png({ palette: true, colours: 128, dither: 0, compressionLevel: 9 })
+      .toBuffer();
+    const { data: qRaw } = await sharp(qPng).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    await toFullColorLosslessWebp(qRaw, 540, 960, `public/assets/cutscenes/${name}.webp`);
   }
 
   // 2. 3 Portrait 4x4 sheets -> 256x256 full-color lossless WebP
@@ -1716,6 +1777,7 @@ async function buildFromManifest() {
     const slots = entry?.slots || ps.slots;
     await sliceGridFullColor(srcPath, entry?.cols || 4, entry?.rows || 4, slots, 'public/assets/portraits', 256, 256, {
       portraitBorderClean: true,
+      pixelize2x: { colours: 64, anchorStrength: 0.16 },
     });
   }
 
@@ -1752,7 +1814,7 @@ async function buildFromManifest() {
     'public/assets/keepsakes',
     600,
     400,
-    { nativeCrop: true },
+    { nativeCrop: true, pixelize2x: { colours: 96, anchorStrength: 0.14 } },
   );
 
   // 4. Bosses & Title Desk Sheet (bosses_and_title_grid 3x3)
@@ -1888,6 +1950,86 @@ async function buildFromManifest() {
   });
 }
 
+export async function pixelizeCell2x(rawData, w, h, { colours = 64, anchorStrength = 0.16, isPortrait = false } = {}) {
+  const halfW = Math.max(1, Math.floor(w / 2));
+  const halfH = Math.max(1, Math.floor(h / 2));
+  const down = resampleNearestCenter(rawData, w, h, halfW, halfH, { fit: 'cover' });
+
+  if (isPortrait) {
+    // Normalize exterior dark/slate/navy border to pure #181425 so all 48 portraits match seamlessly
+    const isNearDarkBorder = (r, g, b) =>
+      (r < 56 && g < 48 && b < 76) ||
+      (r < 62 && g < 62 && b < 66 && Math.max(r, g, b) - Math.min(r, g, b) < 16);
+    const visited = new Uint8Array(halfW * halfH);
+    const queue = new Int32Array(halfW * halfH);
+    let head = 0;
+    let tail = 0;
+    const tryPush = (x, y) => {
+      const idx = y * halfW + x;
+      if (visited[idx]) return;
+      const p = idx * 4;
+      if (isNearDarkBorder(down[p], down[p + 1], down[p + 2])) {
+        visited[idx] = 1;
+        queue[tail++] = idx;
+      }
+    };
+    for (let x = 0; x < halfW; x++) {
+      tryPush(x, 0);
+      tryPush(x, halfH - 1);
+    }
+    for (let y = 0; y < halfH; y++) {
+      tryPush(0, y);
+      tryPush(halfW - 1, y);
+    }
+    while (head < tail) {
+      const idx = queue[head++];
+      const x = idx % halfW;
+      const y = (idx - x) / halfW;
+      const p = idx * 4;
+      down[p] = OUTLINE_RGB[0];
+      down[p + 1] = OUTLINE_RGB[1];
+      down[p + 2] = OUTLINE_RGB[2];
+      down[p + 3] = 255;
+      if (x > 0) tryPush(x - 1, y);
+      if (x + 1 < halfW) tryPush(x + 1, y);
+      if (y > 0) tryPush(x, y - 1);
+      if (y + 1 < halfH) tryPush(x, y + 1);
+    }
+    for (let y = 0; y < halfH; y++) {
+      for (let x = 0; x < halfW; x++) {
+        if (x < 3 || y < 3 || x >= halfW - 3 || y >= halfH - 3) {
+          const p = (y * halfW + x) * 4;
+          down[p] = OUTLINE_RGB[0];
+          down[p + 1] = OUTLINE_RGB[1];
+          down[p + 2] = OUTLINE_RGB[2];
+          down[p + 3] = 255;
+        }
+      }
+    }
+  }
+
+  anchorToEndesga32(down, halfW, halfH, { strength: anchorStrength, snapDist: 18 });
+  const qPng = await sharp(Buffer.from(down), { raw: { width: halfW, height: halfH, channels: 4 } })
+    .png({ palette: true, colours, dither: 0, compressionLevel: 9 })
+    .toBuffer();
+  const { data: qRaw } = await sharp(qPng).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+
+  const out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const sy = Math.min(halfH - 1, y >> 1);
+    for (let x = 0; x < w; x++) {
+      const sx = Math.min(halfW - 1, x >> 1);
+      const si = (sy * halfW + sx) * 4;
+      const di = (y * w + x) * 4;
+      out[di] = qRaw[si];
+      out[di + 1] = qRaw[si + 1];
+      out[di + 2] = qRaw[si + 2];
+      out[di + 3] = 255;
+    }
+  }
+  return out;
+}
+
 async function main() {
   const hasManifest = fs.existsSync(MANIFEST_PATH);
   if (STRICT_MODE && !hasManifest) {
@@ -1903,7 +2045,9 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (path.resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

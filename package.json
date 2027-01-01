@@ -12,6 +12,7 @@
     "story:compile": "node scripts/compile-story.mjs",
     "story:validate": "node scripts/validate-story-graph.mjs",
     "story:lint": "node scripts/lint-dialogue.mjs",
+    "story:export": "node scripts/export-all-texts.mjs",
     "story:promote": "node scripts/promote-story.mjs",
     "assets:build": "node scripts/build-assets.mjs",
     "assets:check": "node scripts/optimize-media.mjs --check",
@@ -19,7 +20,7 @@
     "audio:import": "node scripts/import-custom-audio.mjs",
     "budget:check": "node scripts/check-budget.mjs",
     "guard:test": "node scripts/test-story-guard.mjs",
-    "qa": "node scripts/test-story-guard.mjs && node scripts/compile-story.mjs && node scripts/validate-story-graph.mjs && node scripts/lint-dialogue.mjs && tsc --noEmit && vite build && node scripts/optimize-media.mjs --check && node scripts/check-budget.mjs"
+    "qa": "node scripts/test-story-guard.mjs && node scripts/compile-story.mjs && node scripts/validate-story-graph.mjs && node scripts/lint-dialogue.mjs && node scripts/export-all-texts.mjs && tsc --noEmit && vite build && node scripts/optimize-media.mjs --check && node scripts/check-budget.mjs"
   },
   "dependencies": {
     "@panzoom/panzoom": "^4.6.2",

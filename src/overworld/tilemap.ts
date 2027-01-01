@@ -44,6 +44,7 @@ interface TileMetaEntry {
 }
 
 interface TilesetMeta {
+  propsScale?: number;
   tiles: Record<string, TileMetaEntry>;
   autotiles: Record<string, AtlasRect[]>;
   props: Record<string, AtlasRect>;
@@ -177,13 +178,22 @@ function tileAt(zone: ZoneMap, row: number, col: number): number {
   return zone.ground[r * zone.width + c] || 1;
 }
 
-function cardinalMask(zone: ZoneMap, row: number, col: number, matchFn: (neighborTile: number) => boolean): number {
-  let mask = 0;
-  if (row > 0 && matchFn(tileAt(zone, row - 1, col))) mask |= 1; // N
-  if (col < zone.width - 1 && matchFn(tileAt(zone, row, col + 1))) mask |= 2; // E
-  if (row < zone.height - 1 && matchFn(tileAt(zone, row + 1, col))) mask |= 4; // S
-  if (col > 0 && matchFn(tileAt(zone, row, col - 1))) mask |= 8; // W
-  return mask;
+function vertexHas(zone: ZoneMap, vr: number, vc: number, matchFn: (neighborTile: number) => boolean): boolean {
+  return (
+    (vr > 0 && vc > 0 && matchFn(tileAt(zone, vr - 1, vc - 1))) ||
+    (vr > 0 && vc < zone.width && matchFn(tileAt(zone, vr - 1, vc))) ||
+    (vr < zone.height && vc > 0 && matchFn(tileAt(zone, vr, vc - 1))) ||
+    (vr < zone.height && vc < zone.width && matchFn(tileAt(zone, vr, vc)))
+  );
+}
+
+function wangCornerMask(zone: ZoneMap, row: number, col: number, matchFn: (neighborTile: number) => boolean): number {
+  if (matchFn(tileAt(zone, row, col))) return 0;
+  const nw = vertexHas(zone, row, col, matchFn) ? 8 : 0;
+  const ne = vertexHas(zone, row, col + 1, matchFn) ? 4 : 0;
+  const sw = vertexHas(zone, row + 1, col, matchFn) ? 2 : 0;
+  const se = vertexHas(zone, row + 1, col + 1, matchFn) ? 1 : 0;
+  return nw | ne | sw | se;
 }
 
 function drawAutotileOverlay(
@@ -298,44 +308,61 @@ export function renderTilemap(
 
       ctx.drawImage(tilesetFloorImg, rect.x, rect.y, rect.w, rect.h, x, y, 16, 16);
 
-      // 4-bit cardinal autotiling transitions (N=1, E=2, S=4, W=8)
+      // 4-corner Wang autotiling transitions (NW=8, NE=4, SW=2, SE=1)
       if (tile === 2 || tile === 3 || tile === 6 || tile === 7) {
-        const seaMask = cardinalMask(zone, row, col, (n) => n === 4);
+        const seaMask = wangCornerMask(zone, row, col, (n) => n === 4);
         drawAutotileOverlay(ctx, bioluminescent ? 'edge_shore_bio' : 'edge_shore_foam', seaMask, x, y);
       }
       if (tile === 2 || tile === 3 || tile === 12) {
-        const grassMask = cardinalMask(zone, row, col, (n) => n === 1);
+        const grassMask = wangCornerMask(zone, row, col, (n) => n === 1);
         drawAutotileOverlay(ctx, 'edge_grass_to_sand', grassMask, x, y);
       }
       if (tile === 15) {
-        const meadowMask = cardinalMask(zone, row, col, (n) => n === 14);
+        const meadowMask = wangCornerMask(zone, row, col, (n) => n === 14);
         drawAutotileOverlay(ctx, 'edge_meadow_to_stone', meadowMask, x, y);
       }
       if (tile === 10) {
-        const pierMask = cardinalMask(zone, row, col, (n) => n === 4);
+        const pierMask = wangCornerMask(zone, row, col, (n) => n === 4);
         drawAutotileOverlay(ctx, 'edge_pier_timber', pierMask, x, y);
       }
       if (tile === 1 || tile === 2 || tile === 14) {
-        const pathMask = cardinalMask(zone, row, col, (n) => n === 12);
+        const pathMask = wangCornerMask(zone, row, col, (n) => n === 12);
         drawAutotileOverlay(ctx, 'edge_path_border', pathMask, x, y);
       }
       if (tile === 14 || tile === 15) {
-        const brookMask = cardinalMask(zone, row, col, (n) => n === 18);
+        const brookMask = wangCornerMask(zone, row, col, (n) => n === 18);
         drawAutotileOverlay(ctx, 'edge_brook_bank', brookMask, x, y);
       }
       if (!SOLID_TILES.has(tile)) {
-        const cliffMask = cardinalMask(zone, row, col, (n) => CLIFF_OR_TREE_TILES.has(n));
+        const cliffMask = wangCornerMask(zone, row, col, (n) => CLIFF_OR_TREE_TILES.has(n));
         drawAutotileOverlay(ctx, 'edge_cliff_shadow', cliffMask, x, y);
       }
 
       // Visible Linha do Tratado carved along sand col 14 in La Push (walkable / solid: false)
       if (zone.id === 'zona3' && col === 14 && !SOLID_TILES.has(tile)) {
+        // Sunken driftwood boundary groove
+        ctx.fillStyle = ENDESGA32.bark;
+        ctx.fillRect(x + 6, y, 4, 16);
         ctx.fillStyle = ENDESGA32.woodDark;
         ctx.fillRect(x + 7, y, 2, 16);
-        ctx.fillStyle = ENDESGA32.mistLight;
-        ctx.fillRect(x + 6, y + (row % 2 === 0 ? 2 : 10), 4, 3);
-        ctx.fillStyle = ENDESGA32.cyanGlow;
-        ctx.fillRect(x + 7, y + (row % 2 === 0 ? 3 : 11), 2, 1);
+        ctx.fillStyle = ENDESGA32.sandShadow;
+        ctx.fillRect(x + 7, y + ((row * 5) % 11), 1, 3);
+        // Carved wooden stake every row, alternating offset
+        const sy = y + (row % 2 === 0 ? 2 : 9);
+        ctx.fillStyle = ENDESGA32.bark;
+        ctx.fillRect(x + 5, sy, 6, 7);
+        ctx.fillStyle = ENDESGA32.woodDark;
+        ctx.fillRect(x + 6, sy + 1, 4, 5);
+        ctx.fillStyle = ENDESGA32.sandWarm;
+        ctx.fillRect(x + 6, sy + 1, 4, 1);
+        ctx.fillStyle = ENDESGA32.sandShadow;
+        ctx.fillRect(x + 6, sy + 2, 1, 4);
+        if (row % 2 === 0) {
+          ctx.fillStyle = ENDESGA32.cyanGlow;
+          ctx.fillRect(x + 8, sy + 4, 1, 1);
+          ctx.fillStyle = ENDESGA32.mistLight;
+          ctx.fillRect(x + 9, sy + 5, 1, 1);
+        }
       }
 
       if (propsReady) {
@@ -343,8 +370,11 @@ export function renderTilemap(
         if (propName) {
           const pRect = tilesetMeta.props[propName];
           if (pRect) {
-            const dy = pRect.h > 16 ? y - (pRect.h - 16) : y;
-            ctx.drawImage(tilesetPropsImg, pRect.x, pRect.y, pRect.w, pRect.h, x, dy, pRect.w, pRect.h);
+            const propsScale = tilesetMeta.propsScale || 1;
+            const drawW = pRect.w / propsScale;
+            const drawH = pRect.h / propsScale;
+            const dy = drawH > 16 ? y - (drawH - 16) : y;
+            ctx.drawImage(tilesetPropsImg, pRect.x, pRect.y, pRect.w, pRect.h, x, dy, drawW, drawH);
           }
         }
       }
@@ -394,14 +424,26 @@ export function renderAmbientOverlay(
     }
   }
   if (zone.ambient === 'lanterns' || zone.ambient === 'starlight' || zone.ambient === 'vitral') {
+    // Catenary-draped string cable
     ctx.fillStyle = ENDESGA32.mistDark;
-    ctx.fillRect(0, 16, 270, 1);
+    for (let x = 0; x < 270; x++) {
+      ctx.fillRect(x, 15 + Math.round(Math.sin(x * 0.11) * 1.5), 1, 1);
+    }
     for (let lx = 14; lx < 264; lx += 30) {
       const pulse = Math.sin(timeMs / 320 + lx) > 0;
+      const cy = 15 + Math.round(Math.sin(lx * 0.11) * 1.5);
+      ctx.fillStyle = 'rgba(254, 174, 52, 0.10)';
+      ctx.fillRect(lx - 5, cy + 1, 11, 11);
       ctx.fillStyle = 'rgba(254, 174, 52, 0.18)';
-      ctx.fillRect(lx - 4, 15, 9, 9);
+      ctx.fillRect(lx - 3, cy + 3, 7, 7);
+      ctx.fillStyle = ENDESGA32.panel;
+      ctx.fillRect(lx - 1, cy + 1, 3, 2);
+      ctx.fillStyle = ENDESGA32.amber;
+      ctx.fillRect(lx - 1, cy + 3, 3, 4);
       ctx.fillStyle = pulse ? ENDESGA32.gold : ENDESGA32.amber;
-      ctx.fillRect(lx - 1, 17, 3, 4);
+      ctx.fillRect(lx, cy + 4, 1, 2);
+      ctx.fillStyle = ENDESGA32.white;
+      ctx.fillRect(lx - 1, cy + 3, 1, 1);
     }
   }
   if (bioluminescent) {

@@ -262,7 +262,6 @@ async function repairPortraits() {
   };
 
   await restoreFromGitPortrait('ca36bf3', 'public/assets/portraits/bruno_rindo.webp', path.join(GEN_DIR, 'portraits_sheet_1.png'), 7);
-  await restoreFromGitPortrait('ca36bf3', 'public/assets/portraits/alvaro_astra.webp', path.join(GEN_DIR, 'portraits_sheet_2.png'), 9);
   await restoreFromGitPortrait('ca36bf3', 'public/assets/portraits/isabela_astra.webp', path.join(GEN_DIR, 'portraits_sheet_2.png'), 10);
 
   // Smooth blocky 64->256 cells [12..15] in portraits_sheet_3.png using Scale2x x2 from native 64x64 grid
@@ -284,7 +283,7 @@ async function repairPortraits() {
   }
   const s3Updated = await sharp(s3Path).ensureAlpha().composite(s3Composites).png().toBuffer();
   fs.writeFileSync(s3Path, s3Updated);
-  console.log('✓ Upgraded portraits for Álvaro, Isabela, Bruno (rindo), Caetano & QEVA? trio');
+  console.log('✓ Upgraded portraits for Isabela, Bruno (rindo), Caetano & QEVA? trio');
 }
 
 function drawSignText(buf, w, h, ox, oy) {
@@ -481,10 +480,7 @@ async function repairCap3Cutscene() {
 }
 
 async function main() {
-  await repairBandSprites();
-  await repairPortraits();
-  await repairAlbumPhotos();
-  await repairCap3Cutscene();
+  console.log('ℹ hd-band-and-photo-repairs.mjs: skipped legacy git-show overwrites to protect user-updated masters.');
 }
 
 main().catch((err) => {

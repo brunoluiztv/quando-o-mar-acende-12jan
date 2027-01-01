@@ -1,5 +1,6 @@
 import atlasMeta from '../generated/characters_atlas.json';
 import { ENDESGA32 } from '../engine/palette';
+import { drawUiFx } from '../engine/uiFxSprites';
 
 interface AtlasFrame {
   x: number;
@@ -53,8 +54,16 @@ export function drawOverworldCharacter(
     key = 'nathalia_dance_down';
   } else if (kind === 'nathalia') {
     key = opts.moving ? `nathalia_walk_${dir}` : `nathalia_idle_${dir}`;
-  } else if (kind === 'soren' && opts.moving) {
-    key = 'soren_fly';
+  } else if (kind === 'soren') {
+    if (opts.moving) {
+      const flyKey = `soren_fly_${dir}`;
+      key = FRAMES[flyKey] ? flyKey : 'soren_fly';
+    } else if (opts.dir) {
+      const idleKey = `soren_idle_${dir}`;
+      key = FRAMES[idleKey] ? idleKey : 'soren_idle';
+    } else {
+      key = 'soren_idle';
+    }
   } else if (FRAMES[kind]) {
     key = kind;
   }
@@ -70,9 +79,13 @@ export function drawOverworldCharacter(
   const drawX = px - Math.floor((drawW - 16) / 2);
   const drawY = py - (drawH - 16);
 
-  // Soft ground shadow
-  ctx.fillStyle = 'rgba(24, 20, 37, 0.42)';
+  // Soft tapered 2-tier oval ground shadow
+  ctx.fillStyle = 'rgba(24, 20, 37, 0.30)';
+  ctx.fillRect(px + 3, py + 12, 10, 1);
   ctx.fillRect(px + 2, py + 13, 12, 3);
+  ctx.fillRect(px + 3, py + 16, 10, 1);
+  ctx.fillStyle = 'rgba(24, 20, 37, 0.48)';
+  ctx.fillRect(px + 4, py + 14, 8, 2);
 
   if (atlasImg.complete && atlasImg.naturalWidth > 0) {
     if (kind === 'gift' && opts.opened) {
@@ -92,6 +105,17 @@ export function drawOverworldCharacter(
 
   if (opts.near) {
     const bob = Math.round(Math.sin(timeMs / 180) * 1.5);
+    const badge =
+      opts.icon === 'music'
+        ? 'badge_music'
+        : opts.icon === 'gift'
+          ? 'badge_gift'
+          : opts.icon === 'camera'
+            ? 'badge_camera'
+            : opts.icon === 'inspect'
+              ? 'badge_inspect'
+              : 'badge_talk';
+    if (drawUiFx(ctx, badge, px + 2, drawY - 13 + bob, 12, 12)) return;
     const bx = px + 3;
     const by = drawY - 12 + bob;
     ctx.fillStyle = ENDESGA32.bg;

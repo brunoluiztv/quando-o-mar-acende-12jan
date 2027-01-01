@@ -92,7 +92,7 @@ Sobre a sua canga há um envelope lacrado em cera azul — e, ao lado, uma mesa 
 
 === zona1_portal_bloqueado ===
 #speaker:soren #expr:solene #voice:soren
-Espere! Primeiro acenda o Frasco do Mar Brilhante na Mesa de Praia e fale comigo!
+Espere! Fale com os 3 Pokémon a nordeste na restinga e acenda o Frasco na Mesa de Praia!
 -> END
 
 === z1_save_point ===
@@ -126,9 +126,9 @@ HP restaurado.
     Uma <cyan>Mesa de Praia</cyan> de madeira rústica na areia. Zero fluxo laminar, cem por cento charme.
     { not ing_agua_mare or not ing_brilho_concha or not ing_brisa_folha:
         { not carta_misteriosa_lida:
-            Um frasco vazio espera sobre a madeira. Talvez valha ler a <gold>carta na canga</gold> antes de misturar reagentes desconhecidos.
+            Um frasco vazio espera sobre a madeira. Leia a <gold>carta na canga</gold> ao sul ou fale com os 3 Pokémon a nordeste na restinga.
         - else:
-            Ainda faltam amostras. Três Pokémon na restinga parecem estar guardando exatamente o que a carta pediu.
+            Ainda faltam amostras. Rowlet, Pikachu e Eevee estão a nordeste na restinga com o que a carta pediu.
         }
         -> END
     }

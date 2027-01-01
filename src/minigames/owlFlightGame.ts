@@ -1,4 +1,5 @@
 import { ENDESGA32 } from '../engine/palette';
+import { drawUiFx } from '../engine/uiFxSprites';
 import { audioManager } from '../audio/audioManager';
 import { drawOverworldCharacter } from '../overworld/sprites';
 import { MinigameResult } from './types';
@@ -227,8 +228,10 @@ export class OwlFlightGame {
     ctx.fillRect(0, 0, 270, 480);
 
     // Parallax stars & moon
-    ctx.fillStyle = ENDESGA32.sandLight;
-    ctx.fillRect(204, 52, 22, 22);
+    if (!drawUiFx(ctx, 'moon_crescent', 200, 48, 28, 28)) {
+      ctx.fillStyle = ENDESGA32.sandLight;
+      ctx.fillRect(204, 52, 22, 22);
+    }
     for (let i = 0; i < 16; i++) {
       const sx = 270 - ((Math.floor(timeMs * 0.03) + i * 47) % 270);
       const sy = 50 + ((i * 29) % 300);
@@ -236,7 +239,19 @@ export class OwlFlightGame {
       ctx.fillRect(sx, sy, 2, 2);
     }
 
-    // Distant sea
+    // Distant pine cliffs & sea
+    const cliffOff = Math.floor(timeMs * 0.02) % 40;
+    ctx.fillStyle = ENDESGA32.panel;
+    ctx.fillRect(0, 378, 270, 8);
+    ctx.fillStyle = ENDESGA32.pineDark;
+    for (let x = -40; x < 290; x += 20) {
+      const bx = x - cliffOff;
+      const h = 8 + ((x * 3 + 400) % 12);
+      for (let k = 0; k < h; k++) {
+        const w = Math.max(1, Math.round((k / h) * 6));
+        ctx.fillRect(bx + 7 - w, 386 - h + k, w * 2, 1);
+      }
+    }
     ctx.fillStyle = ENDESGA32.seaDeep;
     ctx.fillRect(0, 386, 270, 22);
     ctx.fillStyle = ENDESGA32.cyanGlow;
@@ -249,15 +264,18 @@ export class OwlFlightGame {
       const ix = Math.round(it.x);
       const iy = Math.round(it.y);
       if (it.kind === 'ring') {
+        if (drawUiFx(ctx, 'wind_ring', ix - 8, iy - 14, 16, 28)) continue;
         ctx.strokeStyle = ENDESGA32.gold;
         ctx.lineWidth = 2;
         ctx.strokeRect(ix - 8, iy - 14, 16, 28);
       } else if (it.kind === 'metal_feather') {
+        if (drawUiFx(ctx, 'proj_feather', ix - 8, iy - 8, 16, 16)) continue;
         ctx.fillStyle = ENDESGA32.mistLight;
         ctx.fillRect(ix - 7, iy - 2, 14, 4);
         ctx.fillStyle = ENDESGA32.soulRed;
         ctx.fillRect(ix - 7, iy - 1, 4, 2);
       } else {
+        if (drawUiFx(ctx, 'wind_gust', ix - 11, iy - 4, 22, 8)) continue;
         ctx.fillStyle = ENDESGA32.mistLight;
         ctx.fillRect(ix - 12, iy - 4, 24, 8);
       }
@@ -272,10 +290,10 @@ export class OwlFlightGame {
       ctx.fillRect(sorenDrawX - 20, Math.round(this.owlY) - 2, 20, 4);
     }
 
-    // Soren & Gylfie flying (moving: true uses soren_fly)
+    // Soren & Gylfie flying (moving: true uses soren_fly_right)
     const blinkSkip = this.stunMs > 0 && Math.floor(this.stunMs / 70) % 2 === 0;
     if (!blinkSkip) {
-      drawOverworldCharacter(ctx, 'soren', sorenDrawX, Math.round(this.owlY) - 10, timeMs, { moving: true });
+      drawOverworldCharacter(ctx, 'soren', sorenDrawX, Math.round(this.owlY) - 10, timeMs, { moving: true, dir: 'right' });
     }
     drawOverworldCharacter(ctx, 'gylfie', 22, Math.round(this.owlY) - 24, timeMs, { moving: true });
 

@@ -1,4 +1,5 @@
 import { ENDESGA32 } from '../engine/palette';
+import { drawUiFx } from '../engine/uiFxSprites';
 import { audioManager } from '../audio/audioManager';
 import { drawOverworldCharacter } from '../overworld/sprites';
 import { MinigameResult, StageMode } from './types';
@@ -317,11 +318,39 @@ export class GuitarHeroGame {
     ctx.fillStyle = `rgba(44, 232, 245, ${beatPulse.toFixed(2)})`;
     ctx.fillRect(140, 18, 120, 128);
 
+    // Stage truss + lights + speaker stacks
+    ctx.fillStyle = ENDESGA32.slate;
+    ctx.fillRect(0, 36, 270, 2);
+    for (let tx = 0; tx < 270; tx += 6) ctx.fillRect(tx, 38 + ((tx / 6) % 2), 1, 2);
+    for (let lx = 20; lx < 270; lx += 46) {
+      ctx.fillStyle = ENDESGA32.panel;
+      ctx.fillRect(lx - 3, 40, 7, 4);
+      ctx.fillStyle = beatPulse > 0.16 ? ENDESGA32.gold : ENDESGA32.amber;
+      ctx.fillRect(lx - 1, 44, 3, 2);
+    }
+    for (const sx of [2, 250]) {
+      ctx.fillStyle = ENDESGA32.panel;
+      ctx.fillRect(sx, 76, 18, 42);
+      ctx.fillStyle = ENDESGA32.slate;
+      ctx.fillRect(sx + 1, 77, 16, 40);
+      for (const cy of [86, 106]) {
+        const r = beatPulse > 0.16 ? 6 : 5;
+        ctx.fillStyle = ENDESGA32.bg;
+        ctx.fillRect(sx + 9 - r, cy - r, r * 2, r * 2);
+        ctx.fillStyle = ENDESGA32.mistDark;
+        ctx.fillRect(sx + 7, cy - 2, 4, 4);
+      }
+    }
+
     // Stage floor
     ctx.fillStyle = ENDESGA32.bark;
     ctx.fillRect(0, 118, 270, 28);
     ctx.fillStyle = ENDESGA32.woodDark;
     ctx.fillRect(0, 118, 270, 3);
+    ctx.fillStyle = ENDESGA32.bg;
+    for (let px = 0; px < 270; px += 34) ctx.fillRect(px + ((px / 34) % 2) * 17, 124, 1, 22);
+    ctx.fillStyle = ENDESGA32.woodDark;
+    ctx.fillRect(0, 132, 270, 1);
 
     // Band sprites animated on stage without clipping
     const bandAnimMs = timeMs + this.combo * 12;
@@ -408,6 +437,8 @@ export class GuitarHeroGame {
         }
       }
       if (!n.hit && ny >= 146 && ny <= 435) {
+        const gemName = ['rhythm_gem_cyan', 'rhythm_gem_gold', 'rhythm_gem_plum', 'rhythm_gem_green'][n.lane];
+        if (this.mode !== 'dance' && drawUiFx(ctx, gemName, cx - 16, Math.round(ny) - 8, 32, 16)) continue;
         ctx.fillStyle = ENDESGA32.bg;
         ctx.fillRect(cx - 17, Math.round(ny) - 8, 34, 16);
         ctx.fillStyle = col;
@@ -433,6 +464,9 @@ export class GuitarHeroGame {
       ctx.strokeStyle = col;
       ctx.lineWidth = 2;
       ctx.strokeRect(lx + 4, HIT_Y - 8, 59, 64);
+      ctx.strokeStyle = activePad ? ENDESGA32.white : ENDESGA32.panel;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(lx + 7.5, HIT_Y - 4.5, 52, 57);
       ctx.fillStyle = activePad ? ENDESGA32.bg : col;
       ctx.font = '11px PixelUI, monospace';
       ctx.fillText(labels[l], lx + 28, HIT_Y + 28);

@@ -1,4 +1,5 @@
 import { ENDESGA32 } from '../engine/palette';
+import { drawUiFx } from '../engine/uiFxSprites';
 import { audioManager } from '../audio/audioManager';
 import { MinigameResult } from './types';
 
@@ -148,6 +149,44 @@ export class BiotechLabGame {
     const addedCount = this.ingredients.filter((i) => i.added).length;
     const fx = 109;
     const fy = 152;
+    // Night-sea backdrop + wooden beach bench
+    ctx.fillStyle = ENDESGA32.panel;
+    ctx.fillRect(10, 72, 250, 100);
+    ctx.fillStyle = ENDESGA32.seaDeep;
+    ctx.fillRect(10, 150, 250, 22);
+    for (let i = 0; i < 9; i++) {
+      ctx.fillStyle = i % 3 === 0 ? ENDESGA32.white : ENDESGA32.cyanGlow;
+      ctx.fillRect((i * 29 + Math.floor(timeMs / 60)) % 246 + 12, 154 + (i % 3) * 5, 5, 1);
+    }
+    ctx.fillStyle = ENDESGA32.bark;
+    ctx.fillRect(10, 172, 250, 48);
+    ctx.fillStyle = ENDESGA32.woodDark;
+    for (const by of [174, 190, 206]) {
+      ctx.fillRect(10, by, 250, 12);
+      ctx.fillStyle = ENDESGA32.sandShadow;
+      ctx.fillRect(16 + (by % 40), by + 3, 38, 1);
+      ctx.fillRect(150 - (by % 30), by + 7, 46, 1);
+      ctx.fillStyle = ENDESGA32.woodDark;
+    }
+    const flaskDrawn = drawUiFx(ctx, 'erlenmeyer_flask', fx - 6, fy + 4, 64, 64);
+    if (flaskDrawn) {
+      const lvl = addedCount === 0 ? 0 : addedCount === 1 ? 10 : addedCount === 2 ? 20 : 30;
+      if (lvl > 0) {
+        const glow = addedCount >= 3 && (this.phase === 'done' || Math.sin(timeMs / 180) > 0);
+        ctx.fillStyle = addedCount >= 3 ? (glow ? ENDESGA32.cyanGlow : ENDESGA32.seaBright) : addedCount === 2 ? ENDESGA32.seaBright : ENDESGA32.seaDeep;
+        for (let k = 0; k < lvl; k++) {
+          const y = fy + 60 - k;
+          const half = Math.round(18 - k * 0.35);
+          ctx.fillRect(fx + 26 - half, y, half * 2, 1);
+        }
+        for (let b = 0; b < addedCount + 1; b++) {
+          const by = fy + 58 - ((timeMs / 30 + b * 11) % lvl);
+          ctx.fillStyle = b % 2 ? ENDESGA32.white : ENDESGA32.cyanGlow;
+          ctx.fillRect(fx + 18 + b * 5, Math.round(by), 2, 2);
+        }
+      }
+    }
+    if (!flaskDrawn) {
     ctx.fillStyle = ENDESGA32.bg;
     ctx.fillRect(fx + 18, fy, 16, 18);
     ctx.fillRect(fx + 10, fy + 16, 32, 10);
@@ -174,6 +213,7 @@ export class BiotechLabGame {
       ctx.fillRect(fx + 14, fy + 36, 4, 4);
       ctx.fillRect(fx + 32, fy + 44, 3, 3);
     }
+    }
 
     if (this.phase === 'mix') {
       ctx.fillStyle = ENDESGA32.bg;
@@ -192,12 +232,12 @@ export class BiotechLabGame {
         ctx.lineWidth = 2;
         ctx.strokeRect(cx, cy, 78, 92);
 
-        // Mini bottle / shell icon
-        ctx.fillStyle = ing.color;
-        ctx.fillRect(cx + 26, cy + 16, 26, 28);
-        ctx.fillStyle = ENDESGA32.white;
-        ctx.fillRect(cx + 33, cy + 10, 12, 8);
-        ctx.fillRect(cx + 30, cy + 20, 6, 6);
+        // Ingredient icon (PixelLab 2x HD)
+        const icon = i === 0 ? 'ing_seawater' : i === 1 ? 'ing_shell' : 'ing_ipomoea';
+        if (!drawUiFx(ctx, icon, cx + 23, cy + 12, 32, 32)) {
+          ctx.fillStyle = ing.color;
+          ctx.fillRect(cx + 26, cy + 16, 26, 28);
+        }
 
         ctx.fillStyle = ENDESGA32.white;
         ctx.font = '8px PixelUI, monospace';
@@ -245,10 +285,13 @@ export class BiotechLabGame {
       for (let i = 0; i < 3; i++) {
         const sx = 54 + i * 70;
         const lit = i < this.waveProgress;
-        ctx.fillStyle = lit ? ENDESGA32.cyanGlow : ENDESGA32.panel;
+        ctx.fillStyle = lit ? ENDESGA32.seaDeep : ENDESGA32.panel;
         ctx.fillRect(sx, 300, 24, 20);
-        ctx.strokeStyle = lit ? ENDESGA32.white : ENDESGA32.mistLight;
+        ctx.strokeStyle = lit ? ENDESGA32.cyanGlow : ENDESGA32.mistLight;
         ctx.strokeRect(sx, 300, 24, 20);
+        ctx.globalAlpha = lit ? 1 : 0.4;
+        drawUiFx(ctx, 'ing_shell', sx + 2, 300, 20, 20);
+        ctx.globalAlpha = 1;
       }
 
       ctx.fillStyle = this.phase === 'done' ? ENDESGA32.seaDeep : ENDESGA32.panel;

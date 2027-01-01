@@ -1,4 +1,5 @@
 import { ENDESGA32 } from '../engine/palette';
+import { drawUiFx, isUiFxReady } from '../engine/uiFxSprites';
 import { audioManager } from '../audio/audioManager';
 
 export type BattleKind = 'twilight_owl' | 'quorum_tide' | 'lotr_council' | 'verona_tragedy' | 'molly_gifts';
@@ -868,11 +869,94 @@ export class BattleScene {
     }
   }
 
+  private renderUpperBackdrop(ctx: CanvasRenderingContext2D): void {
+    const t = this.timerMs;
+    const stars = (n: number, col: string) => {
+      for (let i = 0; i < n; i++) {
+        if (Math.sin(t / 400 + i * 1.9) < -0.4) continue;
+        ctx.fillStyle = col;
+        ctx.fillRect((i * 53 + 17) % 262, (i * 29 + 5) % 70, 1, 1);
+      }
+    };
+    if (this.kind === 'twilight_owl') {
+      stars(18, ENDESGA32.mistLight);
+      drawUiFx(ctx, 'moon_crescent', 94, 10, 16, 16);
+      ctx.fillStyle = ENDESGA32.panel;
+      ctx.fillRect(0, 96, 270, 12);
+      ctx.fillStyle = ENDESGA32.pineDark;
+      for (let x = 0; x < 270; x += 14) {
+        const h = 10 + ((x * 7) % 9);
+        for (let k = 0; k < h; k++) {
+          const w = Math.max(1, Math.round((k / h) * 5));
+          ctx.fillRect(x + 6 - w, 106 - h + k, w * 2, 1);
+        }
+      }
+    } else if (this.kind === 'quorum_tide') {
+      stars(14, ENDESGA32.mistLight);
+      ctx.fillStyle = ENDESGA32.panel;
+      ctx.fillRect(0, 84, 270, 24);
+      ctx.fillStyle = ENDESGA32.seaDeep;
+      ctx.fillRect(0, 92, 270, 16);
+      for (let i = 0; i < 12; i++) {
+        const gx = Math.floor((i * 41 + t * 0.02) % 270);
+        ctx.fillStyle = i % 3 === 0 ? ENDESGA32.white : ENDESGA32.cyanGlow;
+        ctx.fillRect(gx, 94 + (i % 4) * 3, 4, 1);
+      }
+    } else if (this.kind === 'lotr_council') {
+      ctx.fillStyle = ENDESGA32.panel;
+      ctx.fillRect(0, 88, 270, 20);
+      ctx.fillStyle = ENDESGA32.slate;
+      for (const ax of [118, 196]) {
+        ctx.fillRect(ax, 40, 4, 68);
+        ctx.fillRect(ax + 56, 40, 4, 68);
+        for (let k = 0; k < 30; k++) {
+          const yy = 40 - Math.round(Math.sin((k / 29) * Math.PI) * 14);
+          ctx.fillRect(ax + k * 2, yy, 2, 2);
+        }
+      }
+      for (let i = 0; i < 10; i++) {
+        const fx = Math.round((i * 37 + Math.sin(t / 700 + i) * 10 + 270) % 270);
+        const fy = Math.round(20 + ((i * 23) % 70) + Math.cos(t / 600 + i) * 4);
+        ctx.fillStyle = i % 2 ? ENDESGA32.gold : ENDESGA32.cyanGlow;
+        ctx.fillRect(fx, fy, 1, 1);
+      }
+    } else if (this.kind === 'verona_tragedy') {
+      stars(12, ENDESGA32.mistMid);
+      ctx.fillStyle = ENDESGA32.panel;
+      ctx.fillRect(0, 92, 270, 16);
+      ctx.fillStyle = ENDESGA32.velvet;
+      ctx.fillRect(0, 90, 270, 2);
+      for (let x = 4; x < 270; x += 10) {
+        ctx.fillRect(x, 94, 3, 10);
+        ctx.fillRect(x - 1, 96, 5, 2);
+      }
+      for (const lx of [112, 180, 250]) {
+        const on = Math.sin(t / 300 + lx) > -0.6;
+        ctx.fillStyle = 'rgba(254, 174, 52, 0.18)';
+        ctx.fillRect(lx - 3, 74, 7, 7);
+        ctx.fillStyle = on ? ENDESGA32.gold : ENDESGA32.amber;
+        ctx.fillRect(lx - 1, 76, 3, 3);
+      }
+    } else {
+      stars(16, ENDESGA32.mistLight);
+      ctx.fillStyle = ENDESGA32.panel;
+      ctx.fillRect(0, 98, 270, 10);
+      for (let x = 6; x < 270; x += 18) {
+        const yy = 8 + Math.round(Math.sin(x * 0.11) * 2);
+        ctx.fillStyle = ENDESGA32.slate;
+        ctx.fillRect(x, yy - 1, 18, 1);
+        ctx.fillStyle = Math.sin(t / 280 + x) > 0 ? ENDESGA32.gold : ENDESGA32.amber;
+        ctx.fillRect(x + 8, yy, 2, 3);
+      }
+    }
+  }
+
   public render(ctx: CanvasRenderingContext2D): void {
     if (!this.active) return;
     const cfg = BOSSES[this.kind];
     ctx.fillStyle = ENDESGA32.bg;
     ctx.fillRect(0, 0, 270, 480);
+    this.renderUpperBackdrop(ctx);
 
     // Animated Boss Sprite (96x96 at y=8..104)
     const bob = Math.round(Math.sin(this.timerMs / 220) * 2);
@@ -949,10 +1033,26 @@ export class BattleScene {
     ctx.strokeRect(this.box.x, this.box.y, this.box.w, this.box.h);
 
     if (this.phase === 'DODGE') {
-      // 8x8..12x12 Projectiles
+      ctx.fillStyle = ENDESGA32.bg;
+      ctx.fillRect(this.box.x + 1, this.box.y + 1, this.box.w - 2, this.box.h - 2);
+      // 2x HD thematic projectiles
       for (const p of this.projectiles) {
         const px = Math.round(p.x);
         const py = Math.round(p.y);
+        const fxName = p.heal
+          ? 'proj_heal'
+          : this.kind === 'lotr_council'
+            ? p.sparkle ? 'proj_star' : 'proj_ring'
+            : this.kind === 'twilight_owl'
+              ? 'proj_feather'
+              : this.kind === 'verona_tragedy'
+                ? 'proj_rose'
+                : this.kind === 'quorum_tide'
+                  ? 'proj_wave'
+                  : 'proj_gift_paw';
+        const fw = p.heal ? 10 : 12;
+        const fh = p.heal ? 10 : fxName === 'proj_wave' ? 10 : 12;
+        if (drawUiFx(ctx, fxName, px - fw / 2, py - fh / 2, fw, fh)) continue;
         ctx.fillStyle = ENDESGA32.bg;
         ctx.fillRect(px - 5, py - 5, 10, 10);
         ctx.fillStyle = p.color;
@@ -996,6 +1096,20 @@ export class BattleScene {
         const sx = Math.round(this.soulX);
         const sy = Math.round(this.soulY);
         const heartColor = this.kind === 'quorum_tide' ? ENDESGA32.cyanGlow : ENDESGA32.soulRed;
+        if (this.shieldActive) {
+          ctx.globalAlpha = 0.75 + 0.25 * Math.sin(this.timerMs / 140);
+          drawUiFx(ctx, 'soul_shield_ring', sx - 9, sy - 9, 18, 18);
+          ctx.globalAlpha = 1;
+        }
+        if (this.regenRemainingMs > 0) {
+          const a = this.timerMs / 260;
+          drawUiFx(ctx, 'soul_regen_spark', sx + Math.cos(a) * 11 - 4, sy + Math.sin(a) * 11 - 4, 8, 8);
+          drawUiFx(ctx, 'soul_regen_spark', sx - Math.cos(a) * 11 - 4, sy - Math.sin(a) * 11 - 4, 8, 8);
+        }
+        const heartFx = this.kind === 'quorum_tide' ? 'soul_heart_cyan' : 'soul_heart_red';
+        if (isUiFxReady() && drawUiFx(ctx, heartFx, sx - 7, sy - 7, 14, 14)) {
+          // HD heart drawn
+        } else {
         ctx.fillStyle = ENDESGA32.bg;
         ctx.fillRect(sx - 7, sy - 6, 6, 5);
         ctx.fillRect(sx + 1, sy - 6, 6, 5);
@@ -1012,6 +1126,7 @@ export class BattleScene {
 
         ctx.fillStyle = ENDESGA32.white;
         ctx.fillRect(sx - 4, sy - 4, 2, 2);
+        }
       }
     } else if (this.phase === 'DEFEAT_TURN') {
       ctx.fillStyle = ENDESGA32.gold;

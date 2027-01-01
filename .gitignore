@@ -5,7 +5,9 @@ dist-archive/
 *.log
 assets-raw/tmp/
 assets-raw/generated/
+assets-raw/pixellab/
 assets-raw/custom-audio/
+.agents/mcp_config.json
 __pycache__/
 *.pyc
 dialogos-e-textos-completos.txt

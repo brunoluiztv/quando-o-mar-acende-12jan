@@ -3,7 +3,7 @@ import './styles/envelope.css';
 import { ENDESGA32 } from './engine/palette';
 import { audioManager } from './audio/audioManager';
 import { InkRunner, StoryLine } from './story/inkRunner';
-import { ZONES, renderTilemap, renderAmbientOverlay, resolveMovement, MapObject } from './overworld/tilemap';
+import { ZONES, renderTilemap, renderAmbientOverlay, resolveMovement, isPositionBlocked, MapObject } from './overworld/tilemap';
 import { Follower } from './overworld/follower';
 import { drawOverworldCharacter } from './overworld/sprites';
 import { DialogueBox } from './ui/dialogueBox';
@@ -62,6 +62,7 @@ let camY = 100;
 let playerDir: 'down' | 'up' | 'left' | 'right' = 'down';
 let playerMoving = false;
 let tapTarget: { x: number; y: number; obj?: MapObject } | null = null;
+let tapStuckMs = 0;
 let portalCooldownMs = 0;
 let cardUnlocked = false;
 
@@ -201,13 +202,13 @@ function updateObjectiveHint(): void {
       (runner.getVar<boolean>('ing_brilho_concha') ? 1 : 0) +
       (runner.getVar<boolean>('ing_brisa_folha') ? 1 : 0);
     if (runner.getVar<boolean>('bioprocess_calibrated')) {
-      hudObjective.textContent = 'Siga ao norte até o Penhasco';
-    } else if (!runner.getVar<boolean>('carta_misteriosa_lida')) {
-      hudObjective.textContent = 'Leia a carta misteriosa na canga de praia';
+      hudObjective.textContent = 'Siga pela trilha norte até o Penhasco';
+    } else if (!runner.getVar<boolean>('carta_misteriosa_lida') && ingCount === 0) {
+      hudObjective.textContent = 'Leia a carta na canga (ao sul) ou explore a restinga';
     } else if (ingCount < 3) {
-      hudObjective.textContent = `Colete os itens da praia (${ingCount}/3) na restinga`;
+      hudObjective.textContent = `Fale com os 3 Pokémon a nordeste na restinga (${ingCount}/3)`;
     } else {
-      hudObjective.textContent = 'Prepare o frasco na Mesa de Praia e fale com Soren';
+      hudObjective.textContent = 'Acenda o frasco na Mesa de Praia (à direita)';
     }
   } else if (currentZoneId === 'zona2') {
     hudObjective.textContent = runner.getVar<boolean>('twilight_owl_befriended')
@@ -241,6 +242,10 @@ function switchZone(zoneId: string): void {
   if (!z) return;
   currentZoneId = zoneId;
   hudZone.textContent = z.title;
+  if (zoneId !== 'zona1' && !runner.getVar<boolean>('soren_following')) {
+    runner.setVar('soren_following', true);
+    follower.active = true;
+  }
   const spawn = z.objects.find((o) => o.type === 'spawn');
   if (spawn) {
     playerX = spawn.x;
@@ -251,6 +256,7 @@ function switchZone(zoneId: string): void {
   }
   portalCooldownMs = 1200;
   tapTarget = null;
+  tapStuckMs = 0;
   updateObjectiveHint();
   void audioManager.playBgm(z.bgm);
 }
@@ -402,6 +408,10 @@ function launchMinigame(id: string, afterCb: () => void): void {
   } else if (id === 'biotech_lab') {
     biotechLab.start((res) => {
       runner.setVar('bioprocess_calibrated', true);
+      if (!runner.getVar<boolean>('soren_following')) {
+        runner.setVar('soren_following', true);
+        follower.active = true;
+      }
       collectedItems.add('frasco_mar');
       savePersistedState();
       doneWrap(res);
@@ -528,25 +538,62 @@ function isObjectHidden(obj: MapObject): boolean {
   return obj.name === 'soren_npc' && Boolean(runner.getVar<boolean>('soren_following'));
 }
 
+function resetMovementInputs(): void {
+  tapTarget = null;
+  tapStuckMs = 0;
+  joyOrigin = null;
+  joy.dx = 0;
+  joy.dy = 0;
+  joyKnob.style.transform = 'translate(0, 0)';
+}
+
+function pushOutOfZoneHazard(ox: number, oy: number, minDist: number, verticalOnly = false): void {
+  const zone = ZONES[currentZoneId];
+  let dx = playerX + 8 - ox;
+  let dy = playerY + 12 - oy;
+  if (verticalOnly) {
+    dx = 0;
+    dy = dy >= 0 ? 1 : -1;
+  } else {
+    const len = Math.hypot(dx, dy);
+    if (len < 0.5) {
+      dx = 0;
+      dy = -1;
+    } else {
+      dx /= len;
+      dy /= len;
+    }
+  }
+  for (let step = 0; step < 20; step++) {
+    const fx = playerX + 8;
+    const fy = playerY + 12;
+    const dist = verticalOnly ? Math.abs(oy - fy) : Math.hypot(ox - fx, oy - fy);
+    if (dist >= minDist) break;
+    const moved = resolveMovement(zone, playerX, playerY, dx * 4, dy * 4);
+    if (moved.x === playerX && moved.y === playerY) break;
+    playerX = moved.x;
+    playerY = moved.y;
+  }
+}
+
 function triggerMapObject(obj: MapObject): void {
   if (obj.type === 'portal') {
     if (obj.props.gateVar && !runner.getVar<boolean>(obj.props.gateVar)) {
-      const pushed = resolveMovement(ZONES[currentZoneId], playerX, playerY, 0, 16);
-      playerX = pushed.x;
-      playerY = pushed.y;
-      tapTarget = null;
+      resetMovementInputs();
+      pushOutOfZoneHazard(obj.x + 8, obj.y + 8, 38, true);
       portalCooldownMs = 1500;
       startKnot(`${currentZoneId}_portal_bloqueado`);
       return;
     }
     if (obj.props.knot) {
+      resetMovementInputs();
       portalCooldownMs = 1500;
-      tapTarget = null;
       startKnot(obj.props.knot);
     }
     return;
   }
   if (obj.props.knot) {
+    resetMovementInputs();
     startKnot(obj.props.knot);
   }
 }
@@ -567,6 +614,21 @@ function interactNearest(): void {
     if (d < bestDist) {
       bestDist = d;
       closest = obj;
+    }
+  }
+  if (!closest && currentZoneId === 'zona1' && follower.active) {
+    const fd = Math.hypot(follower.x - playerX, follower.y - playerY);
+    if (fd < 42) {
+      closest = {
+        id: -1,
+        name: 'soren_follower',
+        type: 'npc',
+        x: follower.x,
+        y: follower.y,
+        width: 16,
+        height: 16,
+        props: { knot: 'z1_soren_intro' },
+      };
     }
   }
   if (closest) {
@@ -660,8 +722,42 @@ canvas.addEventListener('pointerdown', (e) => {
     }
   }
 
+  if (!hit && currentZoneId === 'zona1' && follower.active) {
+    const fd = Math.hypot(follower.x + 8 - worldX, follower.y + 8 - worldY);
+    if (fd < 28) {
+      hit = {
+        id: -1,
+        name: 'soren_follower',
+        type: 'npc',
+        x: follower.x,
+        y: follower.y,
+        width: 16,
+        height: 16,
+        props: { knot: 'z1_soren_intro' },
+      };
+    }
+  }
+
+  tapStuckMs = 0;
   if (hit) {
-    tapTarget = { x: hit.x, y: hit.y + 18, obj: hit };
+    const candidates = [
+      [0, 18],
+      [0, -18],
+      [-18, 0],
+      [18, 0],
+    ].filter(([ox, oy]) => !isPositionBlocked(zone, hit.x + ox, hit.y + oy));
+    let standX = hit.x;
+    let standY = hit.y;
+    if (candidates.length > 0) {
+      candidates.sort(
+        ([ax, ay], [bx, by]) =>
+          Math.hypot(hit.x + ax - playerX, hit.y + ay - playerY) -
+          Math.hypot(hit.x + bx - playerX, hit.y + by - playerY),
+      );
+      standX = hit.x + candidates[0][0];
+      standY = hit.y + candidates[0][1];
+    }
+    tapTarget = { x: standX, y: standY, obj: hit };
   } else {
     tapTarget = { x: worldX - 8, y: worldY - 8 };
   }
@@ -741,7 +837,15 @@ let lastTime = performance.now();
 function loop(now: number): void {
   const dt = Math.min(50, Math.max(0, now - lastTime));
   lastTime = now;
-  if (portalCooldownMs > 0) portalCooldownMs = Math.max(0, portalCooldownMs - dt);
+  const uiBlocking =
+    dialogue.isOpen() ||
+    !cutsceneOverlay.classList.contains('hidden') ||
+    !keepsakeOverlay.classList.contains('hidden') ||
+    battle.active ||
+    isMinigameActive();
+  if (!uiBlocking && portalCooldownMs > 0) {
+    portalCooldownMs = Math.max(0, portalCooldownMs - dt);
+  }
 
   let vx = joy.dx;
   let vy = joy.dy;
@@ -750,7 +854,10 @@ function loop(now: number): void {
   if (keys.has('arrowup') || keys.has('w')) vy -= 1;
   if (keys.has('arrowdown') || keys.has('s')) vy += 1;
 
-  if (Math.abs(vx) > 0.1 || Math.abs(vy) > 0.1) tapTarget = null;
+  if (Math.abs(vx) > 0.1 || Math.abs(vy) > 0.1) {
+    tapTarget = null;
+    tapStuckMs = 0;
+  }
 
   if (guitarHero.active) {
     guitarHero.update(dt);
@@ -771,6 +878,7 @@ function loop(now: number): void {
       if (d < 8) {
         const targetObj = tapTarget.obj;
         tapTarget = null;
+        tapStuckMs = 0;
         if (targetObj) triggerMapObject(targetObj);
       } else {
         vx = dx / d;
@@ -787,9 +895,24 @@ function loop(now: number): void {
     }
 
     const zone = ZONES[currentZoneId];
+    const prevX = playerX;
+    const prevY = playerY;
     const moved = resolveMovement(zone, playerX, playerY, vx * speed, vy * speed);
     playerX = moved.x;
     playerY = moved.y;
+    if (tapTarget && Math.hypot(playerX - prevX, playerY - prevY) < 0.15) {
+      tapStuckMs += dt;
+      if (tapStuckMs >= 260) {
+        const pendingObj = tapTarget.obj;
+        tapTarget = null;
+        tapStuckMs = 0;
+        if (pendingObj && Math.hypot(pendingObj.x - playerX, pendingObj.y - playerY) < 44) {
+          triggerMapObject(pendingObj);
+        }
+      }
+    } else {
+      tapStuckMs = 0;
+    }
     follower.update(playerX, playerY, playerDir);
 
     // Smooth camera centered on Nathalia
@@ -809,8 +932,11 @@ function loop(now: number): void {
           triggerMapObject(obj);
           break;
         }
-        if (obj.type === 'trigger' && Math.hypot(ox - fx, oy - fy) < Number(obj.props.radius || 32)) {
-          portalCooldownMs = 2000;
+        const radius = Number(obj.props.radius || 32);
+        if (obj.type === 'trigger' && Math.hypot(ox - fx, oy - fy) < radius) {
+          resetMovementInputs();
+          pushOutOfZoneHazard(ox, oy, radius + 14, false);
+          portalCooldownMs = 1600;
           if (obj.props.knot) startKnot(obj.props.knot);
           break;
         }

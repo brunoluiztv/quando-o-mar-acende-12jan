@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
+import { loadWangAutotileOverlays, loadPropsSheet2x, snapBufferToEndesga32, loadSeamlessFloorOverrides } from './pixellab-importer.mjs';
 
 const PALETTE = {
   bg: '#181425',
@@ -163,7 +164,7 @@ function drawFloorTile(pc, ox, oy, tileId, variant, animFrame = 0, bioLit = fals
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
           if (y >= 9) pc.px(x, y, PALETTE.sandShadow, ox, oy);
-          else if ((rng(x, y, 3) % 7) === 0) pc.px(x, y, PALETTE.sandLight, ox, oy);
+          else if (x > 0 && x < 15 && (rng(x, y, 3) % 7) === 0) pc.px(x, y, PALETTE.sandLight, ox, oy);
         }
       }
       const shift = (animFrame * 3 + v * 4) % 16;
@@ -526,160 +527,61 @@ function drawFloorTile(pc, ox, oy, tileId, variant, animFrame = 0, bioLit = fals
 }
 
 function drawAutotileMask(pc, ox, oy, kind, mask) {
-  const hasN = (mask & 1) !== 0;
-  const hasE = (mask & 2) !== 0;
-  const hasS = (mask & 4) !== 0;
-  const hasW = (mask & 8) !== 0;
-
-  if (kind === 'edge_shore_foam' || kind === 'edge_shore_bio') {
-    const cMain = kind === 'edge_shore_bio' ? PALETTE.cyanGlow : PALETTE.white;
-    const cSub = kind === 'edge_shore_bio' ? PALETTE.seaBright : PALETTE.mistLight;
-    if (hasN) {
-      for (let x = 0; x < 16; x++) {
-        pc.px(x, 0, cSub, ox, oy);
-        if (x % 2 === 0) pc.px(x, 1, cMain, ox, oy);
-      }
-    }
-    if (hasS) {
-      for (let x = 0; x < 16; x++) {
-        pc.px(x, 15, cSub, ox, oy);
-        if (x % 2 === 1) pc.px(x, 14, cMain, ox, oy);
-      }
-    }
-    if (hasW) {
-      for (let y = 0; y < 16; y++) {
-        pc.px(0, y, cSub, ox, oy);
-        if (y % 2 === 0) pc.px(1, y, cMain, ox, oy);
-      }
-    }
-    if (hasE) {
-      for (let y = 0; y < 16; y++) {
-        pc.px(15, y, cSub, ox, oy);
-        if (y % 2 === 1) pc.px(14, y, cMain, ox, oy);
-      }
-    }
-    return;
-  }
-
-  if (kind === 'edge_grass_to_sand' || kind === 'edge_meadow_to_stone') {
-    const dark = PALETTE.pineMid;
-    const mid = PALETTE.leafGreen;
-    const hi = PALETTE.healGreen;
-    if (hasN) {
-      for (let x = 0; x < 16; x += 2) {
-        pc.px(x, 0, dark, ox, oy);
-        pc.px(x + 1, 0, mid, ox, oy);
-        if (x % 4 === 0) pc.px(x, 1, hi, ox, oy);
-      }
-    }
-    if (hasS) {
-      for (let x = 0; x < 16; x += 2) {
-        pc.px(x, 15, dark, ox, oy);
-        pc.px(x + 1, 15, mid, ox, oy);
-        if (x % 4 === 2) pc.px(x + 1, 14, hi, ox, oy);
-      }
-    }
-    if (hasW) {
-      for (let y = 0; y < 16; y += 2) {
-        pc.px(0, y, dark, ox, oy);
-        pc.px(0, y + 1, mid, ox, oy);
-        if (y % 4 === 0) pc.px(1, y, hi, ox, oy);
-      }
-    }
-    if (hasE) {
-      for (let y = 0; y < 16; y += 2) {
-        pc.px(15, y, dark, ox, oy);
-        pc.px(15, y + 1, mid, ox, oy);
-        if (y % 4 === 2) pc.px(14, y + 1, hi, ox, oy);
-      }
-    }
-    return;
-  }
+  if (mask === 0) return;
+  const bNW = (mask & 8) !== 0;
+  const bNE = (mask & 4) !== 0;
+  const bSW = (mask & 2) !== 0;
+  const bSE = (mask & 1) !== 0;
 
   if (kind === 'edge_cliff_shadow') {
-    if (hasN) {
-      pc.fill(0, 0, 16, 2, PALETTE.bg, ox, oy);
-      for (let x = 0; x < 16; x += 2) pc.px(x, 2, PALETTE.panel, ox, oy);
-    }
-    if (hasS) {
-      pc.fill(0, 15, 16, 1, PALETTE.bg, ox, oy);
-    }
-    if (hasW) {
-      pc.fill(0, 0, 2, 16, PALETTE.bg, ox, oy);
-      for (let y = 0; y < 16; y += 2) pc.px(2, y, PALETTE.panel, ox, oy);
-    }
-    if (hasE) {
-      pc.fill(14, 0, 2, 16, PALETTE.bg, ox, oy);
+    for (let y = 0; y < 16; y++) {
+      const v = y / 15;
+      for (let x = 0; x < 16; x++) {
+        const u = x / 15;
+        const w =
+          (1 - u) * (1 - v) * (bNW ? 1 : 0) +
+          u * (1 - v) * (bNE ? 1 : 0) +
+          (1 - u) * v * (bSW ? 1 : 0) +
+          u * v * (bSE ? 1 : 0);
+        if (w >= 0.72) pc.px(x, y, PALETTE.bg, ox, oy);
+        else if (w >= 0.54 && ((x + y) % 2 === 0)) pc.px(x, y, PALETTE.panel, ox, oy);
+      }
     }
     return;
   }
 
   if (kind === 'edge_pier_timber') {
-    if (hasN) {
-      pc.fill(0, 0, 16, 2, PALETTE.bark, ox, oy);
-      pc.px(3, 0, PALETTE.amber, ox, oy);
-      pc.px(12, 0, PALETTE.amber, ox, oy);
-    }
-    if (hasS) {
-      pc.fill(0, 14, 16, 2, PALETTE.bg, ox, oy);
-      pc.fill(0, 13, 16, 1, PALETTE.bark, ox, oy);
-    }
-    if (hasW) {
-      pc.fill(0, 0, 2, 16, PALETTE.bark, ox, oy);
-      pc.px(0, 4, PALETTE.amber, ox, oy);
-      pc.px(0, 12, PALETTE.amber, ox, oy);
-    }
-    if (hasE) {
-      pc.fill(14, 0, 2, 16, PALETTE.bark, ox, oy);
-      pc.px(15, 4, PALETTE.amber, ox, oy);
-      pc.px(15, 12, PALETTE.amber, ox, oy);
+    for (let y = 0; y < 16; y++) {
+      const v = y / 15;
+      for (let x = 0; x < 16; x++) {
+        const u = x / 15;
+        const w =
+          (1 - u) * (1 - v) * (bNW ? 1 : 0) +
+          u * (1 - v) * (bNE ? 1 : 0) +
+          (1 - u) * v * (bSW ? 1 : 0) +
+          u * v * (bSE ? 1 : 0);
+        if (w >= 0.76) {
+          pc.px(x, y, PALETTE.bark, ox, oy);
+        } else if (w >= 0.62) {
+          const lantern = (x === 3 || x === 12) && (y <= 2 || y >= 13);
+          pc.px(x, y, lantern ? PALETTE.amber : PALETTE.woodDark, ox, oy);
+        }
+      }
     }
     return;
   }
 
-  if (kind === 'edge_path_border') {
-    if (hasN) {
-      for (let x = 1; x < 15; x += 3) {
-        pc.px(x, 0, PALETTE.woodDark, ox, oy);
-        pc.px(x + 1, 0, PALETTE.sandWarm, ox, oy);
-      }
-    }
-    if (hasS) {
-      for (let x = 0; x < 15; x += 3) {
-        pc.px(x, 15, PALETTE.woodDark, ox, oy);
-        pc.px(x + 1, 15, PALETTE.sandShadow, ox, oy);
-      }
-    }
-    if (hasW) {
-      for (let y = 1; y < 15; y += 3) pc.px(0, y, PALETTE.woodDark, ox, oy);
-    }
-    if (hasE) {
-      for (let y = 0; y < 15; y += 3) pc.px(15, y, PALETTE.woodDark, ox, oy);
-    }
-    return;
-  }
-
-  if (kind === 'edge_brook_bank') {
-    if (hasN) {
-      for (let x = 0; x < 16; x++) {
-        pc.px(x, 0, x % 3 === 0 ? PALETTE.mistLight : PALETTE.mistDark, ox, oy);
-        if (x % 4 === 1) pc.px(x, 1, PALETTE.pineMid, ox, oy);
-      }
-    }
-    if (hasS) {
-      for (let x = 0; x < 16; x++) {
-        pc.px(x, 15, x % 3 === 1 ? PALETTE.mistLight : PALETTE.mistDark, ox, oy);
-      }
-    }
-    if (hasW) {
-      for (let y = 0; y < 16; y++) {
-        pc.px(0, y, y % 3 === 0 ? PALETTE.mistLight : PALETTE.mistDark, ox, oy);
-      }
-    }
-    if (hasE) {
-      for (let y = 0; y < 16; y++) {
-        pc.px(15, y, y % 3 === 1 ? PALETTE.mistLight : PALETTE.mistDark, ox, oy);
-      }
+  // Fallback for other groups if PixelLab Wang files are absent
+  for (let y = 0; y < 16; y++) {
+    const v = y / 15;
+    for (let x = 0; x < 16; x++) {
+      const u = x / 15;
+      const w =
+        (1 - u) * (1 - v) * (bNW ? 1 : 0) +
+        u * (1 - v) * (bNE ? 1 : 0) +
+        (1 - u) * v * (bSW ? 1 : 0) +
+        u * v * (bSE ? 1 : 0);
+      if (w >= 0.66) pc.px(x, y, PALETTE.mistLight, ox, oy);
     }
   }
 }
@@ -902,21 +804,16 @@ export async function buildTilesets(context = {}) {
   // Note: '16' (mallorn_canopy) intentionally uses drawFloorTile()'s pixel-art Mallorn over green meadow
   // to avoid the bright yellow sky borders in sheet slots 56/57.
   const SHEET_SLOT_MAP = {
-    '1': { variants: [6, 7, 6, 7] },
     '2': { variants: [8, 9, 10, 9] },
-    '3': { variants: [11, 12, 11, 12], anim: [11, 12, 11, 12] },
     '4': { variants: [16, 17, 18, 19], anim: [16, 18, 17, 19], animBio: [20, 21, 22, 23] },
-    '5': { variants: [24, 25, 24, 25] },
     '6': { variants: [26, 27, 26, 27] },
     '7': { variants: [28, 28, 28, 28], anim: [28, 28, 28, 28] },
     '8': { variants: [32, 33, 32, 33] },
-    '9': { variants: [36, 37, 36, 37] },
     '10': { variants: [40, 41, 40, 41] },
     '11': { variants: [44, 45, 44, 45] },
     '12': { variants: [46, 47, 46, 47] },
     '13': { variants: [34, 35, 34, 35] },
     '14': { variants: [48, 49, 48, 49] },
-    '15': { variants: [50, 51, 50, 51] },
     '18': { variants: [52, 53, 52, 53], anim: [52, 53, 52, 53] },
   };
 
@@ -945,6 +842,7 @@ export async function buildTilesets(context = {}) {
     }
   };
 
+  const floorOverrides = await loadSeamlessFloorOverrides({ resampleNearestCenter });
   const floorMeta = {};
   for (let tileId = 1; tileId <= 18; tileId++) {
     const row = tileId - 1;
@@ -957,6 +855,8 @@ export async function buildTilesets(context = {}) {
       if (slotCfg?.variants?.[v] !== undefined) {
         tryBlitSheetSlot(slotCfg.variants[v], ox, oy);
       }
+      const ovr = floorOverrides[String(tileId)]?.[v];
+      if (ovr) floor.blitFrom(ovr, 16, 16, 0, 0, ox, oy, 16, 16);
       variants.push({ x: ox, y: oy, w: 16, h: 16 });
     }
 
@@ -992,46 +892,59 @@ export async function buildTilesets(context = {}) {
     };
   }
 
+  const wangOverlays = await loadWangAutotileOverlays('assets-raw/pixellab/tilesets');
   const autotiles = {};
   for (let gi = 0; gi < AUTOTILE_GROUPS.length; gi++) {
     const groupName = AUTOTILE_GROUPS[gi];
     const row = 18 + gi;
     autotiles[groupName] = [];
+    const customMasks = wangOverlays[groupName];
     for (let mask = 0; mask < 16; mask++) {
       const ox = mask * 16;
       const oy = row * 16;
-      drawAutotileMask(floor, ox, oy, groupName, mask);
+      if (customMasks?.[mask]) {
+        floor.blitFrom(customMasks[mask], 16, 16, 0, 0, ox, oy, 16, 16);
+      } else {
+        drawAutotileMask(floor, ox, oy, groupName, mask);
+      }
       autotiles[groupName].push({ x: ox, y: oy, w: 16, h: 16 });
     }
   }
 
-  // Props sheet (128x64)
-  const propsW = 128;
-  const propsH = 64;
-  const props = new PixelCanvas(propsW, propsH);
-  drawEnvProps(props);
+  snapBufferToEndesga32(floor.buf);
+
+  // Props sheet (256x128, 2x HD via PixelLab MCP + Endesga-32)
+  const propsData = await loadPropsSheet2x({
+    propsDir: 'assets-raw/pixellab/props',
+    atlasPropsDir: 'assets-raw/pixellab/atlas-props',
+    resampleNearestCenter,
+  });
+  const propsW = propsData.width;
+  const propsH = propsData.height;
+  const propsScale = propsData.scale;
+  const propsBuf = propsData.buf;
 
   const propsMeta = {
-    shell_a: { x: 0, y: 0, w: 16, h: 16 },
-    shell_b: { x: 16, y: 0, w: 16, h: 16 },
-    ipomoea_a: { x: 32, y: 0, w: 16, h: 16 },
-    ipomoea_b: { x: 48, y: 0, w: 16, h: 16 },
-    driftwood: { x: 64, y: 0, w: 16, h: 16 },
-    firework_crate: { x: 80, y: 0, w: 16, h: 16 },
-    hobbit_fence: { x: 96, y: 0, w: 16, h: 16 },
-    pier_bollard: { x: 112, y: 0, w: 16, h: 16 },
-    wildflower_a: { x: 0, y: 16, w: 16, h: 16 },
-    wildflower_b: { x: 16, y: 16, w: 16, h: 16 },
-    rune_pebble: { x: 32, y: 16, w: 16, h: 16 },
-    meadow_clover: { x: 48, y: 16, w: 16, h: 16 },
-    stage_cable: { x: 64, y: 16, w: 16, h: 16 },
-    velvet_petal: { x: 80, y: 16, w: 16, h: 16 },
-    lantern_post_a: { x: 0, y: 32, w: 16, h: 32 },
-    lantern_post_b: { x: 16, y: 32, w: 16, h: 32 },
-    stone_rune: { x: 32, y: 32, w: 16, h: 32 },
-    verona_urn: { x: 48, y: 32, w: 16, h: 32 },
-    coastal_palm_tuft: { x: 64, y: 32, w: 16, h: 32 },
-    mallorn_sapling: { x: 80, y: 32, w: 16, h: 32 },
+    shell_a: { x: 0, y: 0, w: 32, h: 32 },
+    shell_b: { x: 32, y: 0, w: 32, h: 32 },
+    ipomoea_a: { x: 64, y: 0, w: 32, h: 32 },
+    ipomoea_b: { x: 96, y: 0, w: 32, h: 32 },
+    driftwood: { x: 128, y: 0, w: 32, h: 32 },
+    firework_crate: { x: 160, y: 0, w: 32, h: 32 },
+    hobbit_fence: { x: 192, y: 0, w: 32, h: 32 },
+    pier_bollard: { x: 224, y: 0, w: 32, h: 32 },
+    wildflower_a: { x: 0, y: 32, w: 32, h: 32 },
+    wildflower_b: { x: 32, y: 32, w: 32, h: 32 },
+    rune_pebble: { x: 64, y: 32, w: 32, h: 32 },
+    meadow_clover: { x: 96, y: 32, w: 32, h: 32 },
+    stage_cable: { x: 128, y: 32, w: 32, h: 32 },
+    velvet_petal: { x: 160, y: 32, w: 32, h: 32 },
+    lantern_post_a: { x: 0, y: 64, w: 32, h: 64 },
+    lantern_post_b: { x: 32, y: 64, w: 32, h: 64 },
+    stone_rune: { x: 64, y: 64, w: 32, h: 64 },
+    verona_urn: { x: 96, y: 64, w: 32, h: 64 },
+    coastal_palm_tuft: { x: 128, y: 64, w: 32, h: 64 },
+    mallorn_sapling: { x: 160, y: 64, w: 32, h: 64 },
   };
 
   if (typeof toIndexedWebp === 'function') {
@@ -1039,7 +952,7 @@ export async function buildTilesets(context = {}) {
       binaryAlpha: true,
       anchorStrength: 0.4,
     });
-    await toIndexedWebp(props.buf, propsW, propsH, 'public/assets/sprites/tileset_props.webp', {
+    await toIndexedWebp(propsBuf, propsW, propsH, 'public/assets/sprites/tileset_props.webp', {
       binaryAlpha: true,
       anchorStrength: 0.4,
     });
@@ -1048,7 +961,7 @@ export async function buildTilesets(context = {}) {
     await sharp(Buffer.from(floor.buf), { raw: { width: floorW, height: floorH, channels: 4 } })
       .webp({ lossless: true, effort: 6 })
       .toFile('public/assets/sprites/tileset_floor.webp');
-    await sharp(Buffer.from(props.buf), { raw: { width: propsW, height: propsH, channels: 4 } })
+    await sharp(Buffer.from(propsBuf), { raw: { width: propsW, height: propsH, channels: 4 } })
       .webp({ lossless: true, effort: 6 })
       .toFile('public/assets/sprites/tileset_props.webp');
   }
@@ -1062,6 +975,7 @@ export async function buildTilesets(context = {}) {
         floorHeight: floorH,
         propsWidth: propsW,
         propsHeight: propsH,
+        propsScale,
         tiles: floorMeta,
         autotiles,
         props: propsMeta,

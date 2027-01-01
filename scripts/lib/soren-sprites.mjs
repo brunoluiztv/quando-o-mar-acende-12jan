@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
+import { snapBufferToEndesga32 } from './pixellab-importer.mjs';
 
 const OUTLINE = [24, 20, 37]; // #181425
 const WING_TAWNY = [184, 111, 80]; // #b86f50
@@ -366,4 +367,213 @@ export async function buildSorenFlyRow({
   });
 
   return { key: 'soren_fly', w: baseW * atlasScale, h: baseH * atlasScale, frames: outFrames };
+}
+
+/**
+ * Dorsal views: remap yellow/orange crown pixels on the head into Soren's silver
+ * Guardian helmet ramp, leaving a single amber rim line at the helmet's lower edge.
+ */
+function recolorDorsalGuardianHelmet(buf, w, h) {
+  const b = getBounds(buf, w, h);
+  if (b.maxX < b.minX) return;
+  const bh = b.maxY - b.minY + 1;
+  const bw = b.maxX - b.minX + 1;
+  const y1 = b.minY + Math.floor(bh * 0.42);
+  const x0 = b.minX + Math.floor(bw * 0.225);
+  const x1 = b.maxX - Math.floor(bw * 0.225);
+  const isWarm = (r, g, bb) => r > 200 && g > 100 && bb < 120;
+  let lowest = -1;
+  for (let y = b.minY; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const i = (y * w + x) * 4;
+      if (buf[i + 3] === 0) continue;
+      if (!isWarm(buf[i], buf[i + 1], buf[i + 2])) continue;
+      const lum = buf[i] * 0.3 + buf[i + 1] * 0.59 + buf[i + 2] * 0.11;
+      const col = lum > 200 ? [192, 203, 220] : lum > 150 ? [139, 155, 180] : [90, 105, 136];
+      buf[i] = col[0];
+      buf[i + 1] = col[1];
+      buf[i + 2] = col[2];
+      if (y > lowest) lowest = y;
+    }
+  }
+  if (lowest >= 0) {
+    for (let x = x0; x <= x1; x++) {
+      const i = (lowest * w + x) * 4;
+      if (buf[i + 3] === 0) continue;
+      if (buf[i] === 24 && buf[i + 1] === 20 && buf[i + 2] === 37) continue;
+      buf[i] = TALON_GOLD[0];
+      buf[i + 1] = TALON_GOLD[1];
+      buf[i + 2] = TALON_GOLD[2];
+    }
+  }
+}
+
+function flipHorizBuf(buf, w, h) {
+  const out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const si = (y * w + (w - 1 - x)) * 4;
+      const di = (y * w + x) * 4;
+      out[di] = buf[si];
+      out[di + 1] = buf[si + 1];
+      out[di + 2] = buf[si + 2];
+      out[di + 3] = buf[si + 3];
+    }
+  }
+  return out;
+}
+
+function shiftVertBuf(buf, w, h, dy) {
+  if (dy === 0) return new Uint8Array(buf);
+  const out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const ty = y + dy;
+    if (ty < 0 || ty >= h) continue;
+    for (let x = 0; x < w; x++) {
+      const si = (y * w + x) * 4;
+      const di = (ty * w + x) * 4;
+      out[di] = buf[si];
+      out[di + 1] = buf[si + 1];
+      out[di + 2] = buf[si + 2];
+      out[di + 3] = buf[si + 3];
+    }
+  }
+  return out;
+}
+
+function cropOpaqueAndFit(rawBuf, sw, sh, targetW, targetH, resampleNearestCenter, cleanExteriorOutline) {
+  const buf = new Uint8Array(rawBuf);
+  for (let i = 0; i < buf.length; i += 4) {
+    if (buf[i + 3] < 128) {
+      buf[i] = 0; buf[i + 1] = 0; buf[i + 2] = 0; buf[i + 3] = 0;
+    } else {
+      buf[i + 3] = 255;
+    }
+  }
+  const b = getBounds(buf, sw, sh);
+  if (b.maxX < b.minX) return new Uint8Array(targetW * targetH * 4);
+  const cw = b.maxX - b.minX + 1;
+  const ch = b.maxY - b.minY + 1;
+  const cropped = new Uint8Array(cw * ch * 4);
+  for (let y = 0; y < ch; y++) {
+    for (let x = 0; x < cw; x++) {
+      const si = ((b.minY + y) * sw + (b.minX + x)) * 4;
+      const di = (y * cw + x) * 4;
+      cropped[di] = buf[si];
+      cropped[di + 1] = buf[si + 1];
+      cropped[di + 2] = buf[si + 2];
+      cropped[di + 3] = buf[si + 3];
+    }
+  }
+  const innerW = targetW - 2;
+  const innerH = targetH - 2;
+  const inner = resampleNearestCenter(cropped, cw, ch, innerW, innerH, { fit: 'contain' });
+  const padded = new Uint8Array(targetW * targetH * 4);
+  for (let y = 0; y < innerH; y++) {
+    for (let x = 0; x < innerW; x++) {
+      const si = (y * innerW + x) * 4;
+      const di = ((y + 1) * targetW + (x + 1)) * 4;
+      padded[di] = inner[si];
+      padded[di + 1] = inner[si + 1];
+      padded[di + 2] = inner[si + 2];
+      padded[di + 3] = inner[si + 3];
+    }
+  }
+  cleanExteriorOutline(padded, targetW, targetH, { restoreOutline: true });
+  snapBufferToEndesga32(padded);
+  return padded;
+}
+
+export async function buildSorenDirectionalRows(ctx) {
+  const {
+    resampleNearestCenter,
+    cleanExteriorOutline,
+    atlasScale = 2,
+    sorenDir = 'assets-raw/pixellab/soren',
+  } = ctx;
+
+  const rows = [];
+  const frontFly = await buildSorenFlyRow(ctx);
+  if (frontFly) {
+    rows.push(frontFly);
+    rows.push({ ...frontFly, key: 'soren_fly_down' });
+  }
+
+  const loadRaw = async (fname) => {
+    const fp = path.join(sorenDir, fname);
+    if (!fs.existsSync(fp)) return null;
+    return sharp(fp).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  };
+
+  // 1. Dorsal soren_fly_up (88x72 at 2x HD) combining dorsal body + 4 wingbeat poses
+  const flyUpRaw = await loadRaw('soren_fly_up_base.png');
+  if (flyUpRaw) {
+    const dorsalBody = cropOpaqueAndFit(
+      flyUpRaw.data, flyUpRaw.info.width, flyUpRaw.info.height, 24, 27,
+      resampleNearestCenter, cleanExteriorOutline,
+    );
+    recolorDorsalGuardianHelmet(dorsalBody, 24, 27);
+    const poses = [
+      { tipDy: -10, bow: 3.5, spreadX: 21, bodyDy: 0 },
+      { tipDy: -1, bow: 2.2, spreadX: 22, bodyDy: 1 },
+      { tipDy: 10, bow: -2.0, spreadX: 18, bodyDy: -1 },
+      { tipDy: 2, bow: 1.8, spreadX: 21, bodyDy: 0 },
+    ];
+    const upFrames = poses.map((pose, idx) => {
+      const f = paintBarnOwlWingsAndTail(pose);
+      blitBuf(f, 64, 64, dorsalBody, 24, 27, 20, 14 + pose.bodyDy);
+      seal1pxOutline(f, 64, 64);
+      cleanExteriorOutline(f, 64, 64, { restoreOutline: true });
+      snapBufferToEndesga32(f);
+      assertConnectedOwl(f, 64, 64, idx);
+      const fitted = cropOpaqueAndFit(f, 64, 64, 44, 36, resampleNearestCenter, cleanExteriorOutline);
+      return atlasScale === 2 ? scale2xBuf(fitted, 44, 36) : fitted;
+    });
+    rows.push({ key: 'soren_fly_up', w: 44 * atlasScale, h: 36 * atlasScale, frames: upFrames });
+  }
+
+  // 2. Lateral soren_fly_left & soren_fly_right (88x72 at 2x HD)
+  const flyLeftRaw = await loadRaw('soren_fly_left_base.png');
+  if (flyLeftRaw) {
+    const baseLeft = cropOpaqueAndFit(
+      flyLeftRaw.data, flyLeftRaw.info.width, flyLeftRaw.info.height, 44, 36,
+      resampleNearestCenter, cleanExteriorOutline,
+    );
+    const bobDys = [-1, 0, 1, 0];
+    const leftFrames = bobDys.map((dy) => {
+      const shifted = shiftVertBuf(baseLeft, 44, 36, dy);
+      return atlasScale === 2 ? scale2xBuf(shifted, 44, 36) : shifted;
+    });
+    const rightFrames = leftFrames.map((f) => flipHorizBuf(f, 44 * atlasScale, 36 * atlasScale));
+    rows.push({ key: 'soren_fly_right', w: 44 * atlasScale, h: 36 * atlasScale, frames: rightFrames });
+    rows.push({ key: 'soren_fly_left', w: 44 * atlasScale, h: 36 * atlasScale, frames: leftFrames });
+  }
+
+  // 3. Perched soren_idle_up, soren_idle_right, soren_idle_left (72x72 at 2x HD)
+  const makeIdleFrames = (raw, dorsal = false) => {
+    const base = cropOpaqueAndFit(
+      raw.data, raw.info.width, raw.info.height, 36, 36,
+      resampleNearestCenter, cleanExteriorOutline,
+    );
+    if (dorsal) recolorDorsalGuardianHelmet(base, 36, 36);
+    return [0, 0, -1, 0].map((dy) => {
+      const shifted = shiftVertBuf(base, 36, 36, dy);
+      return atlasScale === 2 ? scale2xBuf(shifted, 36, 36) : shifted;
+    });
+  };
+
+  const idleUpRaw = await loadRaw('soren_idle_up.png');
+  if (idleUpRaw) {
+    rows.push({ key: 'soren_idle_up', w: 36 * atlasScale, h: 36 * atlasScale, frames: makeIdleFrames(idleUpRaw, true) });
+  }
+
+  const idleRightRaw = await loadRaw('soren_idle_right.png');
+  if (idleRightRaw) {
+    const rightFrames = makeIdleFrames(idleRightRaw);
+    const leftFrames = rightFrames.map((f) => flipHorizBuf(f, 36 * atlasScale, 36 * atlasScale));
+    rows.push({ key: 'soren_idle_right', w: 36 * atlasScale, h: 36 * atlasScale, frames: rightFrames });
+    rows.push({ key: 'soren_idle_left', w: 36 * atlasScale, h: 36 * atlasScale, frames: leftFrames });
+  }
+
+  return rows;
 }

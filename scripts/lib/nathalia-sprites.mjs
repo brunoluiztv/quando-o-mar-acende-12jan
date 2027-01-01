@@ -426,21 +426,25 @@ export async function buildNathaliaSprites(context) {
   const walkDownRaw = [];
   const walkUpRaw = [];
   const walkRightRaw = [];
+  const walkLeftRaw = [];
   for (let c = 0; c < 4; c++) {
     walkDownRaw.push(await extractChibiCell(nathPath, 4, 4, c, 0, 40, 52));
     walkUpRaw.push(await extractChibiCell(nathPath, 4, 4, c, 1, 40, 52));
     walkRightRaw.push(await extractChibiCell(nathPath, 4, 4, c, 2, 40, 52));
+    walkLeftRaw.push(await extractChibiCell(nathPath, 4, 4, c, 3, 40, 52));
   }
 
-  const idleDownRaw = await extractChibiCell(nathPath, 4, 4, 0, 3, 40, 52);
-  const idleUpRaw = await extractChibiCell(nathPath, 4, 4, 1, 3, 40, 52);
-  const idleRightRaw = await extractChibiCell(nathPath, 4, 4, 2, 3, 40, 52);
-  const idleBlinkRaw = await extractChibiCell(nathPath, 4, 4, 3, 3, 40, 52);
+  // dir_nath_updated.jpeg has 4 true directional walk cycles (Row 3 = walk_left with asymmetric bag).
+  // Derive neutral idles from each direction's passing/neutral frame and keep idle_down face/mouth 100% pixel-locked.
+  const idleDownRaw = walkDownRaw[0];
+  const idleUpRaw = walkUpRaw[0];
+  const idleRightRaw = walkRightRaw[0];
+  const idleLeftRaw = walkLeftRaw[0];
 
-  // Verify true leg-alternating stride across frame 1 vs frame 3; synthesize crisp kinematics if too static
   const downMetrics = legMotionMetrics(walkDownRaw[1], walkDownRaw[3], 40, 52);
   const upMetrics = legMotionMetrics(walkUpRaw[1], walkUpRaw[3], 40, 52);
   const rightMetrics = legMotionMetrics(walkRightRaw[1], walkRightRaw[3], 40, 52);
+  const leftMetrics = legMotionMetrics(walkLeftRaw[1], walkLeftRaw[3], 40, 52);
 
   const walkDown = downMetrics.diffPixels >= 18 && downMetrics.asymmetry >= 20
     ? walkDownRaw
@@ -454,16 +458,18 @@ export async function buildNathaliaSprites(context) {
     ? walkRightRaw
     : synthesizeSideWalkRight(idleRightRaw, 40, 52);
 
-  const walkLeft = walkRight.map((f) => flipHorizontal(f, 40, 52));
+  const walkLeft = leftMetrics.diffPixels >= 20
+    ? walkLeftRaw
+    : synthesizeSideWalkRight(idleLeftRaw, 40, 52);
 
-  const idleDown = makeIdleCycle(idleDownRaw, 40, 52, { blink: idleBlinkRaw, dir: 'down' });
+  const idleDown = makeIdleCycle(idleDownRaw, 40, 52, { dir: 'down' });
   const idleUp = makeIdleCycle(idleUpRaw, 40, 52, { dir: 'up' });
   const idleRight = makeIdleCycle(idleRightRaw, 40, 52, { dir: 'right' });
-  const idleLeft = idleRight.map((f) => flipHorizontal(f, 40, 52));
+  const idleLeft = makeIdleCycle(idleLeftRaw, 40, 52, { dir: 'left' });
   const danceDown = synthesizeDanceDown(idleDownRaw, 40, 52);
 
   console.log(
-    `✓ Nathália 4-dir + dance sprites verified (down diff=${downMetrics.diffPixels}, up diff=${upMetrics.diffPixels}, right diff=${rightMetrics.diffPixels})`,
+    `✓ Nathália 4-dir + dance sprites verified (down=${downMetrics.diffPixels}, up=${upMetrics.diffPixels}, right=${rightMetrics.diffPixels}, left=${leftMetrics.diffPixels})`,
   );
 
   return {

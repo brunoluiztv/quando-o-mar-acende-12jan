@@ -41,3 +41,14 @@ Lições técnicas e criativas consolidadas durante a evolução do projeto **Qu
   2. `scripts/check-budget.mjs` (`HARD_CEILING_KB = 30720`, `IDEAL_BUDGET_KB = 24576`).
   3. `vite.config.ts` (`workbox.maximumFileSizeToCacheInBytes: 30 * 1024 * 1024` para o Service Worker pré-cachear todos os assets sem falhar).
 - **Regra de toque mobile:** Confinar `touch-action: none` **estritamente** a `#game-stage` (nunca em `html` ou `body`), preservando os gestos de pinça/arrasto do `@panzoom/panzoom` no Cartão 3D e a rolagem natural no modal **Modo Sol (AAA)**.
+
+## 7. Prevenção de Loop em Gatilhos & Portais Overworld
+- **Problema observado:** Se `portalCooldownMs` continuar sendo decrementado enquanto diálogos/cutscenes estão abertos, ou se um gatilho circular (`ondas_exilio`) não empurrar a protagonista para fora de `radius + margem` e limpar `tapTarget`, fechar o diálogo após >2s re-dispara o mesmo evento em loop infinito (soft-lock).
+- **Solução consolidada (`src/main.ts`):**
+  - Pausar o decaimento de `portalCooldownMs` enquanto qualquer UI modal estiver aberta.
+  - Em gatilhos e portais bloqueados, executar `resetMovementInputs()`, reposicionar via `resolveMovement` para fora do raio/caixa de ativação, e aplicar timeout anti-stuck no `tap-to-walk`.
+
+## 8. Harmonização Pixel-Art 2D & Folhas 4×4 com `walk_left` Real
+- **Problema observado:** Usar `sharp().resize()` (`lanczos3`) em cutscenes, omitir `image-rendering: pixelated` em tags `<img>`, ou deixar scripts de reparo via `git show` sobrescreverem masters atualizados pelo usuário degrada a consistência 2D pixel art; além disso, folhas `4×4` atualizadas podem trazer `walk_left` assimétrico real na linha 3.
+- **Solução consolidada (`scripts/import-updated-images.mjs` & `scripts/build-assets.mjs`):**
+  - Usar `resampleNearestCenter` + quantização `dither: 0` em cutscenes, retratos (`pixelizeCell2x` com fundo `#181425`) e keepsakes/Polaroids, `image-rendering: pixelated` em todas as `<img>` do DOM, e detecção de 4 linhas reais em `scripts/lib/nathalia-sprites.mjs`.
