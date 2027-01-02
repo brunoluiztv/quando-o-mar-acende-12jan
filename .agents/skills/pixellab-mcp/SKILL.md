@@ -36,6 +36,18 @@ Use the `pixellab` MCP server (`https://api.pixellab.ai/mcp`, configured globall
   - Use `create_map`, `edit_map` (`path`, `rect`, `polygon`), `place_map_tiles`, `place_map_object`, `edit_map_areas`, and `view_map` to block out and visually inspect zones (`zona1_praia.json` .. `zona6_pier.json`, `zona_lotr_terra_media.json`).
   - Export via `get_map(map_id, export="pixellab")` (`map.json` + PNGs) into `assets-raw/pixellab/` and convert ground/object layers to the Tiled JSON format expected by `parseTiled()` in `src/overworld/tilemap.ts`.
 
+## 3b. Tier 0 (trial) Pitfalls & Project Wiring
+- **1 job at a time:** submit one, `wait_for_jobs`, fetch with `get_*`, download, then submit the next.
+- `create_topdown_tileset` on trial = `mode: "standard"` only; it **rejects** `palette`, `palette_name`, `max_colors`, `view`. Snap offline with `snapBufferToEndesga32`.
+- `create_image_pixflux`: lock colours via `color_image_base64` of `assets-raw/pixellab/endesga32_palette.png`.
+- Downloads: sandbox DNS blocks `api.pixellab.ai`; use the `/download` or `/image?inline=true` URLs from a normal (non-sandboxed) Node `fetch`.
+- Slice Wang sheets by each tile's `bounding_box` in the metadata JSON (never by `wang_N` name or `original_position`).
+- **Where assets plug in:**
+  - Floor overrides → `loadSeamlessFloorOverrides()` in `scripts/lib/pixellab-importer.mjs` (tiles 1, 5, 9, 15, 16).
+  - Icons/projectiles/badges → `scripts/lib/ui-fx-builder.mjs` → `public/assets/sprites/ui_fx_sprites.webp` + `src/generated/ui_fx_meta.json`; draw at runtime with `drawUiFx()` from `src/engine/uiFxSprites.ts` (returns `false` → keep a fallback).
+  - Soren dorsal views → `recolorDorsalGuardianHelmet()` in `scripts/lib/soren-sprites.mjs`.
+- **Deploy:** push to `main` triggers `.github/workflows/deploy-pages.yml` (runs `npm run qa`; `assets-raw/` is gitignored, so commit the built `public/assets/` + `src/generated/`).
+
 ## 4. Mandatory Offline Pipeline & Verification
 After integrating any PixelLab asset into `assets-raw/` or `public/assets/`:
 1. Process with `node scripts/build-assets.mjs --strict` (`resampleNearestCenter`, `removeExteriorBgFloodFill`, `#181425` `cleanExteriorOutline`, `dither: 0` Endesga-32 quantization, lossless `.webp`, binary `0`/`255` sprite alpha).
