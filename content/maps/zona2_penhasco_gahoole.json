@@ -1198,6 +1198,29 @@
               "value": "twilight_owl_befriended"
             }
           ]
+        },
+        {
+          "id": 8,
+          "name": "barco_travessia_z2",
+          "type": "prop",
+          "x": 224,
+          "y": 64,
+          "width": 16,
+          "height": 16,
+          "properties": [
+            {
+              "name": "sprite",
+              "value": "barco_travessia"
+            },
+            {
+              "name": "knot",
+              "value": "z2_barco_ancorado"
+            },
+            {
+              "name": "icon",
+              "value": "chat"
+            }
+          ]
         }
       ]
     }

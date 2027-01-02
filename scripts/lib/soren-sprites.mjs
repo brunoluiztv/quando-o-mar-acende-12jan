@@ -250,80 +250,105 @@ export function scale2xBuf(src, w, h) {
   return out;
 }
 
+/**
+ * Animate 4 smooth wingbeat frames directly from a crisp 64x64 front-flying
+ * Barn Owl sprite (soren_fly_down_base.png) by shearing ONLY the outer feathered
+ * wing columns from the shoulder pivot while keeping the white heart facial disc
+ * and dark eyes 100% razor-sharp and untouched across every frame.
+ */
+function animateFrontWingbeatFromSprite(base64, w, h, { slope, bodyDy }) {
+  const out = new Uint8Array(w * h * 4);
+  const cx = Math.floor(w / 2);
+  const shoulderHalfW = 9; // Keep central 19px (head, heart face, eyes, chest, tail) pixel-locked!
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const si = (y * w + x) * 4;
+      if (base64[si + 3] < 128) continue;
+      const dist = Math.max(0, Math.abs(x - cx) - shoulderHalfW);
+      const wingDy = dist > 0 ? Math.round(dist * slope) : 0;
+      const ty = y + bodyDy + wingDy;
+      if (ty < 0 || ty >= h) continue;
+      const di = (ty * w + x) * 4;
+      out[di] = base64[si];
+      out[di + 1] = base64[si + 1];
+      out[di + 2] = base64[si + 2];
+      out[di + 3] = 255;
+    }
+  }
+  // Fill any 1px vertical step gaps created by wing shear
+  const snap = new Uint8Array(out);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 0; x < w; x++) {
+      if (Math.abs(x - cx) <= shoulderHalfW) continue;
+      const i = (y * w + x) * 4;
+      if (snap[i + 3] > 0) continue;
+      const up = ((y - 1) * w + x) * 4;
+      const dn = ((y + 1) * w + x) * 4;
+      if (snap[up + 3] > 0 && snap[dn + 3] > 0) {
+        out[i] = snap[up];
+        out[i + 1] = snap[up + 1];
+        out[i + 2] = snap[up + 2];
+        out[i + 3] = 255;
+      }
+    }
+  }
+  seal1pxOutline(out, w, h);
+  snapBufferToEndesga32(out);
+  return out;
+}
+
 export async function buildSorenFlyRow({
-  genDir,
   resampleNearestCenter,
-  removeExteriorBgFloodFill,
   cleanExteriorOutline,
-  anchorToEndesga32,
   atlasScale = 1,
+  sorenDir = 'assets-raw/pixellab/soren',
 }) {
-  const bossPath = path.join(genDir, 'bosses_and_title_grid.png');
-  if (!fs.existsSync(bossPath)) {
+  const flyDownPath = path.join(sorenDir, 'soren_fly_down_base.png');
+  if (!fs.existsSync(flyDownPath)) {
     return null;
   }
 
-  // 1. Extract real Soren head + Guardian helmet + heart facial disc + white breast from bosses_and_title_grid cell [8]
-  const bossMeta = await sharp(bossPath).metadata();
-  const cw = Math.floor(bossMeta.width / 3);
-  const ch = Math.floor(bossMeta.height / 3);
-  const trim = Math.floor(cw * 0.03);
-  const { data: sorenRaw, info: sorenInfo } = await sharp(bossPath)
-    .extract({
-      left: 2 * cw + trim,
-      top: 2 * ch + trim,
-      width: cw - trim * 2,
-      height: ch - trim * 2,
-    })
+  const { data: rawData, info } = await sharp(flyDownPath)
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
 
-  const sorenBuf = new Uint8Array(sorenRaw);
-  const isNavy = (r, g, b) => (r - 24) ** 2 + (g - 20) ** 2 + (b - 37) ** 2 < 480;
-  removeExteriorBgFloodFill(sorenBuf, sorenInfo.width, sorenInfo.height, isNavy, false);
-
-  const sb = getBounds(sorenBuf, sorenInfo.width, sorenInfo.height);
-  const cropW = sb.maxX - sb.minX + 1;
-  // Top 72% keeps helmet + heart facial disc + white/cream chest, stripping the wooden branch cleanly
-  const cropH = Math.max(16, Math.floor((sb.maxY - sb.minY + 1) * 0.72));
-  const bodyRaw = new Uint8Array(cropW * cropH * 4);
-  for (let y = 0; y < cropH; y++) {
-    for (let x = 0; x < cropW; x++) {
-      const si = ((sb.minY + y) * sorenInfo.width + (sb.minX + x)) * 4;
-      const di = (y * cropW + x) * 4;
-      bodyRaw[di] = sorenBuf[si];
-      bodyRaw[di + 1] = sorenBuf[si + 1];
-      bodyRaw[di + 2] = sorenBuf[si + 2];
-      bodyRaw[di + 3] = sorenBuf[si + 3];
+  // Center raw sprite on a 64x64 canvas with clean binary alpha & Endesga-32 snap
+  const base64 = new Uint8Array(64 * 64 * 4);
+  const ox = Math.floor((64 - info.width) / 2);
+  const oy = Math.floor((64 - info.height) / 2);
+  for (let y = 0; y < info.height; y++) {
+    for (let x = 0; x < info.width; x++) {
+      const si = (y * info.width + x) * 4;
+      if (rawData[si + 3] < 128) continue;
+      const tx = ox + x;
+      const ty = oy + y;
+      if (tx < 0 || ty < 0 || tx >= 64 || ty >= 64) continue;
+      const di = (ty * 64 + tx) * 4;
+      base64[di] = rawData[si];
+      base64[di + 1] = rawData[si + 1];
+      base64[di + 2] = rawData[si + 2];
+      base64[di + 3] = 255;
     }
   }
+  snapBufferToEndesga32(base64);
 
-  const sorenBody = resampleNearestCenter(bodyRaw, cropW, cropH, 24, 27, { fit: 'contain' });
-  cleanExteriorOutline(sorenBody, 24, 27, { restoreOutline: true });
-  seal1pxOutline(sorenBody, 24, 27);
-  drawTalons(sorenBody, 24, 27, 12, 25);
-
-  // 2. Compose 4 animated Barn Owl flight frames in 64x64 space with ZERO wing-body gap
+  // 4 smooth wingbeat poses (keeping the helmetless white heart face crisp!)
   const poses = [
-    { tipDy: -10, bow: 3.5, spreadX: 21, bodyDy: 0 }, // Frame 0: High V-upstroke
-    { tipDy: -1, bow: 2.2, spreadX: 22, bodyDy: 1 },  // Frame 1: Wide glide
-    { tipDy: 10, bow: -2.0, spreadX: 18, bodyDy: -1 }, // Frame 2: Powerful downstroke
-    { tipDy: 2, bow: 1.8, spreadX: 21, bodyDy: 0 },   // Frame 3: Recovery upstroke
+    { slope: 0.0, bodyDy: 0 },   // Frame 0: High V-upstroke (native PixelLab pose)
+    { slope: 0.28, bodyDy: 1 },  // Frame 1: Wide glide
+    { slope: 0.62, bodyDy: -1 }, // Frame 2: Powerful downstroke
+    { slope: 0.24, bodyDy: 0 },  // Frame 3: Recovery upstroke
   ];
 
   const raw64Frames = poses.map((pose, idx) => {
-    const f = paintBarnOwlWingsAndTail(pose);
-    // Blit Soren's head + chest cleanly centered at x=20..44 (overlapping wing roots at x=25 and x=38!)
-    blitBuf(f, 64, 64, sorenBody, 24, 27, 20, 14 + pose.bodyDy);
-    seal1pxOutline(f, 64, 64);
+    const f = animateFrontWingbeatFromSprite(base64, 64, 64, pose);
     cleanExteriorOutline(f, 64, 64, { restoreOutline: true });
-    anchorToEndesga32(f, 64, 64, { strength: 0.35 });
     assertConnectedOwl(f, 64, 64, idx);
     return f;
   });
 
-  // 3. Fit all 4 frames into a common 44x36 logical bounding box, then Scale2x if atlasScale === 2
+  // Fit all 4 frames into a common bounding box inside 44x36 logical, then Scale2x -> 88x72
   let cMinX = 64, cMinY = 64, cMaxX = -1, cMaxY = -1;
   for (const f of raw64Frames) {
     const b = getBounds(f, 64, 64);
@@ -362,7 +387,7 @@ export async function buildSorenFlyRow({
       }
     }
     cleanExteriorOutline(padded, baseW, baseH, { restoreOutline: true });
-    anchorToEndesga32(padded, baseW, baseH, { strength: 0.35 });
+    snapBufferToEndesga32(padded);
     return atlasScale === 2 ? scale2xBuf(padded, baseW, baseH) : padded;
   });
 
@@ -370,40 +395,26 @@ export async function buildSorenFlyRow({
 }
 
 /**
- * Dorsal views: remap yellow/orange crown pixels on the head into Soren's silver
- * Guardian helmet ramp, leaving a single amber rim line at the helmet's lower edge.
+ * Dorsal views (helmetless Soren): remap stray yellow crown spot on the raw
+ * dorsal PNGs into natural warm Barn Owl golden-buff/tawny feathers —
+ * ZERO helmet and ZERO horizontal orange stripe.
  */
-function recolorDorsalGuardianHelmet(buf, w, h) {
+function recolorDorsalNaturalCrown(buf, w, h) {
   const b = getBounds(buf, w, h);
   if (b.maxX < b.minX) return;
   const bh = b.maxY - b.minY + 1;
-  const bw = b.maxX - b.minX + 1;
   const y1 = b.minY + Math.floor(bh * 0.42);
-  const x0 = b.minX + Math.floor(bw * 0.225);
-  const x1 = b.maxX - Math.floor(bw * 0.225);
-  const isWarm = (r, g, bb) => r > 200 && g > 100 && bb < 120;
-  let lowest = -1;
+  const isBrightYellow = (r, g, bb) => r > 210 && g > 160 && bb < 130;
   for (let y = b.minY; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
+    for (let x = b.minX; x <= b.maxX; x++) {
       const i = (y * w + x) * 4;
       if (buf[i + 3] === 0) continue;
-      if (!isWarm(buf[i], buf[i + 1], buf[i + 2])) continue;
+      if (!isBrightYellow(buf[i], buf[i + 1], buf[i + 2])) continue;
       const lum = buf[i] * 0.3 + buf[i + 1] * 0.59 + buf[i + 2] * 0.11;
-      const col = lum > 200 ? [192, 203, 220] : lum > 150 ? [139, 155, 180] : [90, 105, 136];
+      const col = lum > 210 ? WING_CREAM : lum > 170 ? WING_BUFF : WING_TAWNY;
       buf[i] = col[0];
       buf[i + 1] = col[1];
       buf[i + 2] = col[2];
-      if (y > lowest) lowest = y;
-    }
-  }
-  if (lowest >= 0) {
-    for (let x = x0; x <= x1; x++) {
-      const i = (lowest * w + x) * 4;
-      if (buf[i + 3] === 0) continue;
-      if (buf[i] === 24 && buf[i + 1] === 20 && buf[i + 2] === 37) continue;
-      buf[i] = TALON_GOLD[0];
-      buf[i + 1] = TALON_GOLD[1];
-      buf[i + 2] = TALON_GOLD[2];
     }
   }
 }
@@ -505,14 +516,14 @@ export async function buildSorenDirectionalRows(ctx) {
     return sharp(fp).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   };
 
-  // 1. Dorsal soren_fly_up (88x72 at 2x HD) combining dorsal body + 4 wingbeat poses
+  // 1. Dorsal soren_fly_up (88x72 at 2x HD) combining helmetless dorsal body + 4 wingbeat poses
   const flyUpRaw = await loadRaw('soren_fly_up_base.png');
   if (flyUpRaw) {
     const dorsalBody = cropOpaqueAndFit(
       flyUpRaw.data, flyUpRaw.info.width, flyUpRaw.info.height, 24, 27,
       resampleNearestCenter, cleanExteriorOutline,
     );
-    recolorDorsalGuardianHelmet(dorsalBody, 24, 27);
+    recolorDorsalNaturalCrown(dorsalBody, 24, 27);
     const poses = [
       { tipDy: -10, bow: 3.5, spreadX: 21, bodyDy: 0 },
       { tipDy: -1, bow: 2.2, spreadX: 22, bodyDy: 1 },
@@ -532,7 +543,7 @@ export async function buildSorenDirectionalRows(ctx) {
     rows.push({ key: 'soren_fly_up', w: 44 * atlasScale, h: 36 * atlasScale, frames: upFrames });
   }
 
-  // 2. Lateral soren_fly_left & soren_fly_right (88x72 at 2x HD)
+  // 2. Lateral soren_fly_left & soren_fly_right (88x72 at 2x HD — preserved intact!)
   const flyLeftRaw = await loadRaw('soren_fly_left_base.png');
   if (flyLeftRaw) {
     const baseLeft = cropOpaqueAndFit(
@@ -549,25 +560,32 @@ export async function buildSorenDirectionalRows(ctx) {
     rows.push({ key: 'soren_fly_left', w: 44 * atlasScale, h: 36 * atlasScale, frames: leftFrames });
   }
 
-  // 3. Perched soren_idle_up, soren_idle_right, soren_idle_left (72x72 at 2x HD)
+  // 3. Perched soren_idle / soren_idle_down / soren_idle_up / soren_idle_right / soren_idle_left (72x72 at 2x HD, 100% helmetless)
   const makeIdleFrames = (raw, dorsal = false) => {
     const base = cropOpaqueAndFit(
       raw.data, raw.info.width, raw.info.height, 36, 36,
       resampleNearestCenter, cleanExteriorOutline,
     );
-    if (dorsal) recolorDorsalGuardianHelmet(base, 36, 36);
+    if (dorsal) recolorDorsalNaturalCrown(base, 36, 36);
     return [0, 0, -1, 0].map((dy) => {
       const shifted = shiftVertBuf(base, 36, 36, dy);
       return atlasScale === 2 ? scale2xBuf(shifted, 36, 36) : shifted;
     });
   };
 
+  const idleFrontRaw = await loadRaw('soren_perched_front_nohelm.png');
+  if (idleFrontRaw) {
+    const frontFrames = makeIdleFrames(idleFrontRaw, false);
+    rows.push({ key: 'soren_idle', w: 36 * atlasScale, h: 36 * atlasScale, frames: frontFrames });
+    rows.push({ key: 'soren_idle_down', w: 36 * atlasScale, h: 36 * atlasScale, frames: frontFrames });
+  }
+
   const idleUpRaw = await loadRaw('soren_idle_up.png');
   if (idleUpRaw) {
     rows.push({ key: 'soren_idle_up', w: 36 * atlasScale, h: 36 * atlasScale, frames: makeIdleFrames(idleUpRaw, true) });
   }
 
-  const idleRightRaw = await loadRaw('soren_idle_right.png');
+  const idleRightRaw = (await loadRaw('soren_idle_right_nohelm.png')) || (await loadRaw('soren_idle_right.png'));
   if (idleRightRaw) {
     const rightFrames = makeIdleFrames(idleRightRaw);
     const leftFrames = rightFrames.map((f) => flipHorizBuf(f, 36 * atlasScale, 36 * atlasScale));

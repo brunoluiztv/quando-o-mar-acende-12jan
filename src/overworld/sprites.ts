@@ -42,6 +42,7 @@ export function drawOverworldCharacter(
     dir?: 'down' | 'up' | 'left' | 'right';
     near?: boolean;
     icon?: string;
+    noShadow?: boolean;
   } = {},
 ): void {
   const px = Math.round(x);
@@ -80,12 +81,14 @@ export function drawOverworldCharacter(
   const drawY = py - (drawH - 16);
 
   // Soft tapered 2-tier oval ground shadow
-  ctx.fillStyle = 'rgba(24, 20, 37, 0.30)';
-  ctx.fillRect(px + 3, py + 12, 10, 1);
-  ctx.fillRect(px + 2, py + 13, 12, 3);
-  ctx.fillRect(px + 3, py + 16, 10, 1);
-  ctx.fillStyle = 'rgba(24, 20, 37, 0.48)';
-  ctx.fillRect(px + 4, py + 14, 8, 2);
+  if (!opts.noShadow) {
+    ctx.fillStyle = 'rgba(24, 20, 37, 0.30)';
+    ctx.fillRect(px + 3, py + 12, 10, 1);
+    ctx.fillRect(px + 2, py + 13, 12, 3);
+    ctx.fillRect(px + 3, py + 16, 10, 1);
+    ctx.fillStyle = 'rgba(24, 20, 37, 0.48)';
+    ctx.fillRect(px + 4, py + 14, 8, 2);
+  }
 
   if (atlasImg.complete && atlasImg.naturalWidth > 0) {
     if (kind === 'gift' && opts.opened) {

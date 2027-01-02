@@ -10,7 +10,7 @@ const SPEAKER_NAMES = {
   soren: "Soren (Ga'Hoole)",
   ezylryb: 'Ezylryb',
   gylfie: 'Gylfie',
-  twilight_coruja: 'Twilight (Corujão Bardo)',
+  twilight_coruja: 'Crepúsculo (Corujão Bardo)',
   rowlet: 'Rowlet',
   pikachu: 'Pikachu',
   eevee: 'Eevee',
@@ -39,7 +39,7 @@ const SPEAKER_NAMES = {
   julieta: 'Julieta',
   mercuccio: 'Mercúcio',
   lagartixa: 'Lagartixa Diretora',
-  futuro_amigo: 'Futuros Amigos',
+  plateia: 'Plateia',
   bruno: 'Bruno',
   molly: 'Molly',
 };
@@ -60,7 +60,7 @@ function read(rel) {
 
 function stripInlineTags(text) {
   return text
-    .replace(/<\/?(?:shake|wave|calm|gold|cyan)>/g, '')
+    .replace(/<\/?(?:shake|wave|calm|gold|cyan|aside)>/g, '')
     .replace(/#[a-zA-Z_][a-zA-Z0-9_]*(?::[^\s#]+)?/g, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
@@ -225,7 +225,7 @@ function formatKnotTree(knot, index, linkedObjs) {
   for (const raw of knot.lines) {
     const leadingSpaces = raw.match(/^(\s*)/)?.[1].length || 0;
     const line = raw.trim();
-    if (!line || line.startsWith('//') || line.startsWith('VAR ')) continue;
+    if (!line || line.startsWith('//') || line.startsWith('VAR ') || line === '-') continue;
 
     if (line === '}') {
       braceDepth = Math.max(0, braceDepth - 1);
@@ -264,7 +264,7 @@ function formatKnotTree(knot, index, linkedObjs) {
 
     if (line.startsWith('~')) {
       const expr = line.slice(1).trim();
-      if (/^(?:soren_following|bioprocess_calibrated|bioprocess_solve|twilight_owl_befriended|played_stage_show|lotr_fellowship_sealed|lotr_riddle_solved|verona_rewritten|camera_unlocked|festa_liberada|jacob_wolf_petted|carta_misteriosa_lida|ing_|seen_|gifts_opened|easter_eggs_found|bruno_scare_count|molly_pets|soren_pets)/.test(expr)) {
+      if (/^(?:soren_following|bioprocess_calibrated|bioprocess_solve|twilight_owl_befriended|played_stage_show|lotr_fellowship_sealed|lotr_riddle_solved|verona_rewritten|camera_unlocked|festa_liberada|jacob_wolf_petted|carta_misteriosa_lida|ganhou_palheta_bandas|inspect_|ing_|seen_|gifts_opened|easter_eggs_found|bruno_scare_count|molly_pets|soren_pets)/.test(expr)) {
         out.push(`${pad()}[Estado: ${expr}]`);
       }
       continue;

@@ -258,6 +258,8 @@ export class OwlFlightGame {
     for (let x = 0; x < 270; x += 24) {
       ctx.fillRect((x - Math.floor(timeMs * 0.08) + 270) % 270, 394 + (x % 2) * 4, 12, 2);
     }
+    const boatBob = Math.round(Math.sin(timeMs / 280));
+    drawOverworldCharacter(ctx, 'barco_travessia', 44, 392 + boatBob, timeMs, { noShadow: true });
 
     // Items / projectiles
     for (const it of this.items) {
@@ -290,12 +292,11 @@ export class OwlFlightGame {
       ctx.fillRect(sorenDrawX - 20, Math.round(this.owlY) - 2, 20, 4);
     }
 
-    // Soren & Gylfie flying (moving: true uses soren_fly_right)
+    // Soren flying solo (moving: true uses soren_fly_right)
     const blinkSkip = this.stunMs > 0 && Math.floor(this.stunMs / 70) % 2 === 0;
     if (!blinkSkip) {
       drawOverworldCharacter(ctx, 'soren', sorenDrawX, Math.round(this.owlY) - 10, timeMs, { moving: true, dir: 'right' });
     }
-    drawOverworldCharacter(ctx, 'gylfie', 22, Math.round(this.owlY) - 24, timeMs, { moving: true });
 
     // Act 2 Boss: Bico de Metal
     if (this.act === 'act2' && !this.finished) {

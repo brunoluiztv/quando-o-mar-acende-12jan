@@ -1522,7 +1522,7 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
     'bancada_bio', 'bolo_12jan', 'firework_crate', 'canga',
     'placa_treaty', 'brilho_2008', 'vitral_klein', 'poster_gloria',
     'mesa_som', 'placa_moria_enigmas', 'mesa_lembas', 'escada_madeira',
-    'balcao_pedra', 'tripod_foto', 'prop_generic', null,
+    'balcao_pedra', 'tripod_foto', 'prop_generic', 'barco_travessia',
   ];
   const propSlots = propsEntry?.slots || defaultPropSlots;
   const propCols = propsEntry?.cols || 4;
@@ -1535,7 +1535,7 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
         if (!slot) continue;
         const pk = typeof slot === 'string' ? slot : slot.key || slot.name;
         if (!pk) continue;
-        const sz = (pk === 'vitral_klein' || pk === 'placa_treaty') ? 48 : 32;
+        const sz = (pk === 'vitral_klein' || pk === 'placa_treaty' || pk === 'barco_travessia') ? 48 : 32;
         propEntries.push({ kind: pk, c, r, w: sz, h: sz });
       }
     }
@@ -1589,10 +1589,57 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
   for (const [k, items] of byKey.entries()) {
     const row = rowsMeta[rIdx++];
     frames[k] = [];
-    const cellA = await extractChibiCell(items[0].sheetPath, items[0].cols, items[0].rows, items[0].c, items[0].r, row.w, row.h);
+    let cellA = await extractChibiCell(items[0].sheetPath, items[0].cols, items[0].rows, items[0].c, items[0].r, row.w, row.h);
     const cellB = items[1]
       ? await extractChibiCell(items[1].sheetPath, items[1].cols, items[1].rows, items[1].c, items[1].r, row.w, row.h)
       : null;
+
+    // Clean Twilight/Crepúsculo overworld sprite from PixelLab 128x128 master (zero green bleed, matches boss!)
+    if (k === 'twilight_coruja_idle') {
+      const cleanTwPath = 'assets-raw/pixellab/boss_twilight_owl_clean.png';
+      if (fs.existsSync(cleanTwPath)) {
+        const { data: twData, info: twInfo } = await sharp(cleanTwPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        const twBuf = new Uint8Array(twData);
+        let minX = twInfo.width, minY = twInfo.height, maxX = -1, maxY = -1;
+        for (let y = 0; y < twInfo.height; y++) {
+          for (let x = 0; x < twInfo.width; x++) {
+            const p = (y * twInfo.width + x) * 4;
+            if (twBuf[p + 3] < 128) {
+              twBuf[p] = 0; twBuf[p + 1] = 0; twBuf[p + 2] = 0; twBuf[p + 3] = 0;
+            } else {
+              twBuf[p + 3] = 255;
+              if (x < minX) minX = x; if (x > maxX) maxX = x;
+              if (y < minY) minY = y; if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX >= minX) {
+          const cw = maxX - minX + 1;
+          const ch = maxY - minY + 1;
+          const cropped = new Uint8Array(cw * ch * 4);
+          for (let y = 0; y < ch; y++) {
+            for (let x = 0; x < cw; x++) {
+              const si = ((minY + y) * twInfo.width + (minX + x)) * 4;
+              const di = (y * cw + x) * 4;
+              cropped[di] = twBuf[si]; cropped[di + 1] = twBuf[si + 1]; cropped[di + 2] = twBuf[si + 2]; cropped[di + 3] = twBuf[si + 3];
+            }
+          }
+          const inner = resampleNearestCenter(cropped, cw, ch, row.w - 4, row.h - 4, { fit: 'contain' });
+          const padded = new Uint8Array(row.w * row.h * 4);
+          for (let y = 0; y < row.h - 4; y++) {
+            for (let x = 0; x < row.w - 4; x++) {
+              const si = (y * (row.w - 4) + x) * 4;
+              const di = ((y + 2) * row.w + (x + 2)) * 4;
+              padded[di] = inner[si]; padded[di + 1] = inner[si + 1]; padded[di + 2] = inner[si + 2]; padded[di + 3] = inner[si + 3];
+            }
+          }
+          cleanExteriorOutline(padded, row.w, row.h, { restoreOutline: true });
+          anchorToEndesga32(padded, row.w, row.h, { strength: 0.35 });
+          cellA = padded;
+        }
+      }
+    }
+
     for (let f = 0; f < 4; f++) {
       const fx = f * row.w;
       const src = f % 2 === 1 && cellB ? cellB : cellA;
@@ -1617,6 +1664,7 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
     'mesa_lembas',
     'escada_madeira',
     'balcao_pedra',
+    'barco_travessia',
   ]);
 
   for (const pe of propEntries) {
@@ -1651,7 +1699,8 @@ async function buildCharactersAtlasFromManifest(manifest, nathEntry, ow1Entry, o
             }
           }
         }
-        blitDirectFrame(atlasBuf, atlasW, fx, row.y, frameBuf, row.w, row.h);
+        const blitY = pe.kind === 'barco_travessia' && f % 2 === 1 ? row.y + 1 : row.y;
+        blitDirectFrame(atlasBuf, atlasW, fx, blitY, frameBuf, row.w, row.h);
         frames[row.key].push({ x: fx, y: row.y, w: row.w, h: row.h });
       }
     } else if (propsPath && pe.c >= 0) {
@@ -1716,6 +1765,7 @@ async function buildFromManifest() {
   const cutsceneDefaults = [
     'cap1_praia_restinga',
     'cap2_penhasco_gahoole',
+    'cap2_travessia_barco',
     'cap3_lapush_bioluminescencia',
     'cap4_palco_bandas',
     'cap_lotr_terra_media',
@@ -1779,6 +1829,75 @@ async function buildFromManifest() {
       portraitBorderClean: true,
       pixelize2x: { colours: 64, anchorStrength: 0.16 },
     });
+  }
+
+  // Ensure ALL Soren portraits (soren_sem_elmo, soren_solene, soren_feliz) are 100% helmetless
+  // with clean #181425 borders and distinct expressions derived from the helmetless base.
+  const semElmoPath = 'public/assets/portraits/soren_sem_elmo.webp';
+  const felizPath = 'public/assets/portraits/soren_feliz.webp';
+  const solenePath = 'public/assets/portraits/soren_solene.webp';
+  if (fs.existsSync(semElmoPath) && fs.existsSync(felizPath)) {
+    const { data: semRaw } = await sharp(fs.readFileSync(semElmoPath)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const { data: felRaw } = await sharp(fs.readFileSync(felizPath)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const W = 256, H = 256;
+    const baseClean = new Uint8Array(semRaw);
+
+    // 1. Clean 1px/3px stray gray border line along edges of soren_sem_elmo
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const onOuterEdge = x <= 10 || x >= W - 11 || y <= 10 || y >= H - 10;
+        if (!onOuterEdge) continue;
+        const i = (y * W + x) * 4;
+        const r = baseClean[i], g = baseClean[i + 1], b = baseClean[i + 2];
+        // Replace cool slate/gray border artifacts with solid #181425 (keep warm owl chest/wing at bottom)
+        const isWarmOwl = r > b + 16 && r > 90 && y > 180;
+        if (!isWarmOwl) {
+          baseClean[i] = 24; baseClean[i + 1] = 20; baseClean[i + 2] = 37; baseClean[i + 3] = 255;
+        }
+      }
+    }
+    await toFullColorLosslessWebp(baseClean, W, H, semElmoPath);
+
+    // 2. soren_solene: calm, dignified helmetless Soren (soften rosy blush marks inside cheek zone into cream)
+    const soleneBuf = new Uint8Array(baseClean);
+    for (let y = 122; y <= 156; y++) {
+      for (let x = 60; x <= 178; x++) {
+        const i = (y * W + x) * 4;
+        const r = soleneBuf[i], g = soleneBuf[i + 1], b = soleneBuf[i + 2];
+        // Rosy blush strokes have noticeably higher R than G/B inside the cream facial disc
+        if (r > 195 && g > 155 && r - g > 22 && g - b < 32) {
+          soleneBuf[i] = Math.min(255, r + 6);
+          soleneBuf[i + 1] = Math.min(255, g + 26);
+          soleneBuf[i + 2] = Math.min(255, b + 28);
+        }
+      }
+    }
+    await toFullColorLosslessWebp(soleneBuf, W, H, solenePath);
+
+    // 3. soren_feliz: helmetless Soren with happy closed smiling ^ ^ eyes & joyful cheeks from original soren_feliz
+    const felizOut = new Uint8Array(baseClean);
+    const dxShift = 6; // Measured exact eye-center offset between soren_feliz and soren_sem_elmo
+    for (let y = 100; y <= 158; y++) {
+      for (let x = 66; x <= 176; x++) {
+        const sx = x + dxShift;
+        if (sx < 0 || sx >= W) continue;
+        // Restrict cleanly inside the white heart-shaped facial disc ellipse (below forehead V-rim, zero helmet!)
+        const nx = (x - 118) / 50;
+        const ny = (y - 128) / 30;
+        if (nx * nx + ny * ny > 1.0) continue;
+        const si = (y * W + sx) * 4;
+        const sr = felRaw[si], sg = felRaw[si + 1], sb = felRaw[si + 2];
+        // Skip any cool metallic gray helmet pixel just in case
+        if (sb > sr + 6 && sr < 170) continue;
+        const di = (y * W + x) * 4;
+        felizOut[di] = sr;
+        felizOut[di + 1] = sg;
+        felizOut[di + 2] = sb;
+        felizOut[di + 3] = 255;
+      }
+    }
+    await toFullColorLosslessWebp(felizOut, W, H, felizPath);
+    console.log('✓ Soren portraits rebuilt 100% helmetless (soren_sem_elmo, soren_solene, soren_feliz)');
   }
 
   // 3. Keepsakes & Card Motifs (keepsakes_all_grid 4x4 -> 600x400 full-color lossless WebP)
@@ -1862,6 +1981,18 @@ async function buildFromManifest() {
     },
   );
 
+  // Override boss_twilight_owl.webp with clean PixelLab 16-bit 128x128 master (zero dithering noise, readable lute)
+  const cleanTwilightBossPath = 'assets-raw/pixellab/boss_twilight_owl_clean.png';
+  if (fs.existsSync(cleanTwilightBossPath)) {
+    const { data: tbData, info: tbInfo } = await sharp(cleanTwilightBossPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const snappedBoss = resampleNearestCenter(tbData, tbInfo.width, tbInfo.height, 256, 256, { fit: 'contain' });
+    cleanExteriorOutline(snappedBoss, 256, 256, { restoreOutline: false });
+    await toFullColorLosslessWebp(snappedBoss, 256, 256, 'public/assets/sprites/boss_twilight_owl.webp', {
+      binaryAlpha: true,
+    });
+    console.log('✓ boss_twilight_owl.webp rebuilt from clean PixelLab 16-bit master (256x256)');
+  }
+
   // Assemble remaining 4 cells (5..8) of bosses_and_title_grid into public/assets/sprites/title_desk_sheet.webp (512x512, 2x2 of 256x256 HD)
   const bossMeta = await sharp(bossSrc).metadata();
   const bCols = bossEntry?.cols || 3;
@@ -1880,30 +2011,40 @@ async function buildFromManifest() {
     const r = Math.floor(cellIdx / bCols);
     const c = cellIdx % bCols;
     if (r >= bRows) break;
-    const { data, info } = await sharp(bossSrc)
-      .extract({
-        left: c * bCellW + bTrimX,
-        top: r * bCellH + bTrimY,
-        width: bCellW - bTrimX * 2,
-        height: bCellH - bTrimY * 2,
-      })
-      .ensureAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
 
-    const bgMode = detectCornerBgMode(data, info.width, info.height);
-    if (bgMode === 'green') removeExteriorBgFloodFill(data, info.width, info.height, isChromaGreen, true);
-    else if (bgMode === 'navy') {
-      // Tighten navy threshold on Molly (i === 2) so flood-fill never leaks into her black belly/tail fur
-      const navyPred =
-        i === 2
-          ? (r, g, b) => (r - 24) ** 2 + (g - 20) ** 2 + (b - 37) ** 2 < 80
-          : isDarkNavyBg;
-      removeExteriorBgFloodFill(data, info.width, info.height, navyPred, false);
+    let snapped;
+    const sorenTitleNoHelmPath = 'assets-raw/pixellab/soren/soren_perched_front_nohelm.png';
+    if (i === 3 && fs.existsSync(sorenTitleNoHelmPath)) {
+      // Cell 3 (Soren perched on branch): use 100% helmetless PixelLab 128x128 master upscaled 2x nearest-neighbor
+      const { data: sData, info: sInfo } = await sharp(sorenTitleNoHelmPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      snapped = resampleNearestCenter(sData, sInfo.width, sInfo.height, 256, 256, { fit: 'contain' });
+      cleanExteriorOutline(snapped, 256, 256, { restoreOutline: false });
+    } else {
+      const { data, info } = await sharp(bossSrc)
+        .extract({
+          left: c * bCellW + bTrimX,
+          top: r * bCellH + bTrimY,
+          width: bCellW - bTrimX * 2,
+          height: bCellH - bTrimY * 2,
+        })
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+
+      const bgMode = detectCornerBgMode(data, info.width, info.height);
+      if (bgMode === 'green') removeExteriorBgFloodFill(data, info.width, info.height, isChromaGreen, true);
+      else if (bgMode === 'navy') {
+        // Tighten navy threshold on Molly (i === 2) so flood-fill never leaks into her black belly/tail fur
+        const navyPred =
+          i === 2
+            ? (r, g, b) => (r - 24) ** 2 + (g - 20) ** 2 + (b - 37) ** 2 < 80
+            : isDarkNavyBg;
+        removeExteriorBgFloodFill(data, info.width, info.height, navyPred, false);
+      }
+
+      snapped = resampleNearestCenter(data, info.width, info.height, 256, 256, { fit: 'contain' });
+      cleanExteriorOutline(snapped, 256, 256, { restoreOutline: bgMode === 'navy' });
     }
-
-    const snapped = resampleNearestCenter(data, info.width, info.height, 256, 256, { fit: 'contain' });
-    cleanExteriorOutline(snapped, 256, 256, { restoreOutline: bgMode === 'navy' });
 
     const destX = (i % 2) * 256;
     const destY = Math.floor(i / 2) * 256;

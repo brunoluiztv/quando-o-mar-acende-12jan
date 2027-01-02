@@ -73,8 +73,8 @@ const DEX_ENTRIES: DexEntry[] = [
     ballTop: '#c0cbdc',
     ballBot: '#feae34',
     ballCore: '#fee761',
-    portrait: 'assets/portraits/soren_feliz.webp',
-    desc: 'Guardião Tyto alba do Grande Carvalho — adora cafuné sob o elmo.',
+    portrait: 'assets/portraits/soren_sem_elmo.webp',
+    desc: 'Guardião Tyto alba do Grande Carvalho — adora cafuné no topo da cabeça.',
   },
   {
     id: 'gylfie',
@@ -85,7 +85,7 @@ const DEX_ENTRIES: DexEntry[] = [
     ballBot: '#feae34',
     ballCore: '#fee761',
     portrait: 'assets/portraits/gylfie_estrelas.webp',
-    desc: 'Corujinha-duende navegadora das estrelas no bando de Soren.',
+    desc: 'Corujinha navegadora das estrelas no bando de Soren.',
   },
   {
     id: 'ezylryb',
@@ -101,7 +101,7 @@ const DEX_ENTRIES: DexEntry[] = [
   {
     id: 'twilight_coruja',
     num: '#08',
-    name: 'Twilight',
+    name: 'Crepúsculo',
     universe: "Ga'Hoole",
     ballTop: '#c0cbdc',
     ballBot: '#feae34',
@@ -283,7 +283,7 @@ const DEX_ENTRIES: DexEntry[] = [
     ballBot: '#fee761',
     ballCore: '#ffffff',
     portrait: 'assets/portraits/julieta_afiada.webp',
-    desc: 'Cortou a jura pela lua e trocou o Ato V por confete e escada de 3 degraus.',
+    desc: 'Cortou a jura pela lua e trocou o Ato V por confete e uma escada de madeira.',
   },
   {
     id: 'lagartixa',
@@ -329,7 +329,7 @@ const PHOTO_LABELS: Record<string, string> = {
   photo_4: 'Palco Vitral — Cidade Baixa',
   photo_5: 'Sacada de Verona sem Tragédia',
   photo_6: 'Turma Toda no Píer Estrelado',
-  photo_7: 'Sociedade na Terra-média',
+  photo_7: 'Comitiva na Terra-média',
 };
 
 export class BiopedexModal {

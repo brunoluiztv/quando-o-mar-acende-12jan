@@ -387,22 +387,23 @@ function synthesizeDanceDown(base, w, h) {
         setPx(out, w, h, x + dx, y + dy, base[si], base[si + 1], base[si + 2]);
       }
     }
-    // Upper torso & head swaying cheerfully
+    // Upper torso & head swaying cheerfully (keep crossbody bag intact below armY+5)
     for (let y = minY; y < hipY; y++) {
       for (let x = minX; x <= maxX; x++) {
         const si = (y * w + x) * 4;
         if (base[si + 3] === 0) continue;
-        const isLeftArm = y >= armY && x <= cx - 6;
-        const isRightArm = y >= armY && x >= cx + 6;
+        const isArmBand = y >= armY && y <= armY + 5;
+        const isLeftArm = isArmBand && x <= cx - 6;
+        const isRightArm = isArmBand && x >= cx + 6;
         let dy = bounceY;
         let dx = swayX;
         if (isLeftArm && leftArmUp) {
-          dy -= 4;
+          dy -= 3;
           dx -= 1;
         } else if (isRightArm && rightArmUp) {
-          dy -= 4;
+          dy -= 3;
           dx += 1;
-        } else if (y >= armY && (isLeftArm || isRightArm)) {
+        } else if (isArmBand && (isLeftArm || isRightArm)) {
           dy -= 1;
         }
         setPx(out, w, h, x + dx, y + dy, base[si], base[si + 1], base[si + 2]);
@@ -420,24 +421,106 @@ function synthesizeDanceDown(base, w, h) {
   ];
 }
 
+/**
+ * Nathália's palette has ZERO green (brown hair, tan skin, cream tank top,
+ * brown leather crossbody bag, blue jeans, white sneakers, #181425 outline).
+ * Any green-dominant pixel is dark/mid chroma-key bleed from the #00FF00 sheet.
+ */
+function scrubNathaliaGreenBleed(buf, w, h) {
+  const snap = new Uint8Array(buf);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x;
+      const i = idx * 4;
+      if (snap[i + 3] === 0) continue;
+      const r = snap[i], g = snap[i + 1], b = snap[i + 2];
+      const isGreenDominant = g > r + 4 && g > b + 4;
+      const isEndesgaDarkGreen =
+        (r === 25 && g === 60 && b === 62) ||
+        (r === 38 && g === 92 && b === 66) ||
+        (r === 62 && g === 137 && b === 72) ||
+        (r === 99 && g === 199 && b === 77);
+      if (!isGreenDominant && !isEndesgaDarkGreen) continue;
+
+      const nearTransparent =
+        x === 0 || x === w - 1 || y === 0 || y === h - 1 ||
+        snap[(idx - 1) * 4 + 3] === 0 ||
+        snap[(idx + 1) * 4 + 3] === 0 ||
+        snap[(idx - w) * 4 + 3] === 0 ||
+        snap[(idx + w) * 4 + 3] === 0;
+
+      if (nearTransparent || Math.max(r, b) < 95) {
+        buf[i] = OUTLINE[0];
+        buf[i + 1] = OUTLINE[1];
+        buf[i + 2] = OUTLINE[2];
+      } else {
+        buf[i + 1] = Math.round((r + b) / 2);
+      }
+    }
+  }
+}
+
+/**
+ * Standardize both sneakers in the bottom shoe band (y >= maxY - 5) to crisp
+ * white/cool-gray Endesga-32 sneakers (#ffffff / #c0cbdc / #8b9bb4) so no
+ * raised foot appears tan/barefoot.
+ */
+function normalizeNathaliaSneakers(buf, w, h) {
+  const { minX, maxX, maxY } = getOpaqueBounds(buf, w, h);
+  if (maxX < minX || maxY < 10) return;
+  const shoeTopY = Math.max(0, maxY - 5);
+  for (let y = shoeTopY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const i = (y * w + x) * 4;
+      if (buf[i + 3] === 0) continue;
+      const r = buf[i], g = buf[i + 1], b = buf[i + 2];
+      // Preserve dark #181425 outlines and blue jeans cuffs (b > r + 10)
+      if (r < 50 && g < 50 && b < 70) continue;
+      if (b > r + 12 && r < 140) continue;
+      // Remap warm tan/beige/cream shoe pixels to crisp white sneaker ramp
+      const isWarmOrOffWhite = (r >= 115 && r >= b + 8) || (r > 180 && g > 180 && b > 150);
+      if (!isWarmOrOffWhite) continue;
+      const lum = r * 0.299 + g * 0.587 + b * 0.114;
+      if (lum >= 188) {
+        buf[i] = 255; buf[i + 1] = 255; buf[i + 2] = 255; // #ffffff
+      } else if (lum >= 140) {
+        buf[i] = 192; buf[i + 1] = 203; buf[i + 2] = 220; // #c0cbdc
+      } else {
+        buf[i] = 139; buf[i + 1] = 155; buf[i + 2] = 180; // #8b9bb4
+      }
+    }
+  }
+}
+
+function cleanNathaliaFrame(buf, w, h) {
+  scrubNathaliaGreenBleed(buf, w, h);
+  normalizeNathaliaSneakers(buf, w, h);
+  sealOutline(buf, w, h);
+  return buf;
+}
+
 export async function buildNathaliaSprites(context) {
-  const { nathPath, extractChibiCell, flipHorizontal } = context;
+  const { nathPath, extractChibiCell } = context;
 
   const walkDownRaw = [];
   const walkUpRaw = [];
   const walkRightRaw = [];
   const walkLeftRaw = [];
   for (let c = 0; c < 4; c++) {
-    walkDownRaw.push(await extractChibiCell(nathPath, 4, 4, c, 0, 40, 52));
-    walkUpRaw.push(await extractChibiCell(nathPath, 4, 4, c, 1, 40, 52));
-    walkRightRaw.push(await extractChibiCell(nathPath, 4, 4, c, 2, 40, 52));
-    walkLeftRaw.push(await extractChibiCell(nathPath, 4, 4, c, 3, 40, 52));
+    walkDownRaw.push(cleanNathaliaFrame(await extractChibiCell(nathPath, 4, 4, c, 0, 40, 52), 40, 52));
+    walkUpRaw.push(cleanNathaliaFrame(await extractChibiCell(nathPath, 4, 4, c, 1, 40, 52), 40, 52));
+    walkRightRaw.push(cleanNathaliaFrame(await extractChibiCell(nathPath, 4, 4, c, 2, 40, 52), 40, 52));
+    walkLeftRaw.push(cleanNathaliaFrame(await extractChibiCell(nathPath, 4, 4, c, 3, 40, 52), 40, 52));
   }
 
-  // dir_nath_updated.jpeg has 4 true directional walk cycles (Row 3 = walk_left with asymmetric bag).
-  // Derive neutral idles from each direction's passing/neutral frame and keep idle_down face/mouth 100% pixel-locked.
+  // Row 1 (walk_up) col 0 in nathalia_4dir_sheet has the crossbody bag mirrored onto
+  // her right hip while cols 1..3 correctly place it on her left hip (viewer's left).
+  // Flipping col 0 keeps the bag 100% consistent across all back-view walk & idle frames.
+  walkUpRaw[0] = cleanNathaliaFrame(flipH(walkUpRaw[0], 40, 52), 40, 52);
+
+  // Derive neutral idles from each direction's level-footed frame and keep idle_down face/mouth 100% pixel-locked.
   const idleDownRaw = walkDownRaw[0];
-  const idleUpRaw = walkUpRaw[0];
+  const idleUpRaw = walkUpRaw[1];
   const idleRightRaw = walkRightRaw[0];
   const idleLeftRaw = walkLeftRaw[0];
 
@@ -446,27 +529,27 @@ export async function buildNathaliaSprites(context) {
   const rightMetrics = legMotionMetrics(walkRightRaw[1], walkRightRaw[3], 40, 52);
   const leftMetrics = legMotionMetrics(walkLeftRaw[1], walkLeftRaw[3], 40, 52);
 
-  const walkDown = downMetrics.diffPixels >= 18 && downMetrics.asymmetry >= 20
+  const walkDown = (downMetrics.diffPixels >= 18 && downMetrics.asymmetry >= 20
     ? walkDownRaw
-    : synthesizeFrontBackWalk(idleDownRaw, 40, 52, false);
+    : synthesizeFrontBackWalk(idleDownRaw, 40, 52, false)).map((f) => cleanNathaliaFrame(f, 40, 52));
 
-  const walkUp = upMetrics.diffPixels >= 18 && upMetrics.asymmetry >= 20
+  const walkUp = (upMetrics.diffPixels >= 18 && upMetrics.asymmetry >= 20
     ? walkUpRaw
-    : synthesizeFrontBackWalk(idleUpRaw, 40, 52, true);
+    : synthesizeFrontBackWalk(idleUpRaw, 40, 52, true)).map((f) => cleanNathaliaFrame(f, 40, 52));
 
-  const walkRight = rightMetrics.diffPixels >= 20
+  const walkRight = (rightMetrics.diffPixels >= 20
     ? walkRightRaw
-    : synthesizeSideWalkRight(idleRightRaw, 40, 52);
+    : synthesizeSideWalkRight(idleRightRaw, 40, 52)).map((f) => cleanNathaliaFrame(f, 40, 52));
 
-  const walkLeft = leftMetrics.diffPixels >= 20
+  const walkLeft = (leftMetrics.diffPixels >= 20
     ? walkLeftRaw
-    : synthesizeSideWalkRight(idleLeftRaw, 40, 52);
+    : synthesizeSideWalkRight(idleLeftRaw, 40, 52)).map((f) => cleanNathaliaFrame(f, 40, 52));
 
-  const idleDown = makeIdleCycle(idleDownRaw, 40, 52, { dir: 'down' });
-  const idleUp = makeIdleCycle(idleUpRaw, 40, 52, { dir: 'up' });
-  const idleRight = makeIdleCycle(idleRightRaw, 40, 52, { dir: 'right' });
-  const idleLeft = makeIdleCycle(idleLeftRaw, 40, 52, { dir: 'left' });
-  const danceDown = synthesizeDanceDown(idleDownRaw, 40, 52);
+  const idleDown = makeIdleCycle(idleDownRaw, 40, 52, { dir: 'down' }).map((f) => cleanNathaliaFrame(f, 40, 52));
+  const idleUp = makeIdleCycle(idleUpRaw, 40, 52, { dir: 'up' }).map((f) => cleanNathaliaFrame(f, 40, 52));
+  const idleRight = makeIdleCycle(idleRightRaw, 40, 52, { dir: 'right' }).map((f) => cleanNathaliaFrame(f, 40, 52));
+  const idleLeft = makeIdleCycle(idleLeftRaw, 40, 52, { dir: 'left' }).map((f) => cleanNathaliaFrame(f, 40, 52));
+  const danceDown = synthesizeDanceDown(idleDownRaw, 40, 52).map((f) => cleanNathaliaFrame(f, 40, 52));
 
   console.log(
     `✓ Nathália 4-dir + dance sprites verified (down=${downMetrics.diffPixels}, up=${upMetrics.diffPixels}, right=${rightMetrics.diffPixels}, left=${leftMetrics.diffPixels})`,

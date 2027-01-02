@@ -7,7 +7,7 @@ const SPEAKER_NAMES: Record<string, string> = {
   soren: "Soren (Ga'Hoole)",
   ezylryb: 'Ezylryb',
   gylfie: 'Gylfie',
-  twilight_coruja: 'Twilight (Corujão Bardo)',
+  twilight_coruja: 'Crepúsculo (Corujão Bardo)',
   rowlet: 'Rowlet',
   pikachu: 'Pikachu',
   eevee: 'Eevee',
@@ -36,7 +36,7 @@ const SPEAKER_NAMES: Record<string, string> = {
   julieta: 'Julieta',
   mercuccio: 'Mercúcio',
   lagartixa: 'Lagartixa Diretora',
-  futuro_amigo: 'Futuros Amigos',
+  plateia: 'Plateia',
   bruno: 'Bruno',
   molly: 'Molly 🐾',
 };
@@ -89,7 +89,6 @@ const PORTRAIT_MAP: Record<string, string> = {
   'romeu:teatral': 'assets/portraits/romeu_teatral.webp',
   'mercuccio:sagaz': 'assets/portraits/mercuccio_sagaz.webp',
   'lagartixa:diretora': 'assets/portraits/lagartixa_diretora.webp',
-  'futuro_amigo:sorrindo': 'assets/portraits/futuro_amigo.webp',
 };
 
 interface TextSegment {
@@ -98,19 +97,22 @@ interface TextSegment {
 }
 
 function parseSegments(raw: string): TextSegment[] {
-  const re = /<(shake|wave|calm|gold|cyan)>(.*?)<\/\1>/g;
+  const normalized = raw
+    .replace(/(^|\s)\*\(([^*]+)\)\*/g, '$1<aside>($2)</aside>')
+    .replace(/(^|\s)\*([^*\s][^*]*?)\*/g, '$1<aside>($2)</aside>');
+  const re = /<(shake|wave|calm|gold|cyan|aside)>(.*?)<\/\1>/g;
   const out: TextSegment[] = [];
   let last = 0;
   let match: RegExpExecArray | null;
-  while ((match = re.exec(raw)) !== null) {
+  while ((match = re.exec(normalized)) !== null) {
     if (match.index > last) {
-      out.push({ text: raw.slice(last, match.index), cls: '' });
+      out.push({ text: normalized.slice(last, match.index), cls: '' });
     }
     out.push({ text: match[2], cls: `fx-${match[1]}` });
     last = re.lastIndex;
   }
-  if (last < raw.length) {
-    out.push({ text: raw.slice(last), cls: '' });
+  if (last < normalized.length) {
+    out.push({ text: normalized.slice(last), cls: '' });
   }
   return out;
 }

@@ -109,6 +109,8 @@ class AudioManager {
   private bufferCache = new Map<string, AudioBuffer>();
   private listeners = new Set<() => void>();
   private catalogLoaded = false;
+  private contextZoneId = 'zona1';
+  private contextFestaLiberada = false;
 
   public pausedOffsetSec = 0;
   public isPaused = false;
@@ -142,6 +144,55 @@ class AudioManager {
 
   public getPlayableTracks(): TrackMeta[] {
     return PLAYABLE_TRACK_IDS.map((id) => TRACK_CATALOG[id]);
+  }
+
+  public setChapterContext(zoneId: string, festaLiberada: boolean): void {
+    if (this.contextZoneId === zoneId && this.contextFestaLiberada === festaLiberada) return;
+    this.contextZoneId = zoneId;
+    this.contextFestaLiberada = festaLiberada;
+    this.emitChange();
+  }
+
+  public getContextTrackIds(): string[] {
+    switch (this.contextZoneId) {
+      case 'zona1':
+        return ['praia_12jan'];
+      case 'zona2':
+        return ['gahoole_ventos'];
+      case 'zona3':
+        return ['la_push_lullaby_rain'];
+      case 'zona4':
+        return [
+          'astra_garrafa_klein',
+          'pier_jam_pelas_maos',
+          'qeva_anjo_azul',
+          'qeva_tempo_maos',
+          'warpaint_undertow_blue',
+          'warpaint_undertow',
+        ];
+      case 'zona_lotr':
+        return ['lotr_valfenda_caminhos'];
+      case 'zona5':
+        return ['verona_belle_epoque'];
+      case 'zona6':
+        return this.contextFestaLiberada
+          ? [
+              'pier_jam_pelas_maos',
+              'mare_respiro',
+              'astra_garrafa_klein',
+              'qeva_anjo_azul',
+              'qeva_tempo_maos',
+              'warpaint_undertow_blue',
+              'warpaint_undertow',
+            ]
+          : ['pier_jam_pelas_maos'];
+      default:
+        return ['praia_12jan'];
+    }
+  }
+
+  public getContextTracks(): TrackMeta[] {
+    return this.getContextTrackIds().map((id) => this.getTrackMeta(id));
   }
 
   private async syncCatalogFromManifest(): Promise<void> {
@@ -385,9 +436,11 @@ class AudioManager {
   }
 
   public nextPlayableTrack(): void {
-    const idx = PLAYABLE_TRACK_IDS.indexOf(this.currentTrack as (typeof PLAYABLE_TRACK_IDS)[number]);
-    const nextIdx = idx === -1 ? 0 : (idx + 1) % PLAYABLE_TRACK_IDS.length;
-    const nextId = PLAYABLE_TRACK_IDS[nextIdx];
+    const ids = this.getContextTrackIds();
+    if (ids.length <= 1) return;
+    const idx = ids.indexOf(this.currentTrack);
+    const nextIdx = idx === -1 ? 0 : (idx + 1) % ids.length;
+    const nextId = ids[nextIdx];
     void this.playBgm(nextId, true, undefined, true);
   }
 }

@@ -476,6 +476,11 @@ body {
   color: var(--cyan);
 }
 
+.fx-aside {
+  font-style: italic;
+  color: var(--parchment);
+}
+
 @keyframes txtShake {
   0% { transform: translate(0, 0); }
   25% { transform: translate(1px, -1px); }

@@ -65,6 +65,10 @@ VAR ing_agua_mare = false
 VAR ing_brilho_concha = false
 VAR ing_brisa_folha = false
 
+VAR ganhou_palheta_bandas = false
+VAR inspect_vitral_count = 0
+VAR inspect_escada_count = 0
+
 -> prologo_12jan
 
 === prologo_12jan ===
@@ -194,7 +198,7 @@ Rooow!
     #speaker:narrador #expr:none
     Rowlet estufa o peito até ficar perfeitamente redondo.
     #speaker:soren #expr:feliz #voice:soren
-    Postura de combate aprovada! Só falta forjar um elmo do tamanho de uma azeitona.
+    Postura de combate aprovada! Só falta forjar uma insígnia do tamanho de uma azeitona.
     -> END
 + [Analisar silenciosamente a aerodinâmica dessa esfera emplumada]
     { z1_rowlet == 1:
@@ -256,7 +260,7 @@ Vee-vee!
     ~ soren_following = true
     #sfx:quorum_chime #speaker:soren #expr:solene #voice:soren
     Pelas garras de Glaux! Que os ventos... quer dizer — feliz aniversário, Nathália!
-    + [Perguntar se pode fazer um cafuné rápido sob o elmo]
+    + [Perguntar se pode fazer um cafuné rápido no topo da cabeça]
         ~ score_son += 1
         ~ soren_pets += 1
         #speaker:soren #expr:sem_elmo #voice:soren
@@ -264,7 +268,7 @@ Vee-vee!
         #speaker:soren #expr:sem_elmo #voice:soren
         ...Tá, só no topo da cabeça. E não conte pro Ezylryb.
         -> END
-    + [Elogiar o acabamento do elmo do Grande Carvalho]
+    + [Elogiar o acabamento da insígnia do Grande Carvalho]
         ~ score_bio += 1
         #speaker:soren #expr:feliz #voice:soren
         Forjado nas chamas! Se quiser conhecer o bando, suba a trilha norte assim que acender o frasco.
@@ -281,7 +285,7 @@ Vee-vee!
     - else:
         Falta acender o Frasco do Mar Brilhante na Mesa de Praia antes de subirmos!
     }
-    + [Fazer mais um cafuné secreto sob o elmo]
+    + [Fazer mais um cafuné secreto nas penas da cabeça]
         ~ soren_pets += 1
         { soren_pets == 1:
             #fx:portrait_bounce #speaker:soren #expr:sem_elmo #voice:soren
@@ -313,7 +317,7 @@ Oi, Nathália! Já li todas as constelações desta costa — o vento hoje está
         ~ score_son += 1
     }
     #speaker:gylfie #expr:estrelas #voice:gylfie
-    Uma bem azul, parada bem em cima de um píer cheio de gente tentando não estragar a surpresa.
+    Uma bem azul, piscando lá pro norte como se soubesse que a noite de hoje ainda guarda surpresas boas.
     -> END
 
 === z1_lagartixa ===
@@ -324,14 +328,14 @@ CORTA! Sou a diretora da <gold>Lagartixa Filmes</gold>! Esse tripé aqui é seu 
 Segura a luz dourada das 17h! Fica paradinha que essa praia vai pra tela grande!
 #minigame:gecko_photo
 #speaker:lagartixa #expr:diretora #voice:lagartixa
-Foto salva no Álbum da Pokédex! Nos vemos no próximo tripé da viagem!
+Foto salva no Álbum! Nos vemos no próximo tripé da viagem!
 -> END
 
 === z1_tentar_fugir_mar ===
 ~ wave_attempts += 1
 { wave_attempts == 1:
     #sfx:menu #speaker:narrador #expr:none
-    A água morna bate nos tornozelos. Férias são ótimas, mas tem um píer inteiro esperando lá em cima.
+    A água morna bate nos tornozelos. Férias são ótimas, mas a trilha lá em cima promete bem mais história.
     -> END
 - else:
     { not seen_exile_fakeout:
@@ -339,7 +343,7 @@ Foto salva no Álbum da Pokédex! Nos vemos no próximo tripé da viagem!
         ~ easter_eggs_found += 1
         #sfx:doom_chord #speaker:narrador #expr:none
         <gold>FINAL SECRETO #1 — Fuga em Mar Aberto.</gold>
-        Você decide abandonar o bolo, o roteiro e a missão para nadar até o horizonte.
+        Você decide abandonar o roteiro, o frasco e a missão para nadar até o horizonte.
         #speaker:soren #expr:solene #voice:soren
         Alto lá! Nem eu, nem o Pikachu, nem o Rowlet vamos assinar relatório de aniversariante fujona!
         #sfx:tape_rewind #speaker:narrador #expr:none
@@ -354,16 +358,24 @@ Foto salva no Álbum da Pokédex! Nos vemos no próximo tripé da viagem!
 
 === zona2_entrada ===
 #zone:zona2 #bgm:gahoole_ventos #cutscene:cap2_penhasco_gahoole #speaker:narrador #expr:none
-Vocês sobem ao <gold>Penhasco de Ga'Hoole</gold>. O vento atlântico sopra forte nos pinheiros.
+Vocês sobem ao <gold>Penhasco de Ga'Hoole</gold>. O vento atlântico sopra agitado nos pinheiros, trazendo cheiro de chuva chegando.
+Ai, um chocolate quente faria bem agora... espera, não digite o que estou pensando, isso não era pra tá aq--
 #speaker:gylfie #expr:estrelas #voice:gylfie
-Olha quem está esperando lá em cima: Ezylryb e o grande Twilight com seu alaúde!
+Olha quem está esperando lá em cima: Ezylryb e o grande Crepúsculo com seu alaúde.
 #fx:clear_cutscene
 -> END
 
 === zona2_portal_bloqueado ===
 #speaker:ezylryb #expr:sabio #voice:ezylryb
-Calma aí! Converse com o velho Lyze e dê um jeito no humor do Twilight primeiro!
+Calma aí. Converse com o velho Lyze e dê um jeito no humor do Crepúsculo primeiro.
 -> END
+
+=== z2_barco_ancorado ===
+{ not twilight_owl_befriended:
+    -> zona2_portal_bloqueado
+- else:
+    -> z2_rampa_voo
+}
 
 === z2_save_point ===
 #sfx:save_12jan #speaker:narrador #expr:none
@@ -375,112 +387,125 @@ As estrelas refletem nas asas das corujas. HP restaurado.
 ~ talk_ezylryb += 1
 { talk_ezylryb == 1:
     #speaker:ezylryb #expr:sabio #voice:ezylryb
-    Hmph. Esperava um herói de capa limpa e penas penteadas? A vida real deixa cicatriz e garra faltando.
+    Hmph. Esperava um mestre de penas penteadas e discurso bonito? A vida real deixa cicatriz e garra faltando.
     #speaker:ezylryb #expr:sabio #voice:ezylryb
-    Sou Lyze de Kiel — ou só Ezylryb, se não quiser formalidade. Toma esta Insígnia do Grande Carvalho.
+    Sou Lyze de Kiel — mas pode chamar de Ezylryb mesmo. Toma esta Insígnia do Grande Carvalho.
     #item:insignia_gahoole #speaker:narrador #expr:none
     <gold>Insígnia de Ga'Hoole</gold> guardada na Mochila (-50% dano nas batalhas).
     + [Confiar na moela: sentir o vento antes de calcular.]
         ~ score_son += 1
         ~ gahoole_stance = "instinto"
         #speaker:ezylryb #expr:sabio #voice:ezylryb
-        Ha! <calm>Escute a moela, garota</calm> — e pare de pedir permissão pro temporal pra voar!
-        #speaker:ezylryb #expr:sabio #voice:ezylryb
-        Agora vai acalmar o Twilight ali na pedra. Ele descobriu um filme de 2008 e não cala o bico faz duas horas.
-        -> END
+        Ha. <calm>Sinta a moela, garota</calm> — e pare de pedir permissão pro temporal pra sair do lugar.
+        -> perguntar_crepusculo
     + [Unir os dois: intuição na moela e dado no caderno.]
         ~ score_bio += 1
         ~ gahoole_stance = "equilibrio"
         #speaker:ezylryb #expr:sabio #voice:ezylryb
-        Esperta. Ler a corrente com a cabeça e segurar a rajada com a moela. Digna do Grande Carvalho!
-        #speaker:ezylryb #expr:sabio #voice:ezylryb
-        Agora vai acalmar o Twilight ali na pedra. Ele descobriu um filme de 2008 e não cala o bico faz duas horas.
-        -> END
+        Esperta. Ler a corrente com a cabeça e segurar a rajada com a moela. Gostei de ver.
+        -> perguntar_crepusculo
     + [Perguntar se ele ainda guarda rancor do Bico de Metal.]
         ~ score_caos += 1
         ~ gahoole_stance = "rancor"
         #speaker:ezylryb #expr:sabio #voice:ezylryb
-        Perdi uma garra na Batalha das Garras de Gelo! Se aquele lata-velha aparecer no voo, dê a investida no capacete!
+        Perdi uma garra e ganhei esse olho torto na Batalha das Garras de Gelo.
         #speaker:ezylryb #expr:sabio #voice:ezylryb
-        Agora vai acalmar o Twilight ali na pedra. Ele descobriu um filme de 2008 e não cala o bico faz duas horas.
-        -> END
+        Se aquele tirano aparecer no voo, não dê trégua pro capacete de ferro dele.
+        -> perguntar_crepusculo
 - else:
     { talk_ezylryb == 2:
         ~ easter_eggs_found += 1
         #speaker:ezylryb #expr:sabio #voice:ezylryb
-        Perdi uma garra e ganhei esse olho torto na guerra, mas nunca perdi a coragem de voar no temporal!
+        Perdi uma garra e ganhei esse olho torto na guerra, mas nunca perdi o gosto de enfrentar um vento agitado.
     - else:
         #speaker:ezylryb #expr:sabio #voice:ezylryb
-        O vento do penhasco hoje está fino. O que quer saber do velho mestre, garota?
+        O vento do penhasco hoje está agitado. O que quer saber do velho Ezylryb, garota?
     }
     + [Pedir um segredo de voo em tempestade]
         #speaker:ezylryb #expr:sabio #voice:ezylryb
-        Não brigue com o vento. Leia a rajada, abra as penas primárias e deixe a moela guiar a curva!
+        Não brigue com o vento. Leia a rajada, abra as asas e deixe a moela guiar a curva. Assim que se faz.
         -> END
-    + [Perguntar se ele aceita café preto sem besouro]
+    + [Perguntar o que o velho guerreiro toma pra aquecer no temporal]
         #fx:portrait_bounce #speaker:ezylryb #expr:sabio #voice:ezylryb
-        Hmph! Café forte sim, mas um besouro tostado por cima dá um toque especial de mestre!
+        Uma infusão quente de ervas do Grande Carvalho e um besouro tostado por cima. Dá firmeza até na pior ventania.
         -> END
 }
+= perguntar_crepusculo
+    + [Perguntar por que ele mesmo não vai lá acalmar o Crepúsculo]
+        #speaker:ezylryb #expr:sabio #voice:ezylryb
+        Porque ele não quer ouvir sermão de velho de guerra, quer alguém que entenda de música
+        #speaker:ezylryb #expr:sabio #voice:ezylryb
+        e saiba baixar a bola dele sem perder o respeito. Vai lá falar com ele —
+        #speaker:ezylryb #expr:sabio #voice:ezylryb
+        assim que você afinar o juízo daquele bardo, eu mesmo guio o barco com você lá embaixo.
+        -> END
 
 === z2_gylfie_luneta ===
 #speaker:gylfie #expr:estrelas #voice:gylfie
-Dá pra ver a neblina de La Push pela luneta! Leva minha Pena das Estrelas pra dar sorte.
+Eu vou na frente fazendo o reconhecimento com o Soren.
+#speaker:gylfie #expr:estrelas #voice:gylfie
+Sendo pequena assim, passo despercebida pelas nuvens e enxergo qualquer perigo antes de todo mundo.
+#speaker:gylfie #expr:estrelas #voice:gylfie
+Leva minha Pena das Estrelas pra dar sorte na travessia com o velho Ezylryb — a gente se encontra do outro lado.
 #item:pena_estrelas #speaker:narrador #expr:none
 <cyan>Pena das Estrelas</cyan> guardada na Mochila (ataque astral nas batalhas).
-+ [Olhar a enseada pela luneta]
++ [Olhar a enseada ao longe do penhasco]
     { z2_gylfie_luneta == 1:
         ~ score_bio += 1
     }
     #speaker:narrador #expr:none
-    A água lá embaixo está no breu total — pontos azuis isolados demais para acenderem sozinhos.
+    A água lá embaixo está no breu total — apenas uma fogueira distante e um traço de fumaça perto da outra praia.
     -> END
 + [Perguntar o que mais aparece no horizonte]
     { z2_gylfie_luneta == 1:
         ~ score_son += 1
     }
     #speaker:gylfie #expr:estrelas #voice:gylfie
-    Neblina suspeita, luzes da Cidade Baixa, folhas douradas, uma sacada dramática e um píer inteiro!
+    Neblina pesada fechando uma enseada de pedras cinzentas logo adiante —
+    #speaker:gylfie #expr:estrelas #voice:gylfie
+    e uns clarões estranhos bem mais ao norte, além do alcance da vista.
     -> END
 
 === z2_twilight_owl ===
 { not twilight_owl_befriended:
     #sfx:owl_hoot #speaker:twilight_coruja #expr:bardo #voice:twilight_coruja
-    Um ultraje! Um escândalo literário! Eu sou Twilight, formado com honras na Escola da Vida!
+    Um ultraje. Um escândalo literário. Eu sou Crepúsculo, formado com honras na Escola da Vida.
     #speaker:twilight_coruja #expr:bardo #voice:twilight_coruja
-    Estreei em 2003 com meu alaúde e minhas garras — dois anos antes daquele livro e CINCO antes de qualquer vampiro brilhar!
-    + [Fazer justiça cronológica: "2003 veio bem antes de 2008, mestre!"]
+    Estreei muito antes daquele tal de Edward Cullen existir — com alaúde de verdade, garras de batalha e zero purpurina no sol.
+    + [Fazer justiça cronológica: "2003 veio bem antes de 2008, Senhor Crepúsculo."]
         ~ score_bio += 1
         #speaker:twilight_coruja #expr:bardo #voice:twilight_coruja
-        Exato! Trouxe poesia de guerra muito antes de qualquer neblina cinza de Forks existir!
+        Exato. Só porque eu mantive meu nome em português e o vampiro ficou com o título em inglês, todo mundo esquece quem chegou primeiro.
         -> z2_twilight_duelo
-    + [Zoar rindo: "Um corujão gigante com alaúde vence fácil um vampiro de ensino médio!"]
+    + [Zoar rindo: "Um corujão gigante com alaúde vence fácil um vampiro de ensino médio."]
         ~ score_caos += 1
         #speaker:twilight_coruja #expr:bardo #voice:twilight_coruja
-        Hmph! Convenhamos que penas de guerra impõem muito mais respeito que purpurina!
+        Hmph. Penas de batalha impõem muito mais respeito do que ficar brilhando no sol de meio-dia.
         -> z2_twilight_duelo
-    + [Pedir pra ouvir uma balada do Grande Carvalho]
+    + [Pedir pra ouvir uma balada e ajudar a afinar o alaúde]
         ~ score_son += 1
         #speaker:twilight_coruja #expr:bardo #voice:twilight_coruja
-        Finalmente alguém de bom gosto! Mostre seu ritmo na arena então!
+        Finalmente alguém com ouvido. Mostre seu ritmo na arena então, e vamos ver se você ajuda esse bardo a compor algo novo.
         -> z2_twilight_duelo
 - else:
     #speaker:twilight_coruja #expr:bardo #voice:twilight_coruja
-    Quando chegarmos ao píer, quero ter uma conversinha civilizada com aquele tal de Edward!
+    Se algum dia eu cruzar com aquele tal de Edward Cullen mais adiante, vou querer ter uma conversinha civilizada sobre música.
     + [Pedir um acorde épico de aniversário no alaúde]
         #sfx:quorum_chime #fx:portrait_bounce #speaker:twilight_coruja #expr:bardo #voice:twilight_coruja
-        PLIM-PLÃO! Um Ré Maior digno de uma Guardiã da Costa! Feliz aniversário, Nathália!
-        -> END
-    + [Seguir para a rampa de voo]
+        PLIM-PLÃO... ops, deu uma leve desafinada na corda Sol.
         #speaker:twilight_coruja #expr:bardo #voice:twilight_coruja
-        Asas firmes nos ventos do norte! Nos vemos na festa do píer!
+        Tava um pouco enferrujado sem ensaiar — obrigado por ajudar a afinar, Nathália. Feliz aniversário.
+        -> END
+    + [Seguir para a travessia ao norte]
+        #speaker:twilight_coruja #expr:bardo #voice:twilight_coruja
+        Asas firmes nos ventos do norte. Boa travessia até a próxima costa, aniversariante.
         -> END
 }
 
 === z2_twilight_duelo ===
 #battle:twilight_owl
 #speaker:twilight_coruja #expr:bardo #voice:twilight_coruja
-Bravo! Você tem ouvido fino e alma de guardiã! A rampa de voo ao norte está aberta!
+Bravo. Você tem ouvido fino e ainda me ajudou a lembrar que eu sei tocar de verdade. A descida ao norte está livre.
 -> END
 
 === z2_lagartixa ===
@@ -488,23 +513,31 @@ Bravo! Você tem ouvido fino e alma de guardiã! A rampa de voo ao norte está a
 Ventania perfeita no penhasco! Deixa eu enquadrar você com as corujas aqui no tripé!
 #minigame:gecko_photo
 #speaker:lagartixa #expr:diretora #voice:lagartixa
-Foto registrada! Agora vai lá pra rampa que o céu tá chamando!
+Foto registrada no Álbum! Agora vai lá pra descida norte que a travessia tá chamando!
 -> END
 
 === z2_rampa_voo ===
 #speaker:soren #expr:feliz #voice:soren
-Asas abertas, Nathália! Vamos atravessar as correntes térmicas até La Push!
-#speaker:soren #expr:solene #voice:soren
-Fique pronta para usar a Investida se o Bico de Metal tentar emboscar a gente no ar!
-#speaker:narrador #expr:none #minigame:owl_flight
-Soren abre as asas sobre o mar agitado.
+Vou abrir caminho pelos ares e segurar o Bico de Metal se ele aparecer, pra deixar as águas seguras pra você atravessar de barco.
+#speaker:gylfie #expr:estrelas #voice:gylfie
+Deixa comigo. Ninguém me vê no meio da ventania. Boa travessia, Nathália.
+#cutscene:cap2_travessia_barco #speaker:ezylryb #expr:sabio #voice:ezylryb
+Segura firme na madeira, garota. Velho ou não, ninguém conhece essas correntes melhor do que eu.
+#speaker:narrador #expr:none
+Soren corta as nuvens baixas sobre o mar agitado enquanto você e Ezylryb cortam a correnteza no barco.
+#fx:clear_cutscene #minigame:owl_flight
 -> zona3_entrada
 
 === zona3_entrada ===
 #zone:zona3 #bgm:la_push_lullaby_rain #cutscene:cap3_lapush_bioluminescencia #speaker:narrador #expr:none
-Vocês pousam na praia de pedras cinzas de <gold>La Push</gold>. A neblina espessa cobre a costa inteira no clima cinza e chuvoso de 2008.
+Vocês atracam na praia de pedras cinzas de <gold>La Push</gold>. A neblina espessa cobre a costa inteira no clima cinza e chuvoso de 2008.
 Alguém realmente fincou a placa da Linha do Tratado na areia.
 #fx:clear_cutscene
+-> END
+
+=== z3_barco_atracado ===
+#speaker:narrador #expr:none
+O barco de madeira que trouxe você e o Ezylryb descansa firme na margem de pedras cinzas.
 -> END
 
 === zona3_portal_bloqueado ===
@@ -524,7 +557,7 @@ Tem o círculo vermelho cortado no topo e o medalhão do lobo Quileute abaixo. E
     #speaker:edward #expr:treaty #voice:edward
     Pelo tratado com os Quileutes, eu e a Alice não cruzamos esta linha na areia.
     #speaker:edward #expr:treaty #voice:edward
-    Mas vim desejar feliz aniversário. E aquele corujão de 2003 ficou me encarando com cara de processo o trajeto inteiro.
+    Mas vim desejar feliz aniversário. E aquele corujão Crepúsculo ficou me encarando com cara de processo lá do alto.
 - else:
     { jacob_wolf_petted:
         #speaker:edward #expr:treaty #voice:edward
@@ -541,7 +574,7 @@ Tem o círculo vermelho cortado no topo e o medalhão do lobo Quileute abaixo. E
     #fx:portrait_jolt #speaker:edward #expr:treaty #voice:edward
     O quê?! Só... silêncio total?! Ou você tem um escudo mental igual ao da Bella, ou tá tocando rock de POA e biobio juntos aí dentro!
     -> END
-+ [Perguntar como está a trégua com o corujão de 2003]
++ [Perguntar como está a trégua com o Crepúsculo]
     ~ score_son += 1
     #speaker:edward #expr:treaty #voice:edward
     Respeito a antiguidade do alaúde dele. Hoje ninguém discute datas — é o seu aniversário.
@@ -619,12 +652,12 @@ A fogueira de madeira seca estala aquecendo a praia cinza contra o vento do Pac�
         #speaker:jacob #expr:fogueira #voice:jacob
         Clássico é clássico! E prometo não dizer "La Push, baby" nenhuma vez hoje.
         -> END
-    + [Conferir se o salvo-conduto do píer está regularizado]
+    + [Conferir se o salvo-conduto está regularizado]
         { talk_jacob == 1:
             ~ score_bio += 1
         }
         #speaker:jacob #expr:fogueira #voice:jacob
-        Tudo assinado e carimbado. Até o Edward jurou se comportar perto do bolo.
+        Tudo assinado e carimbado pra você seguir viagem em paz. Até o Edward jurou se comportar hoje.
         -> END
 - else:
     #speaker:jacob #expr:lobo #voice:jacob
@@ -705,14 +738,14 @@ Trouxe casaco? Não confio nesse vento. Botei chocolate quente na térmica — e
 CORTA! A Linha do Tratado, a fogueira e a neblina cinza no mesmo plano! Cinema puro!
 #minigame:gecko_photo
 #speaker:lagartixa #expr:diretora #voice:lagartixa
-Enquadramento impecável! Essa vai direto pro seu Álbum na Pokédex!
+Enquadramento impecável! Essa vai direto pro seu Álbum!
 -> END
 
 === z3_garrafa_klein ===
 #sfx:quorum_chime #speaker:narrador #expr:none
 Uma <cyan>Garrafa de Klein</cyan> de vidro marinho — superfície sem dentro nem fora, sem fronteira.
 #speaker:soren #expr:sem_elmo #voice:soren
-Não entendi nada de geometria, mas tem uma banda de Porto Alegre tocando exatamente esse nome logo ali adiante!
+Não entendi nada de geometria, mas esse vidro tem a mesma cor daquela luz estranha que brilha lá adiante ao norte.
 -> END
 
 === z3_mare_apagada ===
@@ -747,9 +780,17 @@ Ei! Sobe lá no console do palco pra tocar ou dançar uma música com a gente pr
 -> END
 
 === z4_vitral_klein ===
-#speaker:narrador #expr:none
-O vitral triangular rosa e ciano projeta uma <cyan>Garrafa de Klein</cyan> luminosa no ar.
--> END
+~ inspect_vitral_count += 1
+{ inspect_vitral_count == 1:
+    #speaker:narrador #expr:none
+    O vitral triangular rosa e ciano projeta uma <cyan>Garrafa de Klein</cyan> luminosa no tijolo do bar —
+    devolvendo cor ao que antes era só cinza, preto e branco.
+    -> END
+- else:
+    #speaker:narrador #expr:none
+    Preso nas memórias, a maré envolve tudo lá fora... mas aqui dentro o coração segue pulsando e resistindo no ritmo do som.
+    -> END
+}
 
 === z4_bar_gloria ===
 ~ inspect_gloria_count += 1
@@ -771,40 +812,77 @@ O vitral triangular rosa e ciano projeta uma <cyan>Garrafa de Klein</cyan> lumin
 { talk_alvaro == 1:
     #speaker:alvaro_astra #expr:poa #voice:alvaro_astra
     E aí, Nathália! Trouxemos <cyan>Garrafa de Klein</cyan> e <cyan>Pelas Minhas Mãos</cyan> direto de POA pro seu dia!
-    + [Elogiar o vitral montado no meio da Cidade Baixa]
-        ~ score_son += 1
-        #speaker:alvaro_astra #expr:poa #voice:alvaro_astra
-        Noite histórica na Lima e Silva merece palco à altura! Leva essa palheta de lembrança.
+    { not ganhou_palheta_bandas:
+        ~ ganhou_palheta_bandas = true
         #item:palheta_jaguar #speaker:narrador #expr:none
-        <gold>Palheta & Vinil Indie</gold> guardada na Mochila (acorde nas batalhas).
-        -> END
-    + [Pedir dica de qual faixa puxar primeiro: "Garrafa de Klein" ou "Pelas Minhas Mãos"]
-        ~ score_bio += 1
-        #speaker:alvaro_astra #expr:poa #voice:alvaro_astra
-        Puxa a que der mais vontade na hora — as duas já estão prontas no console pra celebrar o seu dia!
-        #item:palheta_jaguar #speaker:narrador #expr:none
-        <gold>Palheta & Vinil Indie</gold> guardada na Mochila (acorde nas batalhas).
-        -> END
+        <gold>Palheta & Vinil Indie</gold> guardada na Mochila em nome das três bandas (acorde nas batalhas).
+    }
+    #speaker:alvaro_astra #expr:poa #voice:alvaro_astra
+    Eu puxo no microfone e você completa comigo:
+    -> z4_alvaro_canta_1
 - else:
     #speaker:alvaro_astra #expr:poa #voice:alvaro_astra
     O console ali no palco já está ligado com todas as seis faixas. Escolhe lá!
     -> END
 }
 
+=== z4_alvaro_canta_1 ===
+#speaker:alvaro_astra #expr:poa #voice:alvaro_astra
+🎵 "Perdi a chave de casa... e agora tô preso nas minhas..." 🎵
++ ["memórias! Esse vendaval levantou o telhado!"]
+    -> z4_alvaro_canta_2
+* ["contas atrasadas do mês!"]
+    #speaker:narrador #expr:none
+    tu tá errando de propósito ou clicou sem querer nessa opção né?
+    -> z4_alvaro_canta_1
+* ["chaves reserva!"]
+    #speaker:narrador #expr:none
+    não acredito, fake news isso.
+    -> z4_alvaro_canta_1
+
+=== z4_alvaro_canta_2 ===
+#speaker:alvaro_astra #expr:poa #voice:alvaro_astra
+🎵 "Os dias vão, o tempo vai passando... O que era colorido..." 🎵
++ ["Agora é cinza, preto e branco!"]
+    -> z4_alvaro_canta_3
+* ["Agora virou neon rosa e ciano!"]
+    #speaker:narrador #expr:none
+    ai, então tu não sabe a letra :( ?
+    -> z4_alvaro_canta_2
+* ["Agora tá em 4K UHD!"]
+    #speaker:narrador #expr:none
+    ei, eu coloquei essa opção só de meme, não era pra clicar nela kkkkk
+    -> z4_alvaro_canta_2
+
+=== z4_alvaro_canta_3 ===
+#speaker:alvaro_astra #expr:poa #voice:alvaro_astra
+🎵 "Mas, por que que, lá no fundo, ainda sinto um coração..." 🎵
++ ["Pulsando, resistindo, lutando contra essa prisão!"]
+    ~ score_son += 1
+    #speaker:alvaro_astra #expr:poa #voice:alvaro_astra
+    Mandou bem demais, Nathália!
+    -> END
+* ["Batendo acelerado só por causa do café!"]
+    #speaker:narrador #expr:none
+    alô? fã número 1? acho que alguém hackeou o controle da Nathália
+    -> z4_alvaro_canta_3
+* ["Pedindo mais uma rodada no balcão!"]
+    #speaker:narrador #expr:none
+    tá bom, confessa: tu só queria ver o que eu ia escrever se tu errasse né?
+    -> z4_alvaro_canta_3
+
 === z4_isabela ===
 #speaker:isabela_astra #expr:poa #voice:isabela_astra
-O que foi não volta, mas hoje a noite inteira brilha pelas nossas mãos! Feliz aniversário, Nathália!
-#speaker:isabela_astra #expr:poa #voice:isabela_astra
-Com esse vitral rosa e ciano e o mar aceso lá fora, só falta você escolher a primeira faixa no console!
+O que foi não volta, mas hoje a noite inteira brilha pelas nossas mãos. Feliz aniversário, Nathália!
 + [Mandar um brinde pro som de Porto Alegre no beco]
     ~ score_son += 1
     #fx:portrait_bounce #speaker:isabela_astra #expr:poa #voice:isabela_astra
-    Um brinde! Que essa noite ecoe forte da Lima e Silva até o píer!
+    Um brinde! Aproveita o show.
     -> END
 + [Prometer cantar alto da primeira fila]
     ~ score_caos += 1
     #speaker:isabela_astra #expr:poa #voice:isabela_astra
-    É disso que a banda gosta! Voz solta e zero timidez no teu dia!
+    É disso que a banda gosta. Voz solta e sem timidez hoje.
     -> END
 
 === z4_caetano ===
@@ -813,6 +891,8 @@ Com esse vitral rosa e ciano e o mar aceso lá fora, só falta você escolher a 
 E aí, Nathália! Equilibrando o baixo num ombro e a cuia no outro — logística gaúcha de palco!
 #speaker:caetano_astra #expr:poa #voice:caetano_astra
 <gold>"Amanhã é quarta-feira, minha bacana!"</gold> Feliz aniversário!
+#speaker:lagartixa #expr:diretora #voice:lagartixa
+É isso aí. <aside>(ela faz um joinha que nem no meme)</aside>
 #item:chimarrao_caetano #speaker:narrador #expr:none
 <gold>Chimarrão do Caetano</gold> guardado na Mochila (+HP e regeneração).
 + [Aceitar um gole de chimarrão no camarim antes do show]
@@ -833,74 +913,75 @@ E aí, Nathália! Equilibrando o baixo num ombro e a cuia no outro — logístic
 === z4_milena ===
 ~ qeva_met = true
 #speaker:milena_qeva #expr:qeva #voice:milena_qeva
-Oi, Nathália! Feliz aniversário! Que alegria dividir esse palco impossível com Astra Centauri e Warpaint hoje!
-+ [Dizer que ama Anjo Azul e O Tempo nas Minhas Mãos]
+Oi, Nathália! Feliz aniversário. Bom demais tocar Anjo Azul e O Tempo nas Minhas Mãos aqui hoje.
++ [Dizer que ama as duas faixas]
     { z4_milena == 1:
         ~ score_son += 1
     }
     #speaker:milena_qeva #expr:qeva #voice:milena_qeva
-    <wave>As duas estão no console esperando você — tocando junto ou se jogando na pista!</wave>
+    <wave>As duas já estão no console esperando você — tocando junto ou na pista.</wave>
     -> END
-+ [Comentar que esse line-up parece um sonho febril do bem]
++ [Comentar que esse line-up parece um sonho]
     { z4_milena == 1:
         ~ score_caos += 1
     }
     #speaker:milena_qeva #expr:qeva #voice:milena_qeva
-    Total! E preparamos <cyan>Anjo Azul</cyan> com um carinho especial pra iluminar essa noite!
+    E ainda é só o começo da noite. Escolhe uma música lá no palco quando quiser.
     -> END
 
 === z4_conrad ===
 ~ qeva_met = true
 #speaker:conrad_qeva #expr:qeva #voice:conrad_qeva
-Bateria afinada e baquetas na mão — só esperando você dar o sinal pra puxar <cyan>O Tempo nas Minhas Mãos</cyan>!
+Bateria afinada e baquetas na mão — só esperando você dar o sinal pra puxar <cyan>O Tempo nas Minhas Mãos</cyan>.
 + [Pedir a contagem clássica de "1, 2, 3, 4!" nas baquetas]
     ~ score_caos += 1
     #sfx:menu #fx:portrait_bounce #speaker:conrad_qeva #expr:qeva #voice:conrad_qeva
-    TÁCK-TÁCK-TÁCK-TÁCK! Agora o beco inteiro entrou no tempo!
+    TÁCK-TÁCK-TÁCK-TÁCK! Agora o beco inteiro entrou no tempo.
     -> END
-+ [Elogiar o peso da bateria ao vivo no beco]
++ [Elogiar o som da bateria no beco]
     ~ score_bio += 1
     #speaker:conrad_qeva #expr:qeva #voice:conrad_qeva
-    Tijolo aparente dá uma acústica absurda — parece estúdio a céu aberto!
+    Tijolo aparente dá uma acústica ótima pra tocar ao vivo.
     -> END
 
 === z4_vitor ===
 ~ qeva_met = true
 #speaker:vitor_qeva #expr:qeva #voice:vitor_qeva
-Grave plugado e groove na agulha! Com essa cozinha segurando a base, até quem jura que não dança vai se render hoje.
-+ [Testar um acorde grave vibrando no tablado]
+Grave plugado e tudo pronto por aqui. Só escolher a faixa no console.
++ [Testar um acorde grave no tablado]
     ~ score_bio += 1
     #sfx:quorum_chime #fx:portrait_bounce #speaker:vitor_qeva #expr:qeva #voice:vitor_qeva
-    BUMMM! Sentiu o grave passar direto pela madeira do palco?
+    BUMMM. Sentiu o grave passar pela madeira do palco?
     -> END
 + [Combinar de se jogar no modo dança no console]
     ~ score_son += 1
     #speaker:vitor_qeva #expr:qeva #voice:vitor_qeva
-    Fechado! O palco aceita guitarra, dança e aplauso de aniversário!
+    Fechado. O palco aceita guitarra e dança hoje.
     -> END
 
 === z4_emily ===
 ~ talk_emily += 1
 { talk_emily == 1:
     #speaker:warpaint_emily #expr:emily #voice:warpaint_emily
-    A umidade de Porto Alegre tentou brigar com o meu delay, mas já domamos a guitarra. Pronta pra <cyan>Common Blue</cyan>?
-    #speaker:warpaint_emily #expr:emily #voice:warpaint_emily
-    <wave>Luz baixa, reverb longo e zero pressa — do jeito que uma noite boa pede.</wave>
-    #item:palheta_jaguar #speaker:narrador #expr:none
-    <gold>Palheta & Vinil Indie</gold> guardada na Mochila.
-    + [Pedir uma demonstração do pedal de reverb]
+    Guitarra afinada e pronta pra <cyan>Common Blue</cyan> e <cyan>Undertow</cyan>. Feliz aniversário, Nathália.
+    { not ganhou_palheta_bandas:
+        ~ ganhou_palheta_bandas = true
+        #item:palheta_jaguar #speaker:narrador #expr:none
+        <gold>Palheta & Vinil Indie</gold> guardada na Mochila em nome das três bandas.
+    }
+    + [Pedir uma demonstração rápida da guitarra]
         ~ score_bio += 1
         #sfx:quorum_chime #speaker:warpaint_emily #expr:emily #voice:warpaint_emily
-        <wave>Shhhhh-blim...</wave> Parece a própria maré ecoando dentro da guitarra.
+        <wave>Shhhhh-blim...</wave> pronta pro show.
         -> END
-    + [Dizer que Common Blue combina perfeitamente com o mar aceso]
+    + [Dizer que Common Blue combina com a noite]
         ~ score_son += 1
         #speaker:warpaint_emily #expr:emily #voice:warpaint_emily
-        E hoje a maré acendeu só por sua causa, Nathália!
+        As duas faixas já estão no console esperando você.
         -> END
 - else:
     #speaker:warpaint_emily #expr:emily #voice:warpaint_emily
-    As duas faixas — <cyan>Common Blue</cyan> e <cyan>Undertow</cyan> — já estão prontas no console!
+    <cyan>Common Blue</cyan> e <cyan>Undertow</cyan> já estão prontas no console.
     -> END
 }
 
@@ -908,49 +989,49 @@ Grave plugado e groove na agulha! Com essa cozinha segurando a base, até quem j
 ~ talk_jenny += 1
 { talk_jenny == 1:
     #speaker:warpaint_jenny #expr:jenny #voice:warpaint_jenny
-    <wave>Se existe uma coisa que atravessa de Los Angeles até a Cidade Baixa, é uma linha de baixo hipnótica.</wave>
+    O baixo de Undertow tá pronto aqui na Cidade Baixa. Sobe lá no console quando quiser tocar ou dançar.
     + [Dizer que o baixo de Undertow mora na sua cabeça]
         ~ score_son += 1
         #speaker:warpaint_jenny #expr:jenny #voice:warpaint_jenny
-        Melhor elogio possível! Sobe lá e segura o groove com a gente!
+        Melhor elogio possível. Vamos segurar esse groove juntas.
         -> END
-    + [Perguntar o segredo desse timbre hipnótico ao vivo]
+    + [Perguntar se já tá tudo pronto pro som]
         ~ score_bio += 1
         #speaker:warpaint_jenny #expr:jenny #voice:warpaint_jenny
-        Não ter medo do silêncio entre uma nota e outra. O espaço faz o baixo respirar.
+        Tudo no ponto. Só escolher a música lá no console.
         -> END
 - else:
     #speaker:warpaint_jenny #expr:jenny #voice:warpaint_jenny
-    O baixo já está no ponto. Só falta você escolher a música lá no console!
+    O baixo já está no ponto. Só escolher a música no console.
     -> END
 }
 
 === z4_theresa ===
 #speaker:warpaint_theresa #expr:theresa #voice:warpaint_theresa
-Nunca imaginei tocar num beco com chimarrão no camarim e vitral neon... melhor show do ano!
+Tocar num beco com chimarrão no camarim é inédito pra gente. Feliz aniversário, Nathália.
 + [Perguntar o que ela achou do chimarrão gaúcho]
     ~ score_caos += 1
     #fx:portrait_bounce #speaker:warpaint_theresa #expr:theresa #voice:warpaint_theresa
-    Forte, quente e acorda mais que espresso duplo! Já quero levar uma cuia na turnê!
+    Forte e quente — acorda bem antes de subir no palco.
     -> END
 + [Agradecer por virem tocar no aniversário]
     ~ score_son += 1
     #speaker:warpaint_theresa #expr:theresa #voice:warpaint_theresa
-    Por um line-up desses na Cidade Baixa, a gente atravessa o continente feliz!
+    Bom demais dividir esse palco hoje.
     -> END
 
 === z4_stella ===
 #speaker:warpaint_stella #expr:stella #voice:warpaint_stella
-Pratos no lugar, tempo contado. Pode subir sem medo de perder o compasso — eu seguro a casa pra você!
-+ [Bater um hi-hat rápido com ela no ritmo]
+Pratos no lugar, tempo contado. Pode subir sem medo de perder o compasso.
++ [Bater um hi-hat rápido no ritmo]
     ~ score_caos += 1
     #sfx:menu #fx:portrait_bounce #speaker:warpaint_stella #expr:stella #voice:warpaint_stella
-    Tss-tss-TÁ! Bateria trancada no pulso! Pode escolher a música no console!
+    Tss-tss-TÁ! Bateria trancada no pulso. Pode escolher a música no console.
     -> END
-+ [Elogiar a firmeza do groove ao vivo]
++ [Elogiar o groove ao vivo]
     ~ score_bio += 1
     #speaker:warpaint_stella #expr:stella #voice:warpaint_stella
-    Valeu! Quando a banda respira junta no palco, tudo flui sem esforço.
+    Valeu. Quando a banda respira junta, tudo flui fácil.
     -> END
 
 === z4_astra_banda ===
@@ -1030,7 +1111,9 @@ Como você quer curtir essa faixa no palco agora?
     #minigame:guitar_warpaint_undertow
 }
 #speaker:alvaro_astra #expr:poa #voice:alvaro_astra
-Show absurdo! O portão norte pra Terra-média já está iluminado pra você!
+Bah, destruiu no palco, Nath! Só que olha ali nos fundos do bar...
+#speaker:alvaro_astra #expr:poa #voice:alvaro_astra
+aquela porta não tava ali antes não, e tem um pessoal de capa e roupa antiga te chamando lá na frente!
 -> END
 
 === z4_executar_dance ===
@@ -1053,7 +1136,9 @@ Show absurdo! O portão norte pra Terra-média já está iluminado pra você!
     #minigame:dance_warpaint_undertow
 }
 #speaker:warpaint_jenny #expr:jenny #voice:warpaint_jenny
-Que energia na pista! O portão norte pra Terra-média já está aberto!
+Mandou muito bem, Nath.
+#speaker:warpaint_jenny #expr:jenny #voice:warpaint_jenny
+Aliás, olha ali atrás no fundo do bar: tem uma porta brilhando e um pessoal vestido como em outra época acenando pra você.
 -> END
 
 === zona_lotr_entrada ===
@@ -1066,7 +1151,7 @@ Até as estrelas aqui têm nome élfico! E tem um mago bem alto nos esperando lo
 
 === zona_lotr_portal_bloqueado ===
 #speaker:gandalf #expr:sabio #voice:gandalf
-Ainda não, viajante! Reúna a Sociedade e acenda os fogos de dragão comigo antes de seguir!
+Ainda não, viajante! Reúna a Comitiva e acenda os fogos de dragão comigo antes de seguir!
 -> END
 
 === z_lotr_save_point ===
@@ -1106,7 +1191,7 @@ O som da flauta pastoral e da harpa renova seu fôlego. HP restaurado.
         -> z_lotr_gandalf_batalha
 - else:
     #sfx:firework_pop #speaker:gandalf #expr:fogos #voice:gandalf
-    O portão norte para Verona já brilha com meus fogos! Nos vemos no Píer, amiga!
+    O portão norte para Verona já brilha com meus fogos! Nos vemos adiante, amiga!
     + [Pedir pra soltar um fogo de dragão extra agora!]
         ~ gandalf_extra_fireworks += 1
         #sfx:firework_pop #fx:portrait_bounce #speaker:gandalf #expr:fogos #voice:gandalf
@@ -1124,7 +1209,7 @@ O som da flauta pastoral e da harpa renova seu fôlego. HP restaurado.
 
 === z_lotr_gandalf_batalha ===
 #speaker:gandalf #expr:fogos #voice:gandalf
-Excelente escolha! Mostre à Sociedade a alegria de hoje no círculo de fogos!
+Excelente escolha! Mostre à Comitiva a alegria de hoje no círculo de fogos!
 #battle:lotr_council
 ~ lotr_fellowship_sealed = true
 #sfx:firework_pop #speaker:gandalf #expr:fogos #voice:gandalf
@@ -1161,7 +1246,7 @@ A senhorita não vai andar até Verona de estômago vazio sob minha supervisão!
         ~ score_son += 1
     }
     #speaker:sam #expr:leal #voice:sam
-    Uma mordidinha sustenta um homem crescido! ...Mas o Pippin já comeu quatro, então escondi o bolo lá no píer.
+    Uma mordidinha sustenta um homem crescido! ...Mas o Pippin já comeu quatro, então guardei o restante bem escondido na mochila.
     -> END
 + [Pedir ensopado de BA-TA-TAS!]
     { z_lotr_sam == 1:
@@ -1204,27 +1289,27 @@ Isso ainda conta como apenas um bolo de aniversário, Mestre Anão.
     #speaker:legolas #expr:elfo #voice:legolas
     E que essa amizade dure mais que as árvores de Lothlórien!
     -> END
-+ [Perguntar quem corta o bolo melhor: arco ou machado]
-    { z_lotr_legolas_gimli == 1:
-        ~ score_caos += 1
-    }
-    #speaker:gimli #expr:anao #voice:gimli
-    Machado garante fatias honestas! Mas o organizador lá do píer confiscou minhas armas e me deu uma espátula de plástico.
-    -> END
+    + [Perguntar quem corta o bolo melhor: arco ou machado]
+        { z_lotr_legolas_gimli == 1:
+            ~ score_caos += 1
+        }
+        #speaker:gimli #expr:anao #voice:gimli
+        Machado garante fatias honestas! Pena que já tentaram confiscar o meu e me deram uma espátula de plástico.
+        -> END
 
 === z_lotr_legolas ===
 { not z_lotr_legolas_gimli:
     -> z_lotr_legolas_gimli
 - else:
     #speaker:legolas #expr:elfo #voice:legolas
-    Um vento doce sopra do norte... meus olhos élficos dizem que já estão levando os salgadinhos para o Píer!
+    Um vento doce sopra do norte... meus olhos élficos avistam um banquete inteiro sendo preparado mais adiante!
     + [Perguntar quantas coxinhas os olhos élficos avistaram]
         #fx:portrait_bounce #speaker:legolas #expr:elfo #voice:legolas
         Cento e doze! E nenhuma caiu das bandejas ainda — por enquanto.
         -> END
     + [Agradecer a escolta élfica na estrada]
         #speaker:legolas #expr:elfo #voice:legolas
-        Sempre às ordens de uma amiga verdadeira da Sociedade!
+        Sempre às ordens de uma amiga verdadeira da Comitiva!
         -> END
 }
 
@@ -1234,7 +1319,7 @@ Isso ainda conta como apenas um bolo de aniversário, Mestre Anão.
 - else:
     #speaker:gimli #expr:anao #voice:gimli
     Um anão nunca recusa boa festa! Pode contar com o meu machado — e principalmente com o meu garfo!
-    + [Garantir que tem mesa farta esperando no Píer]
+    + [Garantir que tem mesa farta esperando mais adiante]
         #fx:portrait_bounce #speaker:gimli #expr:anao #voice:gimli
         Música para os meus ouvidos! Anão bem alimentado faz a festa render até o amanhecer!
         -> END
@@ -1289,7 +1374,7 @@ Caixotes de fogos do Gandalf com selos <gold>"G"</gold> soltam centelhas seguras
 
 === z_lotr_lagartixa ===
 #speaker:lagartixa #expr:diretora #voice:lagartixa
-Luz dourada de Mallorn e chapéu de mago! Enquadramento digno de trilogia estendida!
+Luz dourada de Mallorn e chapéu de mago! Essa tomada é... precioooosa!
 #minigame:gecko_photo
 #speaker:lagartixa #expr:diretora #voice:lagartixa
 Pronto! Foto da Terra-média guardada no seu Álbum!
@@ -1299,154 +1384,218 @@ Pronto! Foto da Terra-média guardada no seu Álbum!
 #zone:zona5 #bgm:verona_belle_epoque #cutscene:cap5_verona_sacada #speaker:narrador #expr:none
 Lampiões âmbar iluminam um pátio renascentista de <gold>Verona</gold> em estilo Belle Époque.
 #speaker:julieta #expr:afiada #voice:julieta
-<shake>Não jures pela lua, a lua inconstante!</shake> E hoje é festa da Nathália, sem drama!
+Ó Lua inconstante, testemunha de tantas desgraças... hoje estás proibida de estragar a noite da Nathália!
+#speaker:julieta #expr:afiada #voice:julieta
+Sem tragédia em minha sacada!
 #fx:clear_cutscene
 -> END
 
 === zona5_portal_bloqueado ===
 #speaker:julieta #expr:afiada #voice:julieta
-Vem pro centro da sacada ajudar a reescrever esse Ato V antes de ir pro píer!
+Alto lá, viajante! Nenhum passo além destas pedras enquanto o destino cruel ainda exigir lágrimas no Ato V!
+#speaker:julieta #expr:afiada #voice:julieta
+Vem até o centro da sacada reescrever esta peça — ou juro pelas estrelas de Verona que esta cortina não se abre!
 -> END
 
 === z5_save_point ===
 #sfx:save_12jan #speaker:narrador #expr:none
 <gold>Ponto de Memória — Pátio de Verona</gold>.
-O som do alaúde ecoa nas pedras antigas. HP restaurado.
+A brisa noturna entre a hera e os lampiões âmbar acalma o fôlego. HP restaurado.
 -> END
 
 === z5_julieta ===
 ~ talk_julieta += 1
 { talk_julieta == 1:
     #speaker:julieta #expr:afiada #voice:julieta
-    Se o Romeu começar a jurar pela lua inconstante hoje, eu corto o texto na hora! Toma minha Caneta de Final Feliz.
+    Se o Romeu ousar jurar pela lua inconstante mais uma vez, eu mesma rasgo o pergaminho do destino com esta Caneta de Final Feliz!
     #item:caneta_verona #speaker:narrador #expr:none
     <gold>Caneta de Final Feliz</gold> guardada na Mochila.
     + [Aplaudir o senso prático dela contra discursos lunares]
         ~ score_bio += 1
         #speaker:julieta #expr:afiada #voice:julieta
-        Obrigada! Em quatro dias de peça ninguém parou pra pensar numa solução mais simples!
+        Pois é! Quatro dias de paixão fulminante, duas famílias em guerra, e ninguém olhou pro lado?!
+        #speaker:plateia #expr:none #voice:plateia
+        "FINALMENTE ALGUÉM COM BOM SENSO!" (grita alguém do mezanino)
         -> END
     + [Oferecer confete dourado pra cancelar o Ato V inteiro]
         ~ score_caos += 1
         #speaker:julieta #expr:afiada #voice:julieta
-        Fechado! Avisei o Frei Lourenço: hoje o recado vai por mensagem instantânea, sem mensageiro em quarentena!
+        Fechado! Já mandei um pombo-correio expresso pro Frei Lourenço — nada de mensageiro retido na estrada arruinando o nosso último ato!
+        #speaker:plateia #expr:none #voice:plateia
+        <aside>(aplausos e assovios comemorando o fim da tragédia)</aside>
         -> END
 - else:
     #speaker:julieta #expr:afiada #voice:julieta
-    O pessoal do píer já está esperando. Vamos fechar essa cena com chave de ouro!
-    + [Combinar de sentar juntas perto do bolo no píer]
+    O grande encerramento da noite já nos aguarda além das cortinas. Vamos fechar esta cena com glória!
+    + [Combinar de sentar juntas depois das cortinas]
         #fx:portrait_bounce #speaker:julieta #expr:afiada #voice:julieta
-        Fechado! E se alguém tentar fazer discurso trágico, eu corto com a Caneta de Final Feliz!
+        Combinado! E se alguém tentar fazer discurso trágico, eu corto com a Caneta de Final Feliz.
         -> END
     + [Partir para a sacada]
         #speaker:julieta #expr:afiada #voice:julieta
-        Nos vemos no centro do palco, Nathália!
+        Nos vemos no centro do palco, Nathália.
         -> END
 }
 
 === z5_romeu ===
 #speaker:romeu #expr:teatral #voice:romeu
-Mas ó! Que luz irrompe daquela janela? Como alcançarei tamanha sacada sem asas de poesia?!
-+ [Apontar em silêncio para a escada de 3 degraus encostada no joelho dele]
+Ó céus! Ó cruel gravidade que me prende ao chão!
+#speaker:romeu #expr:teatral #voice:romeu
+Que luz irrompe daquela janela, e por que me faltam asas de poesia para escalar tamanha sacada?!
++ [Apontar em silêncio para a escada de madeira encostada na parede]
     { z5_romeu == 1:
         ~ score_bio += 1
     }
     #speaker:romeu #expr:teatral #voice:romeu
-    Oh... céus. Ontem eu sofria pela Rosalina, hoje tô apaixonado de novo, minha visão periférica tá péssima!
+    Ó cruel arquitetura! Como alcançarei tamanha altura se não possuo asas, nem corda, nem um cavalo alado capaz de vencer este abismo?!
+    #speaker:narrador #expr:none
+    nossa, que absurdo <aside>(mastiga pipoca)</aside> o cara não vê que tem uma escada bem na frente dele!? Ops, pode continuar.
+    #speaker:romeu #expr:teatral #voice:romeu
+    ...Espera. Aquilo ali encostado na parede é... uma escada de madeira?! Ó infâmia da minha visão periférica!
+    #speaker:plateia #expr:none #voice:plateia
+    <aside>(risos abafados e alguém da primeira fila murmurando: "todo ensaio é a mesma coisa...")</aside>
     -> END
 + [Sugerir pedir carona pro Soren]
     { z5_romeu == 1:
         ~ score_caos += 1
     }
     #speaker:soren #expr:solene #voice:soren
-    Nem olhe pra mim! Tenho garras forjadas em fogo de vulcão, não faço Uber renascentista!
-    -> END
+    Nem olhe pra mim. Um Guardião de Ga'Hoole não serve de escada pra romance dramático.
+    #speaker:plateia #expr:none #voice:plateia
+    OOOH! <aside>(vaias divertidas da arquibancada pro Soren;</aside>
+    #speaker:plateia #expr:none #voice:plateia
+    <aside>ele puxa as duas asas pra cima cobrindo o rosto e dá um passo pra trás, se escondendo atrás da Nathália)</aside>
+    + + [🛡️ Proteger o Soren da plateia]
+        #speaker:nathalia #expr:emocionada #voice:nathalia
+        Ei, calma aí! Ele já enfrentou tempestade e Bico de Metal hoje — deixem minha coruja em paz!
+        #speaker:plateia #expr:none #voice:plateia
+        <aside>(silêncio rápido na arquibancada, seguido de um "oooown" coletivo e palmas leves)</aside>
+        #speaker:soren #expr:feliz #voice:soren
+        <aside>(espia por cima do seu ombro e abaixa as asas)</aside> ...Obrigado, Nathália.
+        #speaker:soren #expr:feliz #voice:soren
+        Confesso que prefiro enfrentar um bando inteiro em voo do que esse público de Verona.
+        -> END
+    + + [🍅 Jogar um tomate na plateia]
+        #speaker:narrador #expr:none
+        Você pega um tomate cenográfico da mesa de adereços e devolve direto na direção da primeira fila.
+        #speaker:plateia #expr:none #voice:plateia
+        EI!! O JOGO VIROU?! <aside>(correria e gargalhada geral na arquibancada)</aside>
+        #speaker:mercuccio #expr:sagaz #voice:mercuccio
+        BRAVO! Primeira vez na história do teatro que o palco devolve os tomates pra plateia!
+        #speaker:soren #expr:sem_elmo #voice:soren
+        <aside>(abaixa uma asa devagar, boquiaberto)</aside> Pelas garras de Glaux... ainda bem que você tá do meu lado.
+        -> END
+    + + [🎭 Distrair a plateia]
+        #speaker:nathalia #expr:ironica #voice:nathalia
+        OLHA ALI NO MEZANINO! O Romeu finalmente achou a escada de madeira!!
+        #speaker:plateia #expr:none #voice:plateia
+        <aside>(todo mundo vira o pescoço pro outro lado ao mesmo tempo: "CADÊ?!")</aside>
+        #speaker:romeu #expr:teatral #voice:romeu
+        Hã?! Onde?! Eu ainda tô aqui embaixo!
+        #speaker:soren #expr:feliz #voice:soren
+        <aside>(abaixa as asas e solta um suspiro aliviado atrás de você)</aside> ...Obrigado pela distração, de verdade.
+        -> END
 + [Entrar no teatro e recitar um verso dramático de volta]
     { z5_romeu == 1:
         ~ score_son += 1
     }
     #speaker:julieta #expr:afiada #voice:julieta
-    Vocês dois, por favor! Hoje é aniversário — guardem o drama pro século XVI!
+    Piedade, ó musa da tragédia! Parem de declamar sobre meus pobres nervos — guardem esses suspiros para o século XVI!
+    #speaker:plateia #expr:none #voice:plateia
+    <aside>(palmas empolgadas — "CORTA! ESSA VAI PRO BIS!")</aside>
     -> END
 
 === z5_mercuccio ===
 ~ talk_mercuccio += 1
 { talk_mercuccio == 1:
     #speaker:mercuccio #expr:sagaz #voice:mercuccio
-    A Rainha Mab passou de carruagem e deixou confete em vez de pesadelo! Leva esta Máscara de Veludo.
+    A Rainha Mab passou de carruagem e deixou confete em vez de pesadelo. Leva esta Máscara de Veludo.
     #item:mascara_mercuccio #speaker:narrador #expr:none
     <gold>Máscara de Veludo</gold> guardada na Mochila (-50% dano nas batalhas).
     + [Elogiar o chapéu emplumado]
         ~ score_son += 1
         #speaker:mercuccio #expr:sagaz #voice:mercuccio
-        Finalmente alguém com olho pra estilo! Por você eu aposento a espada e viro comediante da corte!
+        Finalmente alguém com olho pra estilo. Por você eu aposento a espada e viro mestre de cerimônias.
         -> END
     + [Cobrar promessa de que ninguém morre no Ato III hoje]
         ~ score_caos += 1
         #speaker:mercuccio #expr:sagaz #voice:mercuccio
-        Palavra de honra! Hoje eu só roubo a cena vivo, com microfone e pedaço de bolo!
+        Palavra de honra. Hoje eu só roubo a cena vivo — e de preferência perto da mesa de doces.
         -> END
 - else:
     { talk_mercuccio == 2:
         ~ easter_eggs_found += 1
     }
     #speaker:mercuccio #expr:sagaz #voice:mercuccio
-    <wave>Uma praga em ambas as casas... que esquecerem de levar guardanapo pro píer!</wave>
-    + [Dar o microfone imaginário pra ele abrir o píer]
+    <wave>Uma praga em ambas as casas... que esquecerem de aplaudir a dona da noite!</wave>
+    + [Dar destaque na boca de cena pra ele anunciar o último ato]
         #fx:portrait_bounce #speaker:mercuccio #expr:sagaz #voice:mercuccio
         Senhoras e senhores, corujas e hobbits: abram alas para a dona da noite!
         -> END
-    + [Seguir rumo à festa]
+    + [Seguir rumo ao grande encerramento]
         #speaker:mercuccio #expr:sagaz #voice:mercuccio
-        Nos vemos lá em cima com muita música e bolo!
+        Nos vemos lá fora com muita música e festa.
         -> END
 }
 
 === z5_escada ===
-#speaker:narrador #expr:none
-Uma escada de madeira perfeitamente estável de três degraus. Séculos de tragédia literária resolvidos com logística básica.
--> END
+~ inspect_escada_count += 1
+{ inspect_escada_count == 1:
+    #speaker:narrador #expr:none
+    Uma escada de madeira perfeitamente estável encostada na sacada. Séculos de tragédia literária resolvidos com logística básica.
+    -> END
+- else:
+    #speaker:narrador #expr:none
+    Sinceramente, dava pra ter economizado uns cinco atos inteiros só olhando pro lado.
+    -> END
+}
 
 === z5_lagartixa ===
 #sfx:camera_shutter #speaker:lagartixa #expr:diretora #voice:lagartixa
 Sacada iluminada, hera na parede e zero tragédia! Pose no tripé de Verona!
 #minigame:gecko_photo
 #speaker:lagartixa #expr:diretora #voice:lagartixa
-Foto salva no Álbum! Falta só o Grande Píer!
+Foto salva no Álbum! Cortinas abertas — falta só o grande final!
 -> END
 
 === z5_encontro_sacada ===
 { not verona_rewritten:
     #speaker:julieta #expr:afiada #voice:julieta
-    Vamos decidir agora como essa cena termina na frente da plateia!
+    A plateia inteira prende a respiração! Vamos decidir agora, sob estes lampiões, como esta cena termina!
     + [Sugerir reescrever o último ato sem tragédia]
         { z5_encontro_sacada == 1:
             ~ score_son += 2
         }
         ~ balcony_style = "poetic"
+        #speaker:plateia #expr:none #voice:plateia
+        "ISSO! SEM VENENO HOJE!"
         -> z5_iniciar_batalha
-    + [Apontar a escada de 3 degraus logo ao lado]
+    + [Apontar a escada de madeira logo ao lado]
         { z5_encontro_sacada == 1:
             ~ score_bio += 2
         }
         ~ balcony_style = "pragmatic"
+        #speaker:plateia #expr:none #voice:plateia
+        <aside>(gargalhada geral e coro de: "SOBE LOGO, ROMEU!")</aside>
         -> z5_iniciar_batalha
     + [Aplaudir de pé e jogar confete dourado]
         { z5_encontro_sacada == 1:
             ~ score_caos += 2
         }
         ~ balcony_style = "chaotic"
+        #speaker:plateia #expr:none #voice:plateia
+        <aside>(chuva de palmas de pé antes mesmo da última cena começar)</aside>
         -> z5_iniciar_batalha
 - else:
     #speaker:julieta #expr:afiada #voice:julieta
-    <calm>Agora sim! O portão norte leva direto para o Píer de 12 de Janeiro!</calm>
+    <calm>Finalmente! O destino foi vencido e a saída ao norte está livre para o grande ato final desta noite!</calm>
     -> END
 }
 
 === z5_iniciar_batalha ===
 #battle:verona_tragedy
 #speaker:mercuccio #expr:sagaz #voice:mercuccio
-Final feliz aprovado! Todo o elenco está te esperando no Píer Estrelado!
+Final feliz aprovado! O elenco inteiro já está indo se reunir lá fora!
 -> END
 
 === zona6_entrada ===
@@ -1520,6 +1669,17 @@ Já tava com medo de tu ter bugado em alguma fase anterior ou perdido interesse 
         #speaker:bruno #expr:emocionado #voice:bruno
         Enfim, feliz aniversário, Nathália!
         -> END
+    + [Olhar o mar aceso e brindar ao que vem pela frente]
+        #speaker:bruno #expr:emocionado #voice:bruno
+        <calm>Ainda tem muita ciência da biobio, muito show de rock e muita gente boa, na ficção e na vida real, esperando pra cruzar o teu caminho.</calm>
+        + + [Agradecer por todas as aventuras que ainda vêm pela frente]
+            #speaker:bruno #expr:sorrindo #voice:bruno
+            O melhor ainda tá só começando! Feliz aniversário, Nathália!
+            -> END
+        + + [Dar um aceno cúmplice pro Bruno]
+            #speaker:bruno #expr:sorrindo #voice:bruno
+            Agora aproveita a festa no píer, Nath!
+            -> END
     + [Reabrir o Cartão de 12 de Janeiro]
         #screen:envelope_3d
         -> END
@@ -1641,16 +1801,16 @@ Justo. E, sendo sincero, o seu solo de alaúde combinou melhor com a neblina do 
 
 === z6_crossover_mentores ===
 #speaker:charlie #expr:pai #voice:charlie
-Uma coruja com cicatriz de guerra que gosta de café preto forte e odeia drama. Finalmente alguém sensato.
+Uma coruja com cicatriz de guerra que encara qualquer tempestade e respeita uma boa térmica. Finalmente alguém sensato.
 #speaker:ezylryb #expr:sabio #voice:ezylryb
-Um humano de bigode respeitável que carrega térmica pro temporal. Nossa menina deu um show hoje, não deu?
+E um sujeito de bigode respeitável que sabe se preparar pro temporal. Nossa menina deu um show hoje, não deu?
 + [Dar um abraço duplo nos dois mentores]
     #fx:portrait_bounce #speaker:charlie #expr:pai #voice:charlie
-    Opa! Feliz aniversário, garota. Se precisar de café ou reforço, é só chamar a gente.
+    Opa! Feliz aniversário, garota. Se precisar de reforço ou de algo quente da térmica, é só chamar.
     -> END
-+ [Perguntar quem faz o café mais forte: Forks ou Grande Carvalho]
++ [Perguntar o que o Ezylryb achou do cheiro da térmica do Charlie]
     #speaker:ezylryb #expr:sabio #voice:ezylryb
-    O do delegado aqui tem cara de quem aguenta chuva pesada! Aprovado pelo Grande Carvalho!
+    Forte o bastante pra acordar um bando inteiro na neblina. Não troco meu chá de ervas do Grande Carvalho, mas esse cheiro tem caráter.
     -> END
 
 === z6_crossover_lotr ===
@@ -1682,9 +1842,9 @@ Com corujas guerreiras, um lobo gigante e aquela gata de guarda, nunca vi comiti
     #speaker:sam #expr:leal #voice:sam
     Ele girou a cabeça todinha! A senhorita tem os melhores companheiros de viagem!
     -> END
-+ [Brindar à nova Sociedade do Píer]
++ [Brindar à nova Comitiva do Píer]
     #speaker:frodo #expr:bolseiro #voice:frodo
-    Por todas as estradas — e pelas festas com bolo de verdade no final!
+    Por todas as estradas — e pelas festas com bolo de verdade no final.
     -> END
 
 === z6_bella_jacob ===
@@ -1719,7 +1879,7 @@ Só se você prometer não prever nenhum casamento em três dias! Um brinde à N
     -> END
 + [Perguntar onde foi parar o Romeu]
     #speaker:mercuccio #expr:sagaz #voice:mercuccio
-    Provavelmente tentando descobrir como funciona a escada de três degraus até o palco!
+    Provavelmente tentando descobrir como funciona a escada de madeira até o palco!
     -> END
 
 === z6_bichinhos ===
@@ -1822,56 +1982,42 @@ Bora lá! Você quer tocar com a banda ou só dançar no píer?
 
 === z6_qeva_pier ===
 #speaker:milena_qeva #expr:qeva #voice:milena_qeva
-Olha o brilho azul do mar batendo no píer enquanto a guitarra ecoa na madeira!
+Olha o brilho azul do mar batendo no píer enquanto o som ecoa na madeira.
 #speaker:conrad_qeva #expr:qeva #voice:conrad_qeva
-Bateria no píer com essa vista toda iluminada é outro nível, Nathália!
+Tocar no píer com essa vista iluminada é outro nível, Nathália.
 #speaker:vitor_qeva #expr:qeva #voice:vitor_qeva
-Se quiser repetir <cyan>O Tempo nas Minhas Mãos</cyan> no baixo, o palco Encore é seu!
-+ [Pedir um bis de Anjo Azul no Píer]
+Se quiser repetir <cyan>O Tempo nas Minhas Mãos</cyan> no palco Encore, a gente manda.
++ [Pedir um bis de Anjo Azul no píer]
     #fx:portrait_bounce #speaker:milena_qeva #expr:qeva #voice:milena_qeva
-    Só subir lá no console do Encore que a gente manda na hora!
+    Só escolher lá no console que a gente puxa agora.
     -> END
-+ [Agradecer a vibe incrível da QEVA?]
++ [Agradecer pelo show da QEVA?]
     #speaker:conrad_qeva #expr:qeva #voice:conrad_qeva
-    Feliz aniversário, Nathália! Que nunca falte som bom na tua vida!
+    Feliz aniversário, Nathália! Que nunca falte som bom por perto.
     -> END
 
 === z6_bandas_pier ===
 #speaker:warpaint_emily #expr:emily #voice:warpaint_emily
-Cidade Baixa e Los Angeles tocando sobre o mar aceso! Olha essa vista do píer!
+Cidade Baixa e Los Angeles tocando sobre o mar aceso. Nada mal pra uma noite de aniversário.
 #speaker:caetano_astra #expr:poa #voice:caetano_astra
 <gold>"Amanhã é quarta-feira, minha bacana!"</gold> E tem chimarrão pra todo mundo aqui!
 #speaker:alvaro_astra #expr:poa #voice:alvaro_astra
-A gente fica tocando até o último presente ser aberto!
-+ [Mandar um grito de "Toca mais uma!" pro palco]
+A gente segura o som até o último presente ser aberto.
++ [Mandar um "Toca mais uma!" pro palco]
     #fx:portrait_bounce #speaker:alvaro_astra #expr:poa #voice:alvaro_astra
-    O palco Encore tá ligado só esperando você escolher a próxima faixa!
+    O console do Encore já tá liberado só esperando você escolher a próxima.
     -> END
 + [Brindar o encontro de POA com Los Angeles]
     #speaker:warpaint_jenny #expr:jenny #voice:warpaint_jenny
-    Melhor festival particular do mundo! Feliz aniversário, Nathália!
-    -> END
-
-=== z6_futuros_amigos ===
-#speaker:futuro_amigo #expr:sorrindo #voice:futuro_amigo
-Mal podemos esperar pra dividir bancada, café e muitos shows com você na Biotech!
-#speaker:bruno #expr:emocionado #voice:bruno
-<calm>Ainda tem muita ciência da biobio, muito show de rock e muita gente boa, na ficção e na vida real, esperando pra cruzar o teu caminho.</calm>
-+ [Agradecer por todas as aventuras que ainda vêm pela frente]
-    #fx:portrait_bounce #speaker:futuro_amigo #expr:sorrindo #voice:futuro_amigo
-    O melhor ainda tá só começando! Feliz aniversário, Nathália!
-    -> END
-+ [Dar um aceno cúmplice pro Bruno]
-    #speaker:bruno #expr:sorrindo #voice:bruno
-    Agora aproveita a festa no píer, Nath!
+    Melhor festival particular do mundo. Feliz aniversário, Nathália.
     -> END
 
 === z6_lagartixa ===
 #speaker:lagartixa #expr:diretora #voice:lagartixa
-Última tomada da noite no tripé do píer! Hora de fechar o Álbum da Costa!
+Última tomada da noite no tripé do píer! Corujas, banda, hobbits e uma gata preta no mesmo enquadramento — todo mundo sorrindo!
 #minigame:gecko_photo
 #speaker:lagartixa #expr:diretora #voice:lagartixa
-Álbum fechado com chave de ouro! Parabéns, Nathália!
+Álbum fechado com chave de ouro! Parabéns, Nathália — aproveita o resto da festa!
 -> END
 
 === festa_presente_1 ===
@@ -1884,7 +2030,7 @@ Para lembrar que, mesmo no escuro, boa companhia faz a costa inteira acender em 
 === festa_presente_2 ===
 ~ gifts_opened += 1
 #sfx:quorum_chime #keepsake:gift_2 #speaker:narrador #expr:none
-<gold>Presente #2</gold> — Miniatura do Elmo de Ga'Hoole + bilhete rabiscado pelo Ezylryb: "Confie na moela, garota."
+<gold>Presente #2</gold> — Miniatura da Insígnia do Grande Carvalho + bilhete rabiscado pelo Ezylryb: "Sinta a moela, garota."
 -> END
 
 === festa_presente_3 ===
@@ -1902,7 +2048,7 @@ Para lembrar que, mesmo no escuro, boa companhia faz a costa inteira acender em 
 === festa_presente_5 ===
 ~ gifts_opened += 1
 #sfx:quorum_chime #keepsake:gift_5 #speaker:narrador #expr:none
-<gold>Presente #5</gold> — Romeu & Julieta (Edição Aniversário), com o Ato V riscado e uma escada de 3 degraus na margem.
+<gold>Presente #5</gold> — Romeu & Julieta (Edição Aniversário), com o Ato V riscado e uma escada de madeira na margem.
 -> END
 
 === festa_presente_6 ===

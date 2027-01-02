@@ -176,6 +176,7 @@ function obj(id, name, type, tileX, tileY, props = {}) {
     obj(5, 'save_penhasco', 'save_point', 7, 27, { knot: 'z2_save_point', icon: 'star' }),
     obj(6, 'tripod_cap2', 'prop', 20, 15, { sprite: 'tripod_foto', knot: 'z2_lagartixa', icon: 'camera' }),
     obj(7, 'rampa_voo', 'portal', 13, 5, { targetZone: 'zona3', knot: 'z2_rampa_voo', gateVar: 'twilight_owl_befriended' }),
+    obj(8, 'barco_travessia_z2', 'prop', 14, 4, { sprite: 'barco_travessia', knot: 'z2_barco_ancorado', icon: 'chat' }),
   ]);
 }
 
@@ -204,6 +205,7 @@ function obj(id, name, type, tileX, tileY, props = {}) {
     obj(11, 'garrafa_klein_prop', 'prop', 27, 11, { sprite: 'garrafa_klein', knot: 'z3_garrafa_klein', icon: 'chat' }),
     obj(12, 'mare_escura_npc', 'npc', 18, 28, { sprite: 'ezylryb', knot: 'z3_mare_apagada', icon: 'lab' }),
     obj(13, 'to_zona4', 'portal', 17, 2, { targetZone: 'zona4', knot: 'zona4_entrada', gateVar: 'bioprocess_solve' }),
+    obj(14, 'barco_travessia_z3', 'prop', 15, 28, { sprite: 'barco_travessia', knot: 'z3_barco_atracado', icon: 'chat' }),
   ]);
 }
 
@@ -283,7 +285,7 @@ function obj(id, name, type, tileX, tileY, props = {}) {
     obj(2, 'julieta_npc', 'npc', 14, 9, { sprite: 'julieta', knot: 'z5_julieta', icon: 'chat' }),
     obj(3, 'romeu_npc', 'npc', 11, 14, { sprite: 'romeu', knot: 'z5_romeu', icon: 'chat' }),
     obj(4, 'mercuccio_npc', 'npc', 18, 15, { sprite: 'mercuccio', knot: 'z5_mercuccio', icon: 'chat' }),
-    obj(5, 'escada_3degraus', 'prop', 16, 11, { sprite: 'escada_madeira', knot: 'z5_escada', icon: 'chat' }),
+    obj(5, 'escada_madeira', 'prop', 16, 11, { sprite: 'escada_madeira', knot: 'z5_escada', icon: 'chat' }),
     obj(6, 'centro_sacada', 'prop', 14, 13, { sprite: 'balcao_pedra', knot: 'z5_encontro_sacada', icon: 'star' }),
     obj(7, 'save_verona', 'save_point', 7, 23, { knot: 'z5_save_point', icon: 'star' }),
     obj(8, 'tripod_cap6', 'prop', 22, 23, { sprite: 'tripod_foto', knot: 'z5_lagartixa', icon: 'camera' }),
@@ -338,11 +340,7 @@ function obj(id, name, type, tileX, tileY, props = {}) {
     obj(33, 'milena_pier', 'npc', 23, 20, { sprite: 'milena_qeva', knot: 'z6_qeva_pier', icon: 'music' }),
     obj(34, 'conrad_pier', 'npc', 23, 23, { sprite: 'conrad_qeva', knot: 'z6_qeva_pier', icon: 'music' }),
     obj(35, 'vitor_pier', 'npc', 23, 26, { sprite: 'vitor_qeva', knot: 'z6_qeva_pier', icon: 'music' }),
-    // Future Friends at Lighthouse tip
-    obj(36, 'futuro_1', 'npc', 16, 4, { sprite: 'futuro_biotech', knot: 'z6_futuros_amigos', icon: 'chat' }),
-    obj(37, 'futuro_2', 'npc', 19, 3, { sprite: 'futuro_show', knot: 'z6_futuros_amigos', icon: 'chat' }),
-    obj(38, 'futuro_3', 'npc', 21, 5, { sprite: 'futuro_farol', knot: 'z6_futuros_amigos', icon: 'chat' }),
     // Lagartixa camera & Carta
-    obj(39, 'lagartixa_pier', 'prop', 22, 32, { sprite: 'tripod_foto', knot: 'z6_lagartixa', icon: 'camera' }),
+    obj(36, 'lagartixa_pier', 'prop', 22, 32, { sprite: 'tripod_foto', knot: 'z6_lagartixa', icon: 'camera' }),
   ]);
 }

@@ -54,7 +54,7 @@ export const BATTLE_ITEMS_CATALOG: CollectibleBattleItem[] = [
     label: '🔥 Caneta Final Feliz (+55%)',
     role: 'attack',
     gain: 55,
-    narration: "Você risca o veneno, conserta o correio do Frei Lourenço e escreve 'Festa no Píer'.",
+    narration: "Você risca o veneno, conserta o correio do Frei Lourenço e escreve 'Final Feliz'.",
     bossReply: 'Mercúcio: "Logística salvando clássicos desde 1597!"',
   },
   {
@@ -152,7 +152,7 @@ interface BossConfig {
 }
 
 const ZERO_HP_QUOTES: Record<BattleKind, string> = {
-  twilight_owl: 'Ezylryb: "Calma lá, garota! Se cair no penhasco agora, quem vai aturar o Twilight?"',
+  twilight_owl: 'Ezylryb: "Calma lá, garota! Respira fundo — se cansar agora, quem vai aturar o Crepúsculo?"',
   quorum_tide: 'A maré desacelera rindo: "Calma, as colônias já estão quase em sintonia!"',
   lotr_council: 'Gandalf: "Um aniversário nunca termina cedo assim! De pé, viajante!"',
   verona_tragedy: 'Julieta: "Sem drama de 0 HP hoje! Rebota esse turno!"',
@@ -161,7 +161,7 @@ const ZERO_HP_QUOTES: Record<BattleKind, string> = {
 
 const BOSSES: Record<BattleKind, BossConfig> = {
   twilight_owl: {
-    title: 'CORUJÃO TWILIGHT & EZYLRYB',
+    title: 'CORUJÃO CREPÚSCULO & EZYLRYB',
     sprite: 'assets/sprites/boss_twilight_owl.webp',
     meterLabel: 'HARMONIA',
     acts: [
@@ -169,7 +169,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         label: 'A coruja veio antes de 2008!',
         gain: 40,
         narration: 'Você defende o nome original de Ga’Hoole!',
-        bossReply: 'Twilight: "2003! DOIS ANOS antes do livro e CINCO antes do filme! Obrigado!"',
+        bossReply: 'Crepúsculo: "2003! DOIS ANOS antes do livro e CINCO antes do filme! Obrigado!"',
       },
       {
         label: 'Afinar o alaúde do bardo',
@@ -186,15 +186,15 @@ const BOSSES: Record<BattleKind, BossConfig> = {
     ],
     items: [
       {
-        label: 'Café Preto + Besouro Tostado',
+        label: 'Chá de Ervas + Besouro Tostado',
         gain: 35,
-        narration: 'Você serve café da térmica e um petisco digno do Grande Carvalho.',
+        narration: 'Você serve chá de ervas morno e um petisco digno do Grande Carvalho.',
         bossReply: 'Ezylryb: "Finalmente alguém que entende de gastronomia coruja!"',
       },
       {
         label: 'Partitura 78 BPM',
         gain: 35,
-        narration: 'Twilight lê as notas no seu caderno.',
+        narration: 'Crepúsculo lê as notas no seu caderno.',
         bossReply: 'Posso tocar isso no meu alaúde depois?',
       },
       {
@@ -204,7 +204,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         bossReply: 'O vento sopra suave entre os pinheiros.',
       },
     ],
-    mercyLine: 'Twilight guarda o alaúde: "Voe conosco para La Push, Nathália!"',
+    mercyLine: 'Crepúsculo guarda o alaúde: "Asas firmes nos ventos do norte — boa travessia até La Push, Nathália!"',
   },
   quorum_tide: {
     title: 'MARÉ ESCURA DE LA PUSH',
@@ -253,7 +253,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
     mercyLine: 'Toda a enseada acende em azul-ciano bioluminescente!',
   },
   lotr_council: {
-    title: 'GANDALF & A SOCIEDADE DO PÍER',
+    title: 'GANDALF & A COMITIVA',
     sprite: 'assets/sprites/boss_lotr_council.webp',
     meterLabel: 'AMIZADE',
     acts: [
@@ -296,7 +296,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         bossReply: 'As argolas douradas dão +5 HP de pura calmaria!',
       },
     ],
-    mercyLine: 'Gandalf ergue o cajado em luz dourada: "O caminho de Valfenda ao Píer está aberto!"',
+    mercyLine: 'Gandalf ergue o cajado em luz dourada: "O caminho de Valfenda a Verona está aberto!"',
   },
   verona_tragedy: {
     title: 'ROTEIRO TRÁGICO DO ATO V',
@@ -310,7 +310,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         bossReply: 'Julieta: "Obrigada! Já basta de astronomia barata no Ato II!"',
       },
       {
-        label: 'Apontar a escada de 3 degraus',
+        label: 'Apontar a escada de madeira',
         gain: 40,
         narration: 'Mercúcio aponta a escada bem ao lado do Romeu.',
         bossReply: 'Romeu: "Ela estava ali o tempo todo?!"',
@@ -326,7 +326,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
       {
         label: 'Caneta de Final Feliz',
         gain: 45,
-        narration: "Você risca o veneno, conserta o correio do Frei Lourenço e escreve 'Festa no Píer'.",
+        narration: "Você risca o veneno, conserta o correio do Frei Lourenço e escreve 'Final Feliz'.",
         bossReply: 'Mercúcio: "Logística salvando clássicos desde 1597!"',
       },
       {
@@ -342,7 +342,7 @@ const BOSSES: Record<BattleKind, BossConfig> = {
         bossReply: 'Até o Romeu aceitou um gole!',
       },
     ],
-    mercyLine: 'O roteiro trágico vira convite dourado para o Píer 12/01!',
+    mercyLine: 'O roteiro trágico vira convite dourado para o grande encerramento da noite!',
   },
   molly_gifts: {
     title: 'MOLLY, GUARDIÃ DOS PRESENTES',

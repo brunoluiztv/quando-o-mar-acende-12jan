@@ -205,10 +205,11 @@ check('.github/workflows/deploy-pages.yml uses pinned v4/v3/v4 GitHub Actions & 
 // ---------------------------------------------------------------------------
 section('3. Art & Atlas Checks');
 
-await checkAsync('All 7 cutscenes in public/assets/cutscenes/*.webp are 540x960 HD full-color lossless', async () => {
+await checkAsync('All 8 cutscenes in public/assets/cutscenes/*.webp are 540x960 HD full-color lossless', async () => {
   const expectedCutscenes = [
     'cap1_praia_restinga.webp',
     'cap2_penhasco_gahoole.webp',
+    'cap2_travessia_barco.webp',
     'cap3_lapush_bioluminescencia.webp',
     'cap4_palco_bandas.webp',
     'cap_lotr_terra_media.webp',
@@ -216,7 +217,7 @@ await checkAsync('All 7 cutscenes in public/assets/cutscenes/*.webp are 540x960 
     'cap6_pier_12jan.webp',
   ];
   const files = walkFiles(path.resolve(ROOT, 'public/assets/cutscenes'), '.webp');
-  assert(files.length === 7, `Expected 7 cutscenes, found ${files.length}`);
+  assert(files.length === 8, `Expected 8 cutscenes, found ${files.length}`);
   for (const name of expectedCutscenes) {
     const fp = path.resolve(ROOT, 'public/assets/cutscenes', name);
     assert(fs.existsSync(fp), `Missing cutscene: ${name}`);
@@ -268,6 +269,7 @@ check('characters_atlas.json contains all v5.0/v5.1 sprites, animations, and 48x
     'placa_moria_enigmas_idle',
     'escada_madeira_idle',
     'balcao_pedra_idle',
+    'barco_travessia_idle',
   ];
   for (const key of requiredKeys) {
     assert(Array.isArray(frames[key]) && frames[key].length > 0, `Missing atlas frame key: ${key}`);
@@ -399,6 +401,8 @@ check('main.ink includes QEVA?, Astra Centauri (Caetano catchphrase), Jacob wolf
       trimmed.startsWith('}') ||
       trimmed.startsWith('- else') ||
       trimmed.startsWith('+') ||
+      trimmed.startsWith('*') ||
+      trimmed === '-' ||
       trimmed.startsWith('#')
     ) {
       return;
@@ -406,7 +410,7 @@ check('main.ink includes QEVA?, Astra Centauri (Caetano catchphrase), Jacob wolf
     const clean = trimmed
       .replace(/^\*\s*/, '')
       .replace(/#[^\s]+/g, '')
-      .replace(/<\/?(shake|wave|calm|gold|cyan)>/g, '')
+      .replace(/<\/?(shake|wave|calm|gold|cyan|aside)>/g, '')
       .trim();
     if (clean.length > 135) {
       longLines.push(`L${idx + 1} (${clean.length}): ${clean}`);
@@ -591,7 +595,7 @@ with sync_playwright() as p:
     np_bar.click()
     page.wait_for_timeout(200)
     track_opts = page.locator("#now-playing-bar [data-track-id], #now-playing-bar option, #now-playing-bar .np-track-btn")
-    assert track_opts.count() >= 6, f"Expected >= 6 playable tracks in NowPlayingBar, found {track_opts.count()}"
+    assert track_opts.count() == 1, f"Expected 1 chapter track in Cap 1 NowPlayingBar, found {track_opts.count()}"
 
     page.locator("#btn-biopedex").click()
     page.wait_for_timeout(200)

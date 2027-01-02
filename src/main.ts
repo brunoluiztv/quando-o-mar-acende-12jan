@@ -30,7 +30,6 @@ canvas.height = VIEW_H * RENDER_SCALE;
 const ctx = canvas.getContext('2d')!;
 const hudZone = document.getElementById('hud-zone')!;
 const hudObjective = document.getElementById('hud-objective')!;
-const btnQuickCard = document.getElementById('btn-quick-card')!;
 
 const cutsceneOverlay = document.getElementById('cutscene-overlay')!;
 const cutsceneImg = document.getElementById('cutscene-img') as HTMLImageElement;
@@ -89,7 +88,6 @@ function loadPersistedState(): void {
     const data = JSON.parse(raw) as PersistedState;
     if (data.unlocked) {
       cardUnlocked = true;
-      btnQuickCard.classList.remove('hidden');
     }
     if (Array.isArray(data.unlockedPhotos)) {
       for (const pid of data.unlockedPhotos) {
@@ -212,8 +210,8 @@ function updateObjectiveHint(): void {
     }
   } else if (currentZoneId === 'zona2') {
     hudObjective.textContent = runner.getVar<boolean>('twilight_owl_befriended')
-      ? 'Voe pela rampa ao norte rumo a La Push'
-      : 'Converse com Ezylryb e o Corujão Twilight';
+      ? 'Siga até a descida norte rumo a La Push'
+      : 'Converse com Ezylryb e o Corujão Crepúsculo';
   } else if (currentZoneId === 'zona3') {
     hudObjective.textContent = runner.getVar<boolean>('bioprocess_solve')
       ? 'Trilha norte aberta para a Cidade Baixa'
@@ -225,7 +223,7 @@ function updateObjectiveHint(): void {
   } else if (currentZoneId === 'zona_lotr') {
     hudObjective.textContent = runner.getVar<boolean>('lotr_fellowship_sealed')
       ? 'Estrada norte aberta rumo a Verona!'
-      : 'Ajude Gandalf e a Sociedade na Terra-média';
+      : 'Ajude Gandalf e a Comitiva na Terra-média';
   } else if (currentZoneId === 'zona5') {
     hudObjective.textContent = runner.getVar<boolean>('verona_rewritten')
       ? 'Siga ao norte para o Píer 12/01!'
@@ -258,6 +256,7 @@ function switchZone(zoneId: string): void {
   tapTarget = null;
   tapStuckMs = 0;
   updateObjectiveHint();
+  audioManager.setChapterContext(zoneId, Boolean(runner.getVar('festa_liberada')));
   void audioManager.playBgm(z.bgm);
 }
 
@@ -290,7 +289,7 @@ cutsceneOverlay.addEventListener('click', (e) => {
 
 const KEEPSAKE_CAPTIONS: Record<string, string> = {
   gift_1: 'Presente #1: Frasco eterno de Mar Brilhante da Mesa de Praia',
-  gift_2: "Presente #2: Miniatura do elmo de Ga'Hoole + bilhete do Ezylryb",
+  gift_2: 'Presente #2: Miniatura da Insígnia do Grande Carvalho + bilhete do Ezylryb',
   gift_3: 'Presente #3: Salvo-conduto de La Push + gravata de folha do Rowlet',
   gift_4: 'Presente #4: Vinil duplo Garrafa de Klein, QEVA? & Warpaint',
   gift_5: 'Presente #5: Romeu & Julieta com final feliz reescrito à mão',
@@ -302,7 +301,7 @@ const KEEPSAKE_CAPTIONS: Record<string, string> = {
   photo_4: 'Álbum #4: Palco Vitral — Astra Centauri, QEVA? & Warpaint',
   photo_5: 'Álbum #5: Sacada de Verona sem Tragédia',
   photo_6: 'Álbum #6: Todo Mundo no Píer Estrelado (12/01)',
-  photo_7: 'Álbum #7: Sociedade na Terra-média sob as Árvores Douradas',
+  photo_7: 'Álbum #7: Comitiva na Terra-média sob as Árvores Douradas',
 };
 
 let pendingKeepsakeCb: (() => void) | null = null;
@@ -351,7 +350,7 @@ function handleLineEffects(line: StoryLine): void {
   if (runner.getVar<boolean>('soren_following')) follower.active = true;
   if (runner.getVar<boolean>('festa_liberada')) {
     cardUnlocked = true;
-    btnQuickCard.classList.remove('hidden');
+    audioManager.setChapterContext(currentZoneId, true);
     savePersistedState();
   }
   updateObjectiveHint();
@@ -644,10 +643,6 @@ document.getElementById('btn-start-game')?.addEventListener('click', async () =>
   setScreen('game-stage');
   switchZone('zona1');
   runStoryStep();
-});
-
-btnQuickCard.addEventListener('click', () => {
-  envelope.show(() => undefined);
 });
 
 document.getElementById('btn-biopedex')?.addEventListener('click', () => {

@@ -24,6 +24,17 @@
       "prompt": "Authentic 16-bit GBA pixel art cutscene illustration, 3:2 landscape, strict Endesga-32 color palette, crisp #181425 1px pixel outlines, stepped 3-tone shading, zero airbrushing, zero smooth gradients, zero text. Windswept coastal sea cliff at twilight dusk overlooking deep dark-blue Sea of Hoolemere ocean waves (#124e89, #0099db) and wind-bent coastal pine trees (#193c3e, #265c42). On the left rocky cliff ledge: Nathalia (young Brazilian woman with straight dark-brown hair blowing in the wind, smart expressive eyes, cozy field jacket) standing beside Soren (small Barn Owl with heart-shaped white face and brushed silver Guardian helmet perched beside her). On the right gnarled cliff pine branch: Ezylryb (tiny Whiskered Screech Owl, Megascops trichopsis, with heavily ruffled asymmetric brown-russet feathers #733e39/#b86f50, long whisker-like rictal bristles around bill, scarred closed left eye, fierce amber right eye #feae34, and visibly missing one talon on the branch) alongside Twilight (giant Great Gray Owl, Strix nebulosa, with completely round tuftless head, massive silver-gray concentric-ring facial disc #c0cbdc/#5a6988, bright yellow eyes, white-and-black bow-tie throat patch, securely gripping a 4-string wooden lute firmly inside both talons with a leather strap—no floating instrument). Sky in stepped pixel bands of deep twilight indigo (#262b44, #3a4466) and warm amber sunset glow (#f77622, #feae34)."
     },
     {
+      "id": "cap2_travessia_barco",
+      "filename": "cap2_travessia_barco.png",
+      "aspectRatio": "9:16",
+      "cols": 1,
+      "rows": 1,
+      "slots": [
+        "cap2_travessia_barco"
+      ],
+      "prompt": "User-supplied 9:16 pixel art cutscene of Nathalia rowing the floral wooden boat with Ezylryb perched on the bow over bioluminescent waves toward La Push."
+    },
+    {
       "id": "cap3_lapush_bioluminescencia",
       "filename": "cap3_lapush_bioluminescencia.png",
       "aspectRatio": "9:16",
@@ -423,7 +434,7 @@
         "balcao_pedra",
         "tripod_foto",
         "prop_generic",
-        null
+        "barco_travessia"
       ],
       "prompt": "Hand-crafted 16-bit Endesga-32 scene props sheet (192x240, 4x5 grid, 48x48 cells, transparent exterior) with #181425 1px outlines and 3-4 tone cel shading."
     }

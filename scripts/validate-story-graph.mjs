@@ -12,7 +12,7 @@ const validSpeakers = new Set([
   'milena_qeva', 'conrad_qeva', 'vitor_qeva',
   'warpaint_emily', 'warpaint_jenny', 'warpaint_theresa', 'warpaint_stella',
   'gandalf', 'frodo', 'sam', 'aragorn', 'legolas', 'gimli',
-  'romeu', 'julieta', 'mercuccio', 'lagartixa', 'futuro_amigo', 'bruno', 'molly',
+  'romeu', 'julieta', 'mercuccio', 'lagartixa', 'plateia', 'bruno', 'molly',
 ]);
 
 const portraitFiles = {
@@ -63,7 +63,6 @@ const portraitFiles = {
   'romeu:teatral': 'romeu_teatral.webp',
   'mercuccio:sagaz': 'mercuccio_sagaz.webp',
   'lagartixa:diretora': 'lagartixa_diretora.webp',
-  'futuro_amigo:sorrindo': 'futuro_amigo.webp',
 };
 
 const validBgm = new Set([
@@ -193,7 +192,7 @@ for (const mf of mapFiles) {
 }
 
 let branchesTested = 0;
-function exploreChoices(storyObj, depth, maxDepth = 3) {
+function exploreChoices(storyObj, depth, maxDepth = 4) {
   if (depth >= maxDepth) return;
   for (let i = 0; i < storyObj.currentChoices.length; i++) {
     const sub = new Story(storyJson);
@@ -210,20 +209,25 @@ for (const knot of knotsToTest) {
   root.ChoosePathString(knot);
   drainAndVerify(root);
   branchesTested++;
-  exploreChoices(root, 0, 3);
+  exploreChoices(root, 0, 4);
 }
 
-// Test repeated triggers (sea exile, canga note, Ezylryb war story, 2008 sparkle, Jacob wolf, Bar Gloria, LOTR riddle/lembas, Mercutio, Bruno scares)
+// Test repeated triggers (sea exile, canga note, Ezylryb war story, 2008 sparkle, Jacob wolf, Bar Gloria, vitral, Alvaro 3-round song, LOTR riddle/lembas, Mercutio, escada, Bruno scares)
 for (const repKnot of [
   'z1_tentar_fugir_mar',
   'z1_canga_convite',
   'z2_ezylryb',
+  'z2_barco_ancorado',
+  'z3_barco_atracado',
   'z3_brilho_neblina',
   'z3_jacob',
+  'z4_vitral_klein',
+  'z4_alvaro',
   'z4_bar_gloria',
   'z_lotr_enigma_durin',
   'z_lotr_mesa_lembas',
   'z5_mercuccio',
+  'z5_escada',
   'z6_bruno',
 ]) {
   const s = new Story(storyJson);

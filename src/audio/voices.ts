@@ -37,7 +37,7 @@ const VOICE_PROFILES: Record<string, { freq: number; shape: number }> = {
   aragorn: { freq: 225, shape: 1 },
   legolas: { freq: 425, shape: 0 },
   gimli: { freq: 185, shape: 2 },
-  futuro_amigo: { freq: 360, shape: 0 },
+  plateia: { freq: 310, shape: 3 },
   narrador: { freq: 260, shape: 3 },
 };
 

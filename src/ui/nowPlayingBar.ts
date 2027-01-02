@@ -13,6 +13,7 @@ export class NowPlayingBar {
   private expanded = false;
   private locked = false;
   private lastTrackId = '';
+  private renderedSignature = '';
   private slideTimer: number | null = null;
 
   constructor() {
@@ -49,7 +50,9 @@ export class NowPlayingBar {
   private renderTrackList(): void {
     this.trackListEl.innerHTML = '';
     const currentId = audioManager.getCurrentTrackId();
-    for (const track of audioManager.getPlayableTracks()) {
+    const tracks = audioManager.getContextTracks();
+    this.renderedSignature = tracks.map((t) => t.id).join(',');
+    for (const track of tracks) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'np-track-item';
@@ -72,6 +75,12 @@ export class NowPlayingBar {
       return;
     }
 
+    const tracks = audioManager.getContextTracks();
+    const sig = tracks.map((t) => t.id).join(',');
+    if (sig !== this.renderedSignature) {
+      this.renderTrackList();
+    }
+
     this.bar.classList.remove('hidden');
     const meta = audioManager.getTrackMeta(trackId);
     this.compactText.textContent = `🎵 Tocando agora: ${meta.title} - ${meta.artist}`;
@@ -88,7 +97,8 @@ export class NowPlayingBar {
 
     this.playPauseBtn.textContent = audioManager.isPaused ? '▶ Retomar' : '⏸ Pausar';
     this.muteBtn.textContent = audioManager.isMuted ? '🔇 Mudo' : '🔊 Som';
-    this.nextBtn.disabled = this.locked;
+    this.nextBtn.classList.toggle('hidden', tracks.length <= 1);
+    this.nextBtn.disabled = this.locked || tracks.length <= 1;
 
     this.trackListEl.querySelectorAll<HTMLButtonElement>('.np-track-item').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.trackId === trackId);

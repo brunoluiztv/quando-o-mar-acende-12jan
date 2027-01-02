@@ -92,7 +92,7 @@ lines.forEach((line, idx) => {
     }
     return;
   }
-  if (trimmed.startsWith('+')) {
+  if (trimmed.startsWith('+') || trimmed.startsWith('*') || trimmed === '-') {
     pendingSpeaker = null;
     lastDialogueSpeaker = null;
     return;
@@ -112,11 +112,11 @@ lines.forEach((line, idx) => {
   lastDialogueSpeaker = explicitSpeaker || 'narrador';
   pendingSpeaker = null;
 
-  // Strip inline formatting tags <shake>, </shake>, <wave>, <calm>, <gold>, <cyan> and #tags
+  // Strip inline formatting tags <shake>, </shake>, <wave>, <calm>, <gold>, <cyan>, <aside> and #tags
   const clean = trimmed
     .replace(/^\*\s*/, '')
     .replace(/#[^\s]+/g, '')
-    .replace(/<\/?(shake|wave|calm|gold|cyan)>/g, '')
+    .replace(/<\/?(shake|wave|calm|gold|cyan|aside)>/g, '')
     .trim();
 
   if (clean.length > 135) {
